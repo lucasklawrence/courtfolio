@@ -17,23 +17,24 @@
 
   So the order is not a thing to remember, it's a thing to run:
 
-    1. Unlink `node_modules` if it is a junction (`cmd /c rmdir`, which removes
-       the link only).
+    1. Unlink `node_modules` if it is a junction or symlink (`cmd /c rmdir` on
+       Windows, `/bin/rm` elsewhere; both remove the link only).
     2. `git worktree remove --force`.
     3. Verify the main checkout's `node_modules` is still populated, and say so
        loudly if it isn't — a silent empty install is the failure that costs an
        hour of confusing test errors later. The check compares against the
        state before the removal: a main checkout that had no install to begin
        with (every worktree isolated) has nothing to damage, so it is reported
-       as such rather than as damage.
+       as such rather than as damage. A `node_modules` that was already there
+       but incomplete is reported as already damaged.
 
   A worktree with a *real* `node_modules` (a dependency-changing branch, see
   worktree-init) is left for git to delete normally; there is no link to follow.
 
   Exit codes:
     0 — worktree removed, main checkout verified intact (or it had no install)
-    1 — usage error, unknown worktree, or an install that existed before the
-        removal is damaged after it
+    1 — usage error, unknown worktree, or a damaged main install (damaged by
+        this removal, or already incomplete before it)
 
 .PARAMETER Path
   Worktree to remove. Absolute, or relative to the CURRENT directory. Refused
