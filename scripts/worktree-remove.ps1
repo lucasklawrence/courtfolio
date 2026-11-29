@@ -116,30 +116,44 @@ $branch = (git -C $target rev-parse --abbrev-ref HEAD 2>$null)
 # would otherwise fail the check every time and prescribe a pointless `npm ci`.
 $probe = Join-Path $mainRoot 'node_modules\server-only\empty.js'
 $mainHadInstall = Test-Path $probe
+# A node_modules directory without the probe file is not "no install": it is
+# what an earlier delete-through leaves behind. Remember it, so it is reported
+# as already damaged rather than waved through as nothing to check.
+$mainWasDamaged = (-not $mainHadInstall) -and (Test-Path (Join-Path $mainRoot 'node_modules'))
 
 # --- 1. unlink node_modules ------------------------------------------------
 $modules = Join-Path $target 'node_modules'
 if (Test-Path $modules) {
   $item = Get-Item $modules -Force
-  if ($item.LinkType -eq 'Junction') {
-    # rmdir on a junction removes the link and leaves the target alone.
-    cmd /c rmdir "$modules" | Out-Null
+  # PowerShell on macOS and Linux reports a link as SymbolicLink, never
+  # Junction. git would only remove such a link, not follow it, but unlinking
+  # it here keeps the log honest and the behavior the same on every platform.
+  if ($item.LinkType -eq 'Junction' -or $item.LinkType -eq 'SymbolicLink') {
+    if ($env:OS -eq 'Windows_NT') {
+      # rmdir on a junction removes the link and leaves the target alone.
+      cmd /c rmdir "$modules" | Out-Null
+    }
+    else {
+      # Plain rm (no -r) unlinks a symlink and refuses a real directory. The
+      # full path, because `rm` in PowerShell is an alias for Remove-Item.
+      /bin/rm "$modules" | Out-Null
+    }
     # $ErrorActionPreference = 'Stop' does NOT make a native command's nonzero
     # exit terminating, so this has to be checked by hand. Without it a locked
     # or permission-denied junction would be reported as unlinked and we'd hand
     # git a live link to delete through - recreating the exact failure this
     # wrapper exists to prevent (codex, #360).
     if ($LASTEXITCODE -ne 0) {
-      Write-Error "Could not unlink $modules (rmdir exit $LASTEXITCODE). Refusing to continue - git would delete through the junction into the main checkout's node_modules. Close anything holding it open and retry."
+      Write-Error "Could not unlink $modules (exit $LASTEXITCODE). Refusing to continue - git would delete through the junction into the main checkout's node_modules. Close anything holding it open and retry."
       exit 1
     }
     # Verify rather than trust the exit code: the whole point of this script is
     # that the link is gone before git touches the directory.
     if (Test-Path $modules) {
-      Write-Error "$modules still exists after rmdir. Refusing to continue for the same reason."
+      Write-Error "$modules still exists after unlinking. Refusing to continue for the same reason."
       exit 1
     }
-    Write-Host 'node_modules  junction unlinked (target preserved)'
+    Write-Host "node_modules  $($item.LinkType.ToLower()) unlinked (target preserved)"
   }
   else {
     Write-Host 'node_modules  real install - git will delete it normally'
@@ -161,6 +175,15 @@ if (-not $KeepBranch -and $branch -and $branch -ne 'HEAD') {
 }
 
 # --- 3. verify we did not eat the main install ------------------------------
+if ($mainWasDamaged) {
+  Write-Error @"
+MAIN CHECKOUT'S node_modules WAS ALREADY DAMAGED before this removal.
+The worktree is removed, but $probe was missing beforehand - an earlier
+removal probably deleted through a junction. Repair with:
+    npm ci --prefix "$mainRoot"
+"@
+  exit 1
+}
 if (-not $mainHadInstall) {
   Write-Host 'main install  none to check (the main checkout had no install before this removal)'
   exit 0
