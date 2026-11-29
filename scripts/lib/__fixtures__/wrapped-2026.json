@@ -1,0 +1,547 @@
+{
+  "as_of": "2026-11-08T20:00:00Z",
+  "chapters": {
+    "ai": {
+      "by_model": [
+        {
+          "model": "opus",
+          "notional_usd": 870.0
+        },
+        {
+          "model": "haiku",
+          "notional_usd": 50.0
+        }
+      ],
+      "by_month": {
+        "2026-05": {
+          "notional_usd": 500.0,
+          "tokens": 50
+        },
+        "2026-06": {
+          "notional_usd": 100.0,
+          "tokens": 10
+        },
+        "2026-07": {
+          "notional_usd": 250.0,
+          "tokens": 25
+        },
+        "2026-11": {
+          "notional_usd": 70.0,
+          "tokens": 7
+        }
+      },
+      "claude_paid_usd": 85.0,
+      "first_month": "2026-05",
+      "notional_usd": 920.0,
+      "other_ai_paid_usd": 20.0,
+      "sources": [
+        "durable Claude usage rollup (days before its newest) + live telemetry.notional_cost_daily (every other day); ADR 0088",
+        "telemetry.spend_monthly (category ai)"
+      ],
+      "status": "ok",
+      "tokens": 92,
+      "value_multiple": 10.0,
+      "value_multiple_months": [
+        "2026-06",
+        "2026-07"
+      ]
+    },
+    "coding": {
+      "active_days": 2,
+      "busiest_day": {
+        "commits": 2,
+        "date": "2026-10-13"
+      },
+      "by_hour": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        2
+      ],
+      "by_repo": [
+        {
+          "commits": 3,
+          "repo": "sample-repo-1"
+        }
+      ],
+      "by_weekday_mon_first": [
+        0,
+        2,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "commits": 3,
+      "daily": {
+        "2026-01-01": 1,
+        "2026-10-13": 2
+      },
+      "github_totals": {
+        "commits": 3,
+        "contributions": 6,
+        "issues": 1,
+        "pull_requests": 2,
+        "reviews": 0
+      },
+      "lines_added": 9,
+      "lines_deleted": 4,
+      "peak_hour": 23,
+      "repos": 1,
+      "sources": [
+        "github:graphql default-branch history",
+        "github:contributionsCollection"
+      ],
+      "status": "ok",
+      "weekday_by_hour": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "events": {
+      "sources": [
+        "courtfolio:rpc/wrapped_events_summary"
+      ],
+      "status": "ok",
+      "summary": {
+        "as_of": "2026-11-08T20:00:00Z",
+        "busiest_month": {
+          "events": 2,
+          "month": "2026-04"
+        },
+        "by_category": {
+          "concert": 1,
+          "sports": 2
+        },
+        "cities": [
+          {
+            "city": "Sample City",
+            "events": 3,
+            "state": "CA"
+          }
+        ],
+        "cost_per_event": 75.0,
+        "cost_total": 150.0,
+        "emails_needing_review": 0,
+        "events": 3,
+        "free_ticket_rate": 0.333,
+        "top_venue": {
+          "events": 2,
+          "venue": "Sample Arena"
+        },
+        "year": 2026
+      }
+    },
+    "fitness": {
+      "gyms": {
+        "by_month": {
+          "2026-05": {
+            "lafitness": 8,
+            "orangetheory": 12
+          },
+          "2026-06": {
+            "orangetheory": 10
+          }
+        },
+        "by_vendor": {
+          "lafitness": 8,
+          "orangetheory": 22
+        },
+        "source": "telemetry.gym_visits",
+        "status": "ok",
+        "workouts": 30
+      },
+      "otf": {
+        "calories": 1200,
+        "class_types": {
+          "Tread + Row": 1,
+          "unknown": 1
+        },
+        "classes": 2,
+        "row_miles": 1.0,
+        "source": "courtfolio:otf_sessions (performance; sessions excluded for bad data dropped)",
+        "splat_points": 21,
+        "status": "ok",
+        "treadmill_miles": 2.5
+      },
+      "outside_runs": {
+        "miles": 3.0,
+        "runs": 1,
+        "source": "courtfolio:cardio_sessions (running, usable distance only)",
+        "status": "ok"
+      },
+      "run_miles_total": 5.5,
+      "status": "ok",
+      "strength": {
+        "other_reps": 15,
+        "pullups": 8,
+        "pushups": 50,
+        "reps_by_exercise": [
+          {
+            "exercise": "Pushups",
+            "reps": 50,
+            "sets": 2
+          },
+          {
+            "exercise": "Squats",
+            "reps": 15,
+            "sets": 1
+          },
+          {
+            "exercise": "Pullups",
+            "reps": 8,
+            "sets": 1
+          }
+        ],
+        "reps_by_month": {
+          "2026-05": {
+            "Pushups": 20
+          },
+          "2026-07": {
+            "Pullups": 8,
+            "Pushups": 30,
+            "Squats": 15
+          }
+        },
+        "reps_logged_since": "2026-05-25",
+        "sets": 4,
+        "source": "courtfolio:weight_room_sets",
+        "status": "ok"
+      },
+      "weight": {
+        "change_lb": -3.0,
+        "end": {
+          "date": "2026-11-01",
+          "lb": 197.0
+        },
+        "low": {
+          "date": "2026-06-01",
+          "lb": 195.5
+        },
+        "series": [
+          {
+            "date": "2026-01-05",
+            "lb": 200.0
+          },
+          {
+            "date": "2026-06-01",
+            "lb": 195.5
+          },
+          {
+            "date": "2026-11-01",
+            "lb": 197.0
+          }
+        ],
+        "source": "courtfolio:cardio_body_mass_trend",
+        "start": {
+          "date": "2026-01-05",
+          "lb": 200.0
+        },
+        "status": "ok"
+      }
+    },
+    "kitchen": {
+      "pending_reason": "courtfolio has no `wrapped_kitchen_summary` RPC yet (courtfolio#503)",
+      "status": "pending"
+    },
+    "shipping": {
+      "by_repo": [
+        {
+          "deploys": 5,
+          "repo": "sample-repo-1"
+        },
+        {
+          "deploys": 1,
+          "repo": "sample-repo-2"
+        }
+      ],
+      "production_deploys": 6,
+      "sources": [
+        "github:deployments (Production*, latest status SUCCESS or INACTIVE)"
+      ],
+      "status": "ok"
+    },
+    "spend": {
+      "by_category_usd": {
+        "ai": 105.0,
+        "fitness": 179.0
+      },
+      "by_month_usd": {
+        "2026-06": 10.0,
+        "2026-07": 224.0,
+        "2026-11": 50.0
+      },
+      "note": "Ledgered spend only (spend.yaml + billing feeds, ADR 0012), not a card total. Monthly grain: the month containing as_of counts in full.",
+      "sources": [
+        "telemetry.spend_monthly"
+      ],
+      "status": "ok",
+      "total_usd": 284.0
+    },
+    "trips": {
+      "list": [
+        {
+          "end": "2026-01-02",
+          "nights": 5,
+          "nights_in_window": 1,
+          "place": "Sample Place A",
+          "start": "2025-12-28"
+        },
+        {
+          "end": "2026-06-14",
+          "nights": 4,
+          "nights_in_window": 4,
+          "place": "Sample Place B",
+          "start": "2026-06-10"
+        },
+        {
+          "end": "2026-11-12",
+          "nights": 5,
+          "nights_in_window": 2,
+          "place": "Sample Place C",
+          "start": "2026-11-07"
+        }
+      ],
+      "milestones": {
+        "counts": [
+          {
+            "as_of": "2026-11-06",
+            "detail": null,
+            "source": "fixture",
+            "value": 42,
+            "what": "Sample count"
+          }
+        ],
+        "milestones": [
+          {
+            "date": "2026-02-28",
+            "source": "fixture",
+            "what": "Sample milestone 1"
+          },
+          {
+            "date": "2026-10-26",
+            "source": "fixture",
+            "what": "Sample milestone 2"
+          }
+        ],
+        "source": "docs/milestones.yml",
+        "status": "ok"
+      },
+      "nights_away": 7,
+      "sources": [
+        "docs/travel/trips.yml",
+        "docs/milestones.yml"
+      ],
+      "status": "ok",
+      "trips": 3
+    }
+  },
+  "schema_version": 1,
+  "window": {
+    "end": "2026-11-08T20:00:00+00:00",
+    "start": "2026-01-01T08:00:00+00:00",
+    "tz": "America/Los_Angeles"
+  },
+  "year": 2026
+}
