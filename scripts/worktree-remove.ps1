@@ -22,14 +22,18 @@
     2. `git worktree remove --force`.
     3. Verify the main checkout's `node_modules` is still populated, and say so
        loudly if it isn't — a silent empty install is the failure that costs an
-       hour of confusing test errors later.
+       hour of confusing test errors later. The check compares against the
+       state before the removal: a main checkout that had no install to begin
+       with (every worktree isolated) has nothing to damage, so it is reported
+       as such rather than as damage.
 
   A worktree with a *real* `node_modules` (a dependency-changing branch, see
   worktree-init) is left for git to delete normally; there is no link to follow.
 
   Exit codes:
-    0 — worktree removed, main checkout verified intact
-    1 — usage error, unknown worktree, or the main install ended up damaged
+    0 — worktree removed, main checkout verified intact (or it had no install)
+    1 — usage error, unknown worktree, or an install that existed before the
+        removal is damaged after it
 
 .PARAMETER Path
   Worktree to remove. Absolute, or relative to the CURRENT directory. Refused
@@ -104,6 +108,15 @@ if ($known -notcontains $target) {
 
 $branch = (git -C $target rev-parse --abbrev-ref HEAD 2>$null)
 
+# The specific file vitest's `server-only` alias resolves to. Checking a real
+# file rather than just the directory, because the failure mode leaves an EMPTY
+# node_modules behind, which every `Test-Path node_modules` would call fine.
+# Probed BEFORE the removal too: only an install that was there and is now gone
+# is damage. A main checkout with no install at all (all worktrees isolated)
+# would otherwise fail the check every time and prescribe a pointless `npm ci`.
+$probe = Join-Path $mainRoot 'node_modules\server-only\empty.js'
+$mainHadInstall = Test-Path $probe
+
 # --- 1. unlink node_modules ------------------------------------------------
 $modules = Join-Path $target 'node_modules'
 if (Test-Path $modules) {
@@ -148,10 +161,10 @@ if (-not $KeepBranch -and $branch -and $branch -ne 'HEAD') {
 }
 
 # --- 3. verify we did not eat the main install ------------------------------
-# The specific file vitest's `server-only` alias resolves to. Checking a real
-# file rather than just the directory, because the failure mode leaves an EMPTY
-# node_modules behind, which every `Test-Path node_modules` would call fine.
-$probe = Join-Path $mainRoot 'node_modules\server-only\empty.js'
+if (-not $mainHadInstall) {
+  Write-Host 'main install  none to check (the main checkout had no install before this removal)'
+  exit 0
+}
 if (Test-Path $probe) {
   Write-Host 'main install  verified intact'
   exit 0
