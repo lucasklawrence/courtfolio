@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * `npm run import-wrapped -- <path/to/wrapped-<year>.json>` — store a Wrapped
- * numbers file from life's `jobs/wrapped_export.py` in `public.wrapped_years`
- * (#528), one row per year.
+ * numbers file from life's `jobs/wrapped_export.py` in `public.wrapped_years`,
+ * one row per year.
  *
  * Local and on demand, like the file's own exporter (life ADR 0088): no
  * workflow runs it, and the service-role key it needs lives only in
@@ -10,8 +10,10 @@
  * publishes nothing.
  *
  * Behaviour:
- *  - Checks the envelope (`schema_version`, year, `as_of`, a status on every
- *    chapter) and refuses a file the site could not read.
+ *  - Validates the file with the schema the site reads it with
+ *    (`lib/schemas/wrapped.ts`) and refuses one the site could not read.
+ *  - Refuses any flag it does not know, so a typo such as `--dryrun` stops
+ *    the run instead of being ignored into a real write.
  *  - Upserts on `year`, so importing a fresh export replaces that year.
  *  - Will not replace a row read later than the file (a stale file over final
  *    numbers). `--force` replaces it anyway.
@@ -28,12 +30,15 @@ import { createServiceRoleClient, loadEnv } from './lib/cardio-supabase.mjs'
 import { chapterStatuses, importWrappedYear, parseWrappedFile } from './lib/wrapped-import.mjs'
 
 const USAGE = 'usage: npm run import-wrapped -- <wrapped-<year>.json> [--dry-run] [--force]'
+const FLAGS = new Set(['--dry-run', '--force'])
 
 async function main() {
   const args = process.argv.slice(2)
+  const unknown = args.filter(a => a.startsWith('-') && !FLAGS.has(a))
+  if (unknown.length) throw new Error(`unknown option ${unknown.join(', ')}\n${USAGE}`)
   const dryRun = args.includes('--dry-run')
   const force = args.includes('--force')
-  const paths = args.filter(a => !a.startsWith('--'))
+  const paths = args.filter(a => !a.startsWith('-'))
   if (paths.length !== 1) throw new Error(USAGE)
 
   loadEnv()

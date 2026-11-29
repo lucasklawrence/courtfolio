@@ -44,10 +44,12 @@ alter table public.wrapped_years enable row level security;
 revoke all on public.wrapped_years from anon, authenticated;
 grant select on public.wrapped_years to authenticated;
 
-drop policy if exists "owner can read wrapped years" on public.wrapped_years;
-
-create policy "owner can read wrapped years"
-  on public.wrapped_years
-  for select
-  to authenticated
-  using (auth.uid() = 'b82e447c-0814-408c-92be-c6dd4abdf6e4'::uuid);
+do $$
+begin
+  create policy "owner can read wrapped years"
+    on public.wrapped_years
+    for select
+    to authenticated
+    using (auth.uid() = 'b82e447c-0814-408c-92be-c6dd4abdf6e4'::uuid);
+exception when duplicate_object then null;
+end $$;

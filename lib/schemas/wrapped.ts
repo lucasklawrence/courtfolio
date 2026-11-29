@@ -1,12 +1,17 @@
 /**
  * Zod schemas for the Wrapped numbers file, `wrapped-<year>.json`, schema
- * version 1 (#528).
+ * version 1.
  *
  * The file is written by life's `jobs/wrapped_export.py` (life ADR 0088) and
  * stored verbatim in `public.wrapped_years.doc`
  * (`supabase/migrations/20261128120000_wrapped_years.sql`) by
  * `scripts/import-wrapped.mjs`. These schemas are what a Wrapped surface
- * accepts on read; the types below are inferred from them.
+ * accepts on read, and the importer runs the same ones before it writes, so a
+ * stored file always parses. The types below are inferred from them.
+ *
+ * Plain Node imports this file directly (the importer is `.mjs`), so it must
+ * stay erasable TypeScript: type annotations only, no enums, no namespaces,
+ * and no `@/` path aliases.
  *
  * The file's rules, which these schemas carry through:
  * - **A gap is never zero.** Every chapter carries a `status`. A `pending` or
@@ -25,8 +30,7 @@
  * point: bump `schema_version` on the exporter side and add a v2 here.
  *
  * KEEP IN SYNC WITH: life `jobs/wrapped_export.py` (`SCHEMA_VERSION`, the
- * chapter builders) and `scripts/lib/wrapped-import.mjs`
- * (`KNOWN_SCHEMA_VERSIONS`).
+ * chapter builders).
  */
 
 import { z } from 'zod'
@@ -120,14 +124,14 @@ export const WrappedAiSchema = chapter({
   /** Usage priced at public API rates, in USD. Not money spent. */
   notional_usd: z.number().nonnegative().nullable(),
   /** Ledgered Claude spend in USD; null when there is no Claude line at all (not a known $0). */
-  claude_paid_usd: z.number().nonnegative().nullable(),
+  claude_paid_usd: z.number().nullable(),
   /** Ledgered spend on other AI vendors in USD; null when there is none. */
-  other_ai_paid_usd: z.number().nonnegative().nullable(),
+  other_ai_paid_usd: z.number().nullable(),
   /**
    * Notional value over Claude spend, across `value_multiple_months` only.
    * Null when nothing was paid: a ratio over no spend is not a number.
    */
-  value_multiple: z.number().nonnegative().nullable(),
+  value_multiple: z.number().nullable(),
   /** The completed months with a Claude spend line that the multiple covers. */
   value_multiple_months: z.array(isoMonth),
   by_month: z.record(isoMonth, z.object({ notional_usd: z.number(), tokens: count })),
@@ -282,7 +286,7 @@ export const WrappedTripsSchema = z.union([
 export const WrappedSpendSchema = chapter({
   sources,
   /** Null when the ledger has no lines in the year. */
-  total_usd: z.number().nonnegative().nullable(),
+  total_usd: z.number().nullable(),
   by_category_usd: z.record(z.string(), z.number()),
   by_month_usd: z.record(isoMonth, z.number()),
   /** The exporter's caveat about what the total covers; show it with the number. */

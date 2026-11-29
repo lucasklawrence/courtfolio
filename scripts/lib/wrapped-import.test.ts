@@ -1,7 +1,7 @@
 /**
- * Tests for the Wrapped importer (#528): the envelope check and the replace
- * plan are pure; the write runs against a fake client. All values are
- * synthetic (`__fixtures__/wrapped-2026.json`).
+ * Tests for the Wrapped importer: the file check and the replace plan are
+ * pure; the write runs against a fake client. All values are synthetic
+ * (`__fixtures__/wrapped-2026.json`).
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -50,12 +50,28 @@ describe('parseWrappedFile', () => {
 
   it('refuses a chapter with no status', () => {
     expect(() => parseWrappedFile(text(d => delete d.chapters.coding.status))).toThrow(
-      /chapters\.coding\.status/
+      /chapters\.coding/
     )
   })
 
   it('refuses a file with no chapters', () => {
-    expect(() => parseWrappedFile(text(d => (d.chapters = {})))).toThrow(/has no chapters/)
+    expect(() => parseWrappedFile(text(d => (d.chapters = {})))).toThrow(/chapters\./)
+  })
+
+  it('refuses a file whose envelope is fine but a chapter does not match the schema', () => {
+    // The case an envelope-only check would have stored, breaking every later read.
+    const renamed = text(d => {
+      d.chapters.shipping.deploys = d.chapters.shipping.production_deploys
+      delete d.chapters.shipping.production_deploys
+    })
+    expect(() => parseWrappedFile(renamed)).toThrow(
+      /Not a valid Wrapped v1 file: chapters\.shipping/
+    )
+  })
+
+  it('stores the file as written, keeping fields the schema would strip', () => {
+    const row = parseWrappedFile(text(d => (d.chapters.shipping.future_field = 7)))
+    expect((row.doc as EditableDoc).chapters.shipping.future_field).toBe(7)
   })
 
   it('refuses an as_of that is not an instant', () => {

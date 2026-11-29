@@ -3,13 +3,13 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { parseWrappedYear, type WrappedYear } from '@/lib/schemas/wrapped'
 
 /**
- * Read one year's Wrapped numbers file from `public.wrapped_years` (#528) and
+ * Read one year's Wrapped numbers file from `public.wrapped_years` and
  * validate it with {@link parseWrappedYear}.
  *
  * The table is owner-only under RLS, so with any client but the signed-in
  * owner's (or the service role) this returns `null` exactly as it does for a
- * year never imported. Callers that need to tell those apart check the session
- * first, which the Wrapped page does by requiring the admin login.
+ * year never imported. A caller that needs to tell those apart should check
+ * the session first (e.g. require the admin login) before reading.
  *
  * Isomorphic: takes the client, so the server wrapper and tests share it.
  *

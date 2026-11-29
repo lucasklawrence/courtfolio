@@ -1,5 +1,5 @@
 /**
- * Tests for the Wrapped reader (#528) against a fake Supabase client. The
+ * Tests for the Wrapped reader against a fake Supabase client. The
  * fixture holds synthetic values only.
  */
 import { describe, expect, it } from 'vitest'

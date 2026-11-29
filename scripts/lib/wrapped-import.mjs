@@ -1,41 +1,26 @@
 /**
  * Read, check and store a Wrapped numbers file (`wrapped-<year>.json`, from
- * life's `jobs/wrapped_export.py`) in `public.wrapped_years` (#528).
+ * life's `jobs/wrapped_export.py`) in `public.wrapped_years`.
  *
  * Split like the other importers: {@link parseWrappedFile} and
  * {@link planWrappedImport} are pure and tested without a database, and
  * {@link importWrappedYear} carries the plan out against Supabase.
  *
- * The file is stored verbatim. This module checks only the envelope (a known
- * `schema_version`, the year, `as_of`, and a status on every chapter), so a
- * file the reader could never parse is refused here instead of landing in the
- * table. The deep, per-field validation is `lib/schemas/wrapped.ts`, run on
- * every read.
+ * The file is checked with the same schema the site reads it with
+ * (`lib/schemas/wrapped.ts`), so a file the Wrapped page could not parse is
+ * refused here instead of landing in the table. It is then stored verbatim,
+ * not as the parsed result, so fields the schema strips are kept for a later
+ * schema that reads them.
  *
- * Loaded as ESM from `.mjs` callers — no TypeScript transpile step.
- *
- * KEEP IN SYNC WITH: `lib/schemas/wrapped.ts` (`WRAPPED_SCHEMA_VERSION`).
+ * Loaded as ESM from `.mjs` callers. The schema is imported as `.ts`, which
+ * Node runs directly: it strips type annotations natively from Node 22.18 /
+ * 23.6 on, and `.nvmrc` pins 24.
  */
 
-import { z } from 'zod'
+import { WRAPPED_SCHEMA_VERSION, parseWrappedYear } from '../../lib/schemas/wrapped.ts'
 
 /** The table the importer writes. */
 export const WRAPPED_TABLE = 'wrapped_years'
-
-/** `schema_version`s the reader (`lib/schemas/wrapped.ts`) can parse. */
-export const KNOWN_SCHEMA_VERSIONS = [1]
-
-/** Every status a chapter can carry, including a sectioned chapter's `partial`. */
-const CHAPTER_STATUSES = ['ok', 'partial', 'pending', 'error']
-
-const EnvelopeSchema = z.object({
-  schema_version: z.number().int(),
-  year: z.number().int().min(2000).max(2100),
-  as_of: z.iso.datetime({ offset: true }),
-  chapters: z
-    .record(z.string(), z.object({ status: z.enum(CHAPTER_STATUSES) }).loose())
-    .refine(c => Object.keys(c).length > 0, 'has no chapters'),
-})
 
 /**
  * One `wrapped_years` row, ready to upsert.
@@ -47,12 +32,13 @@ const EnvelopeSchema = z.object({
  */
 
 /**
- * Parse a numbers file's text and check its envelope.
+ * Parse a numbers file's text and validate it as the site will read it.
  *
  * @param {string} text The file's contents.
- * @returns {WrappedRow}
- * @throws Error when the text is not JSON, the envelope is malformed, or the
- *   `schema_version` is not one {@link KNOWN_SCHEMA_VERSIONS} lists.
+ * @returns {WrappedRow} `doc` is the file as written, not the parsed result.
+ * @throws Error when the text is not JSON, when its `schema_version` is not
+ *   the one `lib/schemas/wrapped.ts` reads, or when any field fails that
+ *   schema (the message names the first failing paths).
  */
 export function parseWrappedFile(text) {
   let doc
@@ -61,22 +47,16 @@ export function parseWrappedFile(text) {
   } catch (err) {
     throw new Error(`Not JSON: ${err.message}`)
   }
-  const result = EnvelopeSchema.safeParse(doc)
-  if (!result.success) {
-    const where = result.error.issues
-      .slice(0, 5)
-      .map(i => `${i.path.join('.') || '(root)'}: ${i.message}`)
-      .join('; ')
-    throw new Error(`Not a Wrapped numbers file: ${where}`)
-  }
-  const { schema_version, year, as_of } = result.data
-  if (!KNOWN_SCHEMA_VERSIONS.includes(schema_version)) {
+  // Said plainly before the schema runs: the schema would only report
+  // "invalid literal", which hides that the fix is a new schema version here.
+  if (doc?.schema_version !== WRAPPED_SCHEMA_VERSION) {
     throw new Error(
-      `schema_version ${schema_version} is not one this site reads ` +
-        `(${KNOWN_SCHEMA_VERSIONS.join(', ')}). Add it to lib/schemas/wrapped.ts first.`
+      `schema_version ${doc?.schema_version} is not one this site reads ` +
+        `(${WRAPPED_SCHEMA_VERSION}). Add it to lib/schemas/wrapped.ts first.`
     )
   }
-  return { year, schema_version, as_of, doc }
+  const parsed = parseWrappedYear(doc)
+  return { year: parsed.year, schema_version: parsed.schema_version, as_of: parsed.as_of, doc }
 }
 
 /**

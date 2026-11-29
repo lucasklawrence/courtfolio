@@ -1,5 +1,5 @@
 /**
- * Tests for the Wrapped v1 schema (#528). The fixture is a full exporter file
+ * Tests for the Wrapped v1 schema. The fixture is a full exporter file
  * with synthetic values only (`scripts/lib/__fixtures__/wrapped-2026.json`).
  */
 import { describe, expect, it } from 'vitest'
