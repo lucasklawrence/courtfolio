@@ -69,6 +69,14 @@ describe('parseWrappedFile', () => {
     )
   })
 
+  it('refuses a file missing a whole chapter, so it cannot replace a readable year', () => {
+    expect(() => parseWrappedFile(text(d => delete d.chapters.trips))).toThrow(/chapters\.trips/)
+  })
+
+  it('refuses a file missing its window', () => {
+    expect(() => parseWrappedFile(text(d => delete d.window))).toThrow(/window/)
+  })
+
   it('stores the file as written, keeping fields the schema would strip', () => {
     const row = parseWrappedFile(text(d => (d.chapters.shipping.future_field = 7)))
     expect((row.doc as EditableDoc).chapters.shipping.future_field).toBe(7)
