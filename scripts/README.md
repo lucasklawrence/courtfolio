@@ -13,7 +13,7 @@ Run once after entering a new worktree. `git worktree add` copies the *tracked* 
 
 ### Shared junction, except when dependencies differ
 
-For a normal branch the script creates a directory **junction** to the main checkout's `node_modules` — no disk cost, no second install.
+For a normal branch the script creates a directory **junction** to the main checkout's `node_modules` — no disk cost, no second install. On macOS and Linux, where PowerShell can't make junctions, it creates a **symlink** instead; everything below about the junction applies to it the same way.
 
 When the branch changes `package.json` or `package-lock.json` it does a real `npm ci` in the worktree instead, because sharing would be wrong twice over:
 
