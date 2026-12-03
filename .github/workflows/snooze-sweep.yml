@@ -1,0 +1,30 @@
+name: Snooze sweep
+
+# Defer an issue to a date and get pulled back when it's due. Label it `snoozed`
+# and put a `snooze: YYYY-MM-DD` line in its body; once that date passes, the
+# daily run drops the label and @-mentions the issue's author, which arrives as
+# a GitHub notification email.
+#
+# The sweep itself lives in the shared lucasklawrence/gh-automation plugin
+# (life#159, made org-wide by life#267); this file only adopts it. It runs with
+# this repo's own GITHUB_TOKEN, so it can only ever touch courtfolio's issues,
+# and it needs no secret. It is a date check, not a readiness check: work that
+# needs a live re-check before acting belongs in a scheduled agent run instead.
+on:
+  schedule:
+    # Off the hour, to stay clear of the top-of-hour scheduling crush that
+    # delays or drops GitHub's scheduled runs. ~13:00 UTC is morning in the US.
+    - cron: '17 13 * * *'
+  workflow_dispatch: {}
+
+# Nothing by default; the one job below asks for exactly what the sweep uses.
+permissions: {}
+
+jobs:
+  sweep:
+    # Pinned to a commit, not @main: the called workflow runs with this repo's
+    # issues:write token, so a change to it should arrive as a reviewed bump
+    # here rather than silently on the next run.
+    uses: lucasklawrence/gh-automation/.github/workflows/snooze-sweep.yml@3abea191edcb66e60e2250436d0ff6ad23538981 # main
+    permissions:
+      issues: write # create the label if missing, remove it, post the wake-up comment
