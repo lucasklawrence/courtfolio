@@ -75,7 +75,7 @@ This is not hypothetical: it happened to this repo's main checkout minutes after
 
 So the order is a script, not a thing to remember:
 
-1. Unlink `node_modules` if it's a junction (`cmd /c rmdir` — removes the link only).
+1. Unlink `node_modules` if it's a junction or symlink (`cmd /c rmdir` on Windows, `/bin/rm` elsewhere — both remove the link only).
 2. `git worktree remove --force`.
 3. Delete the branch unless `-KeepBranch`.
 4. **Verify the main checkout's install is still populated** and fail loudly with the repair command if not — checking a real file inside it, since the failure leaves an empty directory that any `Test-Path node_modules` would call fine.

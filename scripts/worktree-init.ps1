@@ -205,7 +205,11 @@ if (($depsChanged -or $Isolate) -and -not $Link) {
     elseif ($committedDepChange) { 'branch changes dependencies' }
     else { 'uncommitted dependency edits' }
   Write-Host "node_modules  $reason - installing in isolation"
-  $existing = if (Test-Path $dstModules) { Get-Item $dstModules -Force } else { $null }
+  # Get-Item rather than Test-Path first: depending on the PowerShell version
+  # and platform, Test-Path can follow a link, so a link whose target is gone
+  # (main install deleted or moved) could read as nothing and New-Item would
+  # trip over it.
+  $existing = Get-Item $dstModules -Force -ErrorAction SilentlyContinue
   if (Test-IsLink $existing) {
     Remove-ModulesLink $dstModules
   }
@@ -242,7 +246,8 @@ elseif (-not (Test-Path $srcModules)) {
   exit 1
 }
 else {
-  $existing = if (Test-Path $dstModules) { Get-Item $dstModules -Force } else { $null }
+  # Get-Item, not Test-Path, for the same reason as above.
+  $existing = Get-Item $dstModules -Force -ErrorAction SilentlyContinue
   if (Test-IsLink $existing) {
     Write-Host "node_modules  already linked"
   }
