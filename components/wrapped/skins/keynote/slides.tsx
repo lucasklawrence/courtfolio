@@ -181,11 +181,15 @@ export function KeynoteTimeline({ slide }: { slide: TimelineSlide }): JSX.Elemen
   return (
     <div className="flex w-full flex-col items-center">
       <Headline>{slide.title}</Headline>
-      <div className="relative mt-8 w-full max-w-md sm:mt-12">
+      {/* Short screens (an SE-size phone) tighten the spacing and keep each label to one line, so a full page of six still fits. */}
+      <div className="relative mt-8 w-full max-w-md sm:mt-12 [@media(max-height:700px)]:mt-4">
         <div aria-hidden className="absolute bottom-2 left-[5px] top-2 w-px bg-neutral-800" />
         <ol>
           {slide.items.map((item, i) => (
-            <li key={`${item.date}-${item.label}`} className="pb-5 last:pb-0">
+            <li
+              key={`${item.date}-${item.label}`}
+              className="pb-5 last:pb-0 [@media(max-height:700px)]:pb-2"
+            >
               <Reveal delay={0.35 + i * STAGGER} scale={1} y={10} className="relative pl-8">
                 <span
                   aria-hidden
@@ -195,7 +199,7 @@ export function KeynoteTimeline({ slide }: { slide: TimelineSlide }): JSX.Elemen
                 <p className="text-xs font-medium uppercase tracking-[0.2em] text-neutral-500 tabular-nums">
                   {formatShortDate(item.date)}
                 </p>
-                <p className="mt-1 line-clamp-2 text-lg font-medium leading-snug tracking-[-0.01em] text-neutral-100 sm:text-xl">
+                <p className="mt-1 line-clamp-2 text-lg font-medium leading-snug tracking-[-0.01em] text-neutral-100 sm:text-xl [@media(max-height:700px)]:line-clamp-1 [@media(max-height:700px)]:text-base">
                   {item.label}
                 </p>
               </Reveal>

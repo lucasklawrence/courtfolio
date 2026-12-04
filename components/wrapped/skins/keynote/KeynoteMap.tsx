@@ -16,6 +16,34 @@ const LABELLED = 3
 /** Label size, in viewBox units (about 10px on a phone). */
 const LABEL_SIZE = 30
 
+/** A dot to name, and which side of it the name goes on. */
+interface PlacedLabel {
+  dot: { name: string; x: number; y: number; r: number }
+  left: boolean
+}
+
+/**
+ * Name up to {@link LABELLED} dots, biggest first (the order `dots` arrive
+ * in), skipping any name that would land on one already placed, so two
+ * nearby places don't print over each other.
+ */
+function placeLabels(dots: PlacedLabel['dot'][], width: number): PlacedLabel[] {
+  const out: PlacedLabel[] = []
+  const boxes: { x0: number; x1: number; y0: number; y1: number }[] = []
+  for (const dot of dots) {
+    if (out.length >= LABELLED) break
+    // Roughly 0.55em a glyph: flip the label left when it would run off the right.
+    const textWidth = dot.name.length * LABEL_SIZE * 0.55
+    const left = dot.x + dot.r + 12 + textWidth > width
+    const x0 = left ? dot.x - dot.r - 12 - textWidth : dot.x + dot.r + 12
+    const box = { x0, x1: x0 + textWidth, y0: dot.y - LABEL_SIZE / 2, y1: dot.y + LABEL_SIZE / 2 }
+    if (boxes.some(b => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) continue
+    boxes.push(box)
+    out.push({ dot, left })
+  }
+  return out
+}
+
 /** `1 night`, `4 nights`. */
 function nights(n: number): string {
   return `${n} ${n === 1 ? 'night' : 'nights'}`
@@ -71,9 +99,7 @@ export function KeynoteMap({ slide }: { slide: MapSlide }): JSX.Element {
                 transition={{ delay: 0.8 + i * 0.08, duration: 0.9, ease: KEYNOTE_EASE }}
               />
             ))}
-            {map.dots.slice(0, LABELLED).map(dot => {
-              // Roughly 0.55em a glyph: flip the label left when it would run off the right.
-              const left = dot.x + dot.r + 12 + dot.name.length * LABEL_SIZE * 0.55 > map.width
+            {placeLabels(map.dots, map.width).map(({ dot, left }) => {
               return (
                 <text
                   key={`label-${dot.name}`}

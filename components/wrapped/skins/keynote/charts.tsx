@@ -119,8 +119,9 @@ export function KeynoteSeries({ slide }: { slide: SeriesSlide }): JSX.Element {
       <HugeNumber text={formatValue(last.value, slide.format)} />
       <ContextLine>{slide.title}</ContextLine>
       <Reveal delay={0.8} scale={1} className="mt-10 w-full max-w-xl sm:mt-14">
-        <div aria-hidden>
-          <div className="relative h-28 w-full sm:h-40">
+        <div>
+          {/* Only the drawing is hidden; the endpoint labels below stay readable. */}
+          <div aria-hidden className="relative h-28 w-full sm:h-40">
             <svg
               viewBox={`0 0 ${W} ${H}`}
               preserveAspectRatio="none"
