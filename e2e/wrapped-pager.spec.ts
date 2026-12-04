@@ -83,6 +83,22 @@ test.describe('signed in', () => {
     await expect(slide).toHaveAttribute('data-slide-index', '2')
   })
 
+  // A real tap, so Playwright fails if anything a skin draws covers the tap
+  // zone (it checks the button is what receives the click).
+  for (const skin of ['court', 'keynote', 'openworld']) {
+    test(`taps move through the ${skin} skin`, async ({ page }) => {
+      await page.goto(`${PAGE}?skin=${skin}`)
+      await waitForHydration(page, PAGER)
+      const slide = page.getByTestId('wrapped-slide')
+      for (let i = 1; i <= 3; i++) {
+        await page.getByRole('button', { name: 'Next slide' }).click()
+        await expect(slide).toHaveAttribute('data-slide-index', String(i))
+      }
+      await page.getByRole('button', { name: 'Previous slide' }).click()
+      await expect(slide).toHaveAttribute('data-slide-index', '2')
+    })
+  }
+
   test('a year with no file is a 404', async ({ page }) => {
     const response = await page.goto('/wrapped/2025')
     expect(response?.status()).toBe(404)
