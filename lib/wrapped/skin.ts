@@ -26,6 +26,8 @@ export function resolveSkinId(raw: string | string[] | undefined): SkinId {
 export interface SkinFrameProps {
   /** The slide being shown. */
   slide: Slide
+  /** The whole story, for chrome that shows progress across chapters (a minimap, a season set). */
+  slides: readonly Slide[]
   /** Its position in the story, from 0. */
   index: number
   /** Number of slides in the story. */

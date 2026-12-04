@@ -147,7 +147,7 @@ export function WrappedPager({ slides, skinId }: WrappedPagerProps): JSX.Element
         data-slide-index={index}
         className="h-full w-full"
       >
-        <Frame slide={slide} index={index} total={total}>
+        <Frame slide={slide} slides={slides} index={index} total={total}>
           {skin.renderSlide(slide)}
         </Frame>
       </div>

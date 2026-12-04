@@ -73,7 +73,7 @@ describe.each(ALL_SKINS.map(skin => [skin.id, skin] as const))('%s skin', (_id, 
   it.each(slides.map(s => [s.id, s] as const))('draws %s', (_slideId, slide) => {
     const { Frame } = skin
     const { container } = render(
-      <Frame slide={slide} index={0} total={slides.length}>
+      <Frame slide={slide} slides={slides} index={0} total={slides.length}>
         {skin.renderSlide(slide)}
       </Frame>
     )
