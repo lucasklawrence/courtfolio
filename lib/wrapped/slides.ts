@@ -176,7 +176,10 @@ export interface MapSlide extends SlideBase {
   chapter: WrappedChapterName
   /** Heading ("Where you went"). */
   title: string
-  /** Every trip, by start date; never empty. */
+  /**
+   * Every trip, by start date; never empty. Can be long: plot them all, but
+   * list at most {@link MAP_LIST_LIMIT} as text.
+   */
   places: MapPlace[]
 }
 
@@ -186,7 +189,7 @@ export interface TimelineSlide extends SlideBase {
   chapter: WrappedChapterName
   /** Heading ("Milestones"). */
   title: string
-  /** By date, oldest first; never empty. */
+  /** By date, oldest first; never empty, at most {@link TIMELINE_LIMIT}. */
   items: { date: string; label: string }[]
 }
 
@@ -234,6 +237,19 @@ export type SlideKind = Slide['kind']
 
 /** Most rows a ranking shows. */
 export const RANKING_LIMIT = 5
+
+/**
+ * Most items one timeline slide holds. Slides don't scroll, so a longer
+ * timeline continues on further slides ("Milestones, continued").
+ */
+export const TIMELINE_LIMIT = 6
+
+/**
+ * Most trips a skin should list as text on a map slide. A map slide carries
+ * every trip so all of them can be plotted, but a slide can't scroll: list the
+ * {@link MAP_LIST_LIMIT} longest (by `nightsInYear`) and say how many more.
+ */
+export const MAP_LIST_LIMIT = 6
 
 /** A chapter's content slides, before ids and the title card are added. */
 type Draft = { key: string } & (
@@ -501,14 +517,18 @@ function tripsDrafts(c: WrappedYear['chapters']['trips']): Draft[] {
   }
   const m = c.milestones
   if (m.status === 'ok' && m.milestones.length > 0) {
-    out.push({
-      key: 'milestones',
-      kind: 'timeline',
-      title: 'Milestones',
-      items: [...m.milestones]
-        .sort((a, b) => a.date.localeCompare(b.date))
-        .map(x => ({ date: x.date, label: x.what })),
-    })
+    const items = [...m.milestones]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map(x => ({ date: x.date, label: x.what }))
+    // A slide can't scroll, so a long year continues on the next slide.
+    for (let page = 0; page * TIMELINE_LIMIT < items.length; page++) {
+      out.push({
+        key: page === 0 ? 'milestones' : `milestones-${page + 1}`,
+        kind: 'timeline',
+        title: page === 0 ? 'Milestones' : 'Milestones, continued',
+        items: items.slice(page * TIMELINE_LIMIT, (page + 1) * TIMELINE_LIMIT),
+      })
+    }
   }
   return out
 }

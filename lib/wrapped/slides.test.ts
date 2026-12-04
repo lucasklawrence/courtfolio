@@ -160,6 +160,25 @@ describe('buildSlides', () => {
     expect(ranking?.kind === 'ranking' && ranking.items.map(i => i.value)).toEqual([8, 7, 6, 5, 4])
   })
 
+  it('continues a long timeline on further slides', () => {
+    const slides = buildSlides(
+      year(d => {
+        d.chapters.trips.milestones.milestones = Array.from({ length: 14 }, (_, i) => ({
+          date: `2026-01-${String(i + 1).padStart(2, '0')}`,
+          what: `Sample milestone ${i + 1}`,
+          source: 'fixture',
+        }))
+      })
+    )
+    const timelines = slides.filter(s => s.kind === 'timeline')
+    expect(timelines.map(s => s.id)).toEqual([
+      'trips-milestones',
+      'trips-milestones-2',
+      'trips-milestones-3',
+    ])
+    expect(timelines.map(s => (s.kind === 'timeline' ? s.items.length : 0))).toEqual([6, 6, 2])
+  })
+
   it('keeps a negative ranking row and drops a zero one', () => {
     const slides = buildSlides(
       year(d => {

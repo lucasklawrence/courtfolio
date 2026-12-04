@@ -2,7 +2,7 @@ import type { JSX } from 'react'
 
 import { formatAsOf, formatShortDate, formatValue } from '@/lib/wrapped/format'
 import type { SkinFrameProps, WrappedSkin } from '@/lib/wrapped/skin'
-import { CHAPTER_TITLES, type Slide } from '@/lib/wrapped/slides'
+import { CHAPTER_TITLES, MAP_LIST_LIMIT, type Slide } from '@/lib/wrapped/slides'
 
 /**
  * The placeholder skin: plain text on a dark page, one block per slide kind.
@@ -94,22 +94,28 @@ function renderPlainSlide(slide: Slide): JSX.Element {
           </p>
         </div>
       )
-    case 'map':
+    case 'map': {
+      const listed = [...slide.places]
+        .sort((a, b) => b.nightsInYear - a.nightsInYear)
+        .slice(0, MAP_LIST_LIMIT)
+      const more = slide.places.length - listed.length
       return (
         <div>
           <h2 className="text-2xl font-bold">{slide.title}</h2>
           <ul className="mt-4 space-y-2">
-            {slide.places.map(p => (
+            {listed.map(p => (
               <li key={`${p.place}-${p.start}`} className="flex justify-between gap-4">
                 <span>{p.place}</span>
                 <span className="text-neutral-400">
-                  {p.nights} {p.nights === 1 ? 'night' : 'nights'}
+                  {p.nightsInYear} {p.nightsInYear === 1 ? 'night' : 'nights'}
                 </span>
               </li>
             ))}
           </ul>
+          {more > 0 && <p className="mt-3 text-sm text-neutral-400">+{more} more</p>}
         </div>
       )
+    }
     case 'timeline':
       return (
         <div>
