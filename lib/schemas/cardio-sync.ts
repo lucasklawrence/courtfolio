@@ -36,8 +36,8 @@ export const EMPTY_SYNC_ENTRY_MESSAGE =
 /**
  * One day of Apple Health readings. Every metric is optional on its own, but
  * an entry must carry at least one: a day with only a date would upsert
- * nothing, and accepting it with a 200 is how a locked-phone Shortcut run
- * looked like a successful sync for weeks while writing no rows.
+ * nothing, so it is rejected rather than answered with a success that wrote
+ * no rows.
  */
 export const CardioSyncSchema = z
   .object({

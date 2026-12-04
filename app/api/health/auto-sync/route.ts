@@ -52,14 +52,37 @@ const SYNC_FIELDS: ReadonlyArray<{
 const LOG_PREFIX = '[health-sync]'
 
 /**
+ * The batch's dates for a log line: listed when there are a few, collapsed to
+ * a range and a count for a backfill, so the counts after them aren't lost to
+ * Vercel truncating a long line.
+ */
+function describeDates(dates: readonly string[]): string {
+  if (dates.length <= 3) return dates.join(',')
+  const sorted = [...dates].sort()
+  return `${sorted[0]}..${sorted[sorted.length - 1]} (${dates.length} days)`
+}
+
+/**
  * POST /api/health/auto-sync — upsert cardio trend data.
  *
- * Writes one log line per call, whatever the outcome. The Shortcut runs
- * unattended at night, so without these a call that never arrives and a call
- * that arrives and fails look the same in Vercel's runtime logs: both leave
- * nothing behind.
+ * Writes one log line per call, whatever the outcome, including an exception
+ * nothing below catches. The Shortcut runs unattended at night, so without
+ * these a call that never arrives and a call that arrives and fails look the
+ * same in Vercel's runtime logs: both leave nothing behind.
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
+  try {
+    return await syncHealthData(request)
+  } catch (err) {
+    console.error(
+      `${LOG_PREFIX} 500 unexpected: ${err instanceof Error ? err.message : String(err)}`
+    )
+    throw err
+  }
+}
+
+/** The work behind {@link POST}; every return path writes its own log line. */
+async function syncHealthData(request: NextRequest): Promise<NextResponse> {
   // Auth check
   if (!validateApiKey(request, 'X-Health-Sync-Key', 'HEALTH_AUTO_SYNC_API_KEY')) {
     console.warn(`${LOG_PREFIX} 401 rejected: missing or wrong X-Health-Sync-Key`)
@@ -154,7 +177,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
   }
 
-  const dates = batch.data.map(entry => entry.date).join(',')
+  const dates = describeDates(batch.data.map(entry => entry.date))
 
   // Return result
   if (errors.length > 0) {

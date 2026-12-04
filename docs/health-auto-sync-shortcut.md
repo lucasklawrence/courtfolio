@@ -204,6 +204,7 @@ Once testing passes:
 
 **Checking whether the Shortcut reached the endpoint:**
 - Every call writes one `[health-sync]` line to the Vercel runtime logs with its status (200, 400, 401 or 500). No line at all means the Shortcut never called.
+- Runtime logs only go back about a day on the current Vercel plan, so check the morning after a run. A day later the line is gone whether or not the call happened.
 - Use `https://www.lucasklawrence.com/...`. The bare domain answers with a 307 redirect to `www`.
 
 **Endpoint returns 400 (validation error):**

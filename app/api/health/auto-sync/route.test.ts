@@ -36,6 +36,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs()
+  // Undo any console spies a test installed, even one that failed partway.
+  vi.restoreAllMocks()
 })
 
 /**
@@ -122,8 +124,26 @@ describe('POST /api/health/auto-sync', () => {
       /^\[health-sync\] 400 rejected: data\.0: Entry has a date/
     )
     expect(warn.mock.calls[1][0]).toMatch(/^\[health-sync\] 401 rejected/)
-    info.mockRestore()
-    warn.mockRestore()
+  })
+
+  it('collapses a long batch to a date range in the log line', async () => {
+    vi.stubEnv('HEALTH_AUTO_SYNC_API_KEY', 'valid-key')
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    const days = ['2026-11-03', '2026-11-01', '2026-11-04', '2026-11-02']
+    await POST(makeRequest({ data: days.map(date => ({ date, steps: 100 })) }))
+    expect(info.mock.calls[0][0]).toMatch(
+      /^\[health-sync\] 200 synced 2026-11-01\.\.2026-11-04 \(4 days\)/
+    )
+  })
+
+  it('logs an exception nothing else catches, then rethrows it', async () => {
+    vi.stubEnv('HEALTH_AUTO_SYNC_API_KEY', 'valid-key')
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    upsertMock.mockRejectedValueOnce(new Error('fetch failed'))
+    await expect(
+      POST(makeRequest({ data: [{ date: '2026-11-30', steps: 9000 }] }))
+    ).rejects.toThrow('fetch failed')
+    expect(error.mock.calls[0][0]).toBe('[health-sync] 500 unexpected: fetch failed')
   })
 
   it('upserts every present metric — including body_mass — into its table', async () => {
