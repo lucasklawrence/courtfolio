@@ -73,6 +73,17 @@ export function WrappedPager({ slides, skinId }: WrappedPagerProps): JSX.Element
     [total]
   )
 
+  /**
+   * Whether a tap-zone click is just the tail of a swipe the container has
+   * already handled. Consumes the flag either way. A keyboard activation
+   * (`detail` 0) is never a swipe, even if the last pointer gesture was.
+   */
+  const endsSwipe = (detail: number): boolean => {
+    const wasSwipe = swiped.current
+    swiped.current = false
+    return wasSwipe && detail !== 0
+  }
+
   // Start from a deep link, and follow the back button between slide links.
   useEffect(() => {
     const sync = () => setIndex(indexFromHash(window.location.hash, total))
@@ -163,22 +174,27 @@ export function WrappedPager({ slides, skinId }: WrappedPagerProps): JSX.Element
         })}
       </div>
 
+      {/*
+        `aria-disabled`, not `disabled`: a disabled control may swallow the
+        pointer events a swipe starting over it needs, and `go` already
+        clamps at the ends.
+      */}
       <button
         type="button"
         aria-label="Previous slide"
-        disabled={index === 0}
-        className="absolute inset-y-0 left-0 w-1/3 cursor-w-resize opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white disabled:cursor-default"
-        onClick={() => {
-          if (!swiped.current) go(-1)
+        aria-disabled={index === 0}
+        className="absolute inset-y-0 left-0 w-1/3 cursor-w-resize opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white aria-disabled:cursor-default"
+        onClick={e => {
+          if (!endsSwipe(e.detail)) go(-1)
         }}
       />
       <button
         type="button"
         aria-label="Next slide"
-        disabled={index === total - 1}
-        className="absolute inset-y-0 right-0 w-2/3 cursor-e-resize opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white disabled:cursor-default"
-        onClick={() => {
-          if (!swiped.current) go(1)
+        aria-disabled={index === total - 1}
+        className="absolute inset-y-0 right-0 w-2/3 cursor-e-resize opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white aria-disabled:cursor-default"
+        onClick={e => {
+          if (!endsSwipe(e.detail)) go(1)
         }}
       />
 

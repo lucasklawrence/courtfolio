@@ -15,6 +15,10 @@ describe('sanitizeNext', () => {
     ['http://evil.example'],
     ['//evil.example'],
     ['/\\evil.example'],
+    ['/\t/evil.example'],
+    ['/\n/evil.example'],
+    ['/\r\n/evil.example'],
+    ['\t//evil.example'],
     ['javascript:alert(1)'],
     ['wrapped/2026'],
   ])('sends %j to /', raw => {

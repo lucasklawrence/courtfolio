@@ -255,7 +255,11 @@ function big(
   return [{ key, kind: 'big-number', label, value, format, ...(caption ? { caption } : {}) }]
 }
 
-/** A ranking draft from rows already ordered largest first, or nothing when empty. */
+/**
+ * A ranking draft from rows already ordered largest first, or nothing when
+ * empty. Zero rows are dropped (they rank nothing); a negative row, such as a
+ * category of net refunds, is kept and sorts last.
+ */
 function ranking(
   key: string,
   title: string,
@@ -263,7 +267,7 @@ function ranking(
   format: NumberFormat,
   rows: RankingItem[]
 ): Draft[] {
-  const items = rows.filter(r => r.value > 0).slice(0, RANKING_LIMIT)
+  const items = rows.filter(r => r.value !== 0).slice(0, RANKING_LIMIT)
   if (items.length === 0) return []
   return [{ key, kind: 'ranking', title, unit, format, items }]
 }

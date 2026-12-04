@@ -160,6 +160,19 @@ describe('buildSlides', () => {
     expect(ranking?.kind === 'ranking' && ranking.items.map(i => i.value)).toEqual([8, 7, 6, 5, 4])
   })
 
+  it('keeps a negative ranking row and drops a zero one', () => {
+    const slides = buildSlides(
+      year(d => {
+        d.chapters.spend.by_category_usd = { travel: 500, refunds: -120, gifts: 0 }
+      })
+    )
+    const ranking = slides.find(s => s.id === 'spend-categories')
+    expect(ranking?.kind === 'ranking' && ranking.items).toEqual([
+      { label: 'travel', value: 500 },
+      { label: 'refunds', value: -120 },
+    ])
+  })
+
   it('drops the hour chart when there is no peak hour', () => {
     const slides = buildSlides(
       year(d => {

@@ -46,7 +46,11 @@ test.describe('signed in', () => {
       await expect(slide).toHaveAttribute('data-slide-index', String(i + 1))
     }
     await expect(slide).toHaveAttribute('data-slide-kind', 'outro')
-    await expect(next).toBeDisabled()
+    await expect(next).toHaveAttribute('aria-disabled', 'true')
+    // A tap past the end is a no-op, not a crash or a wrap-around.
+    // (`force`: Playwright won't click an aria-disabled control otherwise.)
+    await next.click({ force: true })
+    await expect(slide).toHaveAttribute('data-slide-kind', 'outro')
     // The fixture exercises most of the slide model on the way through.
     for (const kind of ['chapter', 'big-number', 'ranking', 'map', 'timeline', 'series']) {
       expect(kinds, `no ${kind} slide on the way to the outro`).toContain(kind)
@@ -71,6 +75,12 @@ test.describe('signed in', () => {
     await page.mouse.move(80, 410, { steps: 5 })
     await page.mouse.up()
     await expect(slide).toHaveAttribute('data-slide-index', '1')
+
+    // The swipe ended off the button it started on, so no click consumed its
+    // flag; a keyboard press must still count.
+    await page.getByRole('button', { name: 'Next slide' }).focus()
+    await page.keyboard.press('Enter')
+    await expect(slide).toHaveAttribute('data-slide-index', '2')
   })
 
   test('a year with no file is a 404', async ({ page }) => {
