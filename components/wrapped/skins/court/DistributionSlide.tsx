@@ -93,7 +93,14 @@ export function CourtDistribution({ slide }: CourtDistributionProps): JSX.Elemen
                 key={`label-${slide.buckets[i].label}`}
                 x={z.labelAt[0]}
                 y={z.labelAt[1]}
-                textAnchor="middle"
+                // Grow away from the wedges, so a corner label never runs back over its own zone.
+                textAnchor={
+                  z.labelAt[0] < HOOP[0] - 20
+                    ? 'end'
+                    : z.labelAt[0] > HOOP[0] + 20
+                      ? 'start'
+                      : 'middle'
+                }
                 dominantBaseline="middle"
                 className="font-mono"
                 fontSize="9"

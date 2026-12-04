@@ -16,6 +16,11 @@ const H = 200
 /** How many of the biggest dots get a name printed beside them. */
 const LABEL_LIMIT = 5
 
+/** Keep a label inside the map: start-aligned near the left edge, end-aligned near the right. */
+function labelAnchor(x: number): 'start' | 'middle' | 'end' {
+  return x < 60 ? 'start' : x > W - 60 ? 'end' : 'middle'
+}
+
 /** One dot on the map: a gazetteer point and every night spent there. */
 interface Stop {
   point: GeoPoint
@@ -62,12 +67,24 @@ export function CourtMap({ slide }: CourtMapProps): JSX.Element {
     .sort((a, b) => a.start.localeCompare(b.start))
     .flatMap(p => p.points.slice(0, 1))
     .map(p => project(p))
-  const labeled = new Set(
-    [...stops]
-      .sort((a, b) => b.nights - a.nights)
-      .slice(0, LABEL_LIMIT)
-      .map(s => s.point.name)
-  )
+  // Label the biggest stops first, skipping any label that would land on one
+  // already placed, so nearby places (two cities a state apart) stay legible.
+  const labeled = new Set<string>()
+  const placed: { x0: number; x1: number; y0: number; y1: number }[] = []
+  for (const s of [...stops].sort((a, b) => b.nights - a.nights)) {
+    if (labeled.size >= LABEL_LIMIT) break
+    const [x, y] = project(s.point)
+    const width = s.point.name.length * 5.4
+    const anchor = labelAnchor(x)
+    const x0 = anchor === 'start' ? x : anchor === 'end' ? x - width : x - width / 2
+    const top = y - dotRadius(s.nights) - 13
+    const box = { x0, x1: x0 + width, y0: top, y1: top + 11 }
+    if (placed.some(p => box.x0 < p.x1 && box.x1 > p.x0 && box.y0 < p.y1 && box.y1 > p.y0)) {
+      continue
+    }
+    placed.push(box)
+    labeled.add(s.point.name)
+  }
   const listed = [...slide.places]
     .sort((a, b) => b.nightsInYear - a.nightsInYear)
     .slice(0, MAP_LIST_LIMIT)
@@ -149,7 +166,7 @@ export function CourtMap({ slide }: CourtMapProps): JSX.Element {
                   <text
                     x={x}
                     y={y - r - 4}
-                    textAnchor={x < 60 ? 'start' : x > W - 60 ? 'end' : 'middle'}
+                    textAnchor={labelAnchor(x)}
                     fontSize="9"
                     fontWeight={600}
                     fill="rgba(255,255,255,0.85)"
