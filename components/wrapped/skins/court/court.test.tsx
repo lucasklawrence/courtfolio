@@ -128,6 +128,11 @@ describe('season set', () => {
     expect(coding.length).toBeLessThanOrEqual(CARD_STAT_LIMIT)
   })
 
+  it('keeps the "since" qualifier on partial-year rep counts', () => {
+    const pushups = chapterStats('fitness', story).find(s => s.label.startsWith('push-ups'))
+    expect(pushups?.label).toBe('push-ups since May 25')
+  })
+
   it('numbers the cards in story order', () => {
     const set = seasonSet(story)
     expect(set.map(c => c.cardNumber)).toEqual(set.map((_, i) => i + 1))

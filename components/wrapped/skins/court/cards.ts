@@ -80,7 +80,11 @@ export function chapterStats(chapter: WrappedChapterName, slides: readonly Slide
     if (slide.kind === 'big-number') {
       headline.push({
         value: formatValue(slide.value, slide.format, slide.format === 'lb'),
-        label: slide.label,
+        // A "Since <date>" caption marks a partial-year count (rep logging
+        // began mid-year); a card must keep it, or the total reads as the season's.
+        label: slide.caption?.startsWith('Since ')
+          ? `${slide.label} ${slide.caption.charAt(0).toLowerCase()}${slide.caption.slice(1)}`
+          : slide.label,
       })
     } else {
       const stat = secondaryStat(slide)
