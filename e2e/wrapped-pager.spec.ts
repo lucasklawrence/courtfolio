@@ -33,8 +33,9 @@ test.describe('signed in', () => {
     await waitForHydration(page, PAGER)
 
     const slide = page.getByTestId('wrapped-slide')
+    // Skin-agnostic: every skin draws the year on its intro, each in its own words.
     await expect(slide).toHaveAttribute('data-slide-kind', 'intro')
-    await expect(page.getByText('2026 Wrapped')).toBeVisible()
+    await expect(slide).toContainText('2026')
 
     const next = page.getByRole('button', { name: 'Next slide' })
     const kinds = new Set<string>()
