@@ -36,8 +36,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function makeRequest(query = ''): NextRequest {
-  return new NextRequest(`http://localhost/auth/callback${query}`)
+function makeRequest(query = '', cookie?: string): NextRequest {
+  return new NextRequest(`http://localhost/auth/callback${query}`, {
+    headers: cookie ? { cookie } : {},
+  })
 }
 
 /** The `auth_callback_failed` emissions captured by the telemetry mock. */
@@ -87,6 +89,33 @@ describe('GET /auth/callback', () => {
     exchangeMock.mockResolvedValueOnce({ error: null })
 
     const res = await GET(makeRequest('?code=abc&next=https://evil.example'))
+
+    expect(res.headers.get('location')).toBe('http://localhost/')
+  })
+
+  it('falls back to the cv-auth-next cookie and clears it', async () => {
+    exchangeMock.mockResolvedValueOnce({ error: null })
+
+    const res = await GET(makeRequest('?code=abc', 'cv-auth-next=%2Fwrapped%2F2026'))
+
+    expect(res.headers.get('location')).toBe('http://localhost/wrapped/2026')
+    expect(res.headers.get('set-cookie')).toMatch(/cv-auth-next=;/)
+  })
+
+  it('prefers ?next= over the cookie', async () => {
+    exchangeMock.mockResolvedValueOnce({ error: null })
+
+    const res = await GET(
+      makeRequest('?code=abc&next=/locker-room', 'cv-auth-next=%2Fwrapped%2F2026')
+    )
+
+    expect(res.headers.get('location')).toBe('http://localhost/locker-room')
+  })
+
+  it('sanitizes a cookie that points off-site', async () => {
+    exchangeMock.mockResolvedValueOnce({ error: null })
+
+    const res = await GET(makeRequest('?code=abc', 'cv-auth-next=%2F%2Fevil.example'))
 
     expect(res.headers.get('location')).toBe('http://localhost/')
   })

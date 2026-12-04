@@ -1,5 +1,5 @@
 {
-  "$comment": "Synthetic Weight Room data for the admin e2e specs (#481). Never copied from production. `columns` lists each table's columns, so an insert gets null for every one it omits, like the real table defaults. Column lists mirror the whitelists in lib/data/weight-room-shared.ts.",
+  "$comment": "Synthetic Weight Room data for the admin e2e specs (#481). Never copied from production. `columns` lists each table's columns, so an insert gets null for every one it omits, like the real table defaults. Column lists mirror the whitelists in lib/data/weight-room-shared.ts. wrapped_years' doc is the synthetic Wrapped fixture, loaded by reference ({ \"$json\": path }) by server.mjs's loadSeed.",
   "columns": {
     "weight_room_exercises": ["slug", "display_name", "equipment", "muscle_group", "load_multiplier", "is_unilateral", "archived", "updated_at"],
     "weight_room_goals": ["exercise", "daily_target", "color", "kind", "updated_at"],
@@ -11,7 +11,8 @@
     "weight_room_template_slot_steps": ["id", "slot_id", "position", "exercise", "target_reps", "target_weight_lbs", "notes"],
     "weight_room_template_alternates": ["id", "slot_id", "position", "exercise"],
     "weight_room_workouts": ["id", "started_at", "ended_at", "template_id", "prescription", "source", "avg_hr", "max_hr", "title", "location", "notes", "updated_at"],
-    "weight_room_sets": ["id", "logged_at", "exercise", "reps", "weight_lbs", "variant", "workout_id", "position", "template_slot_id", "template_slot_step_id", "source", "duration_seconds", "to_failure", "set_group", "updated_at"]
+    "weight_room_sets": ["id", "logged_at", "exercise", "reps", "weight_lbs", "variant", "workout_id", "position", "template_slot_id", "template_slot_step_id", "source", "duration_seconds", "to_failure", "set_group", "updated_at"],
+    "wrapped_years": ["year", "doc", "imported_at"]
   },
   "tables": {
     "weight_room_exercises": [
@@ -38,6 +39,9 @@
     "weight_room_workouts": [],
     "weight_room_sets": [
       { "id": "7a1f0c3e-4b2d-4e8a-9c61-0d5b2f3a1e21", "logged_at": "2026-01-02T18:00:00Z", "exercise": "pushups", "reps": 20, "weight_lbs": null, "variant": null, "workout_id": null, "position": null, "template_slot_id": null, "template_slot_step_id": null, "source": "manual", "duration_seconds": null, "to_failure": false, "set_group": null, "updated_at": "2026-01-02T18:00:00Z" }
+    ],
+    "wrapped_years": [
+      { "year": 2026, "doc": { "$json": "scripts/lib/__fixtures__/wrapped-2026.json" }, "imported_at": "2026-11-08T20:05:00Z" }
     ]
   }
 }

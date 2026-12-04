@@ -45,14 +45,33 @@ const RESERVED_PARAMS = new Set(['select', 'order', 'limit', 'offset', 'on_confl
 /** Error raised for a request shape this fake doesn't implement. */
 class Unsupported extends Error {}
 
+/** The repository root, which `$json` paths in the seed are relative to. */
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+
 /**
  * Load the synthetic seed: `{ tables: { <name>: Row[] } }`.
+ *
+ * A column value of `{ "$json": "<path>" }` is replaced with that file's
+ * parsed contents (path relative to the repo root), so a large synthetic
+ * document, like the Wrapped fixture, lives in one place instead of being
+ * copied into the seed.
  *
  * @returns {Record<string, Array<Record<string, unknown>>>}
  */
 export function loadSeed() {
   const seed = JSON.parse(readFileSync(SEED_PATH, 'utf8'))
-  return structuredClone(seed.tables)
+  const tables = structuredClone(seed.tables)
+  for (const rows of Object.values(tables)) {
+    for (const row of rows) {
+      for (const [col, value] of Object.entries(row)) {
+        const ref = value && typeof value === 'object' && !Array.isArray(value) ? value.$json : null
+        if (typeof ref === 'string') {
+          row[col] = JSON.parse(readFileSync(join(REPO_ROOT, ref), 'utf8'))
+        }
+      }
+    }
+  }
+  return tables
 }
 
 /**
