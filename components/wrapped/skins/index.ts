@@ -1,17 +1,22 @@
 import type { SkinId, WrappedSkin } from '@/lib/wrapped/skin'
 
-import { plainSkin } from './plain'
+import { courtSkin } from './court'
+import { keynoteSkin } from './keynote'
+import { openworldSkin } from './openworld'
 
 /**
- * The skin for each id. Every id points at the plain placeholder until its
- * real skin lands (Court Vision #530, Keynote #531, Open World #532); the
- * pager and the `?skin=` switch already work against it.
+ * The skin for each id. Each skin lives in its own `./<id>.tsx` entry file
+ * (plus an optional `./<id>/` folder of parts), so the skins can be built and
+ * reviewed independently.
  */
 const SKINS: Record<SkinId, WrappedSkin> = {
-  court: plainSkin,
-  keynote: { ...plainSkin, id: 'keynote' },
-  openworld: { ...plainSkin, id: 'openworld' },
+  court: courtSkin,
+  keynote: keynoteSkin,
+  openworld: openworldSkin,
 }
+
+/** Every skin, in {@link SkinId} order; for tests and a skin switcher. */
+export const ALL_SKINS: readonly WrappedSkin[] = Object.values(SKINS)
 
 /** The skin to draw a story in. */
 export function getSkin(id: SkinId): WrappedSkin {
