@@ -20,6 +20,7 @@
 import { hasNumbers, type WrappedChapterName, type WrappedYear } from '@/lib/schemas/wrapped'
 
 import { formatShortDate } from './format'
+import { locatePlace, type GeoPoint } from './geo'
 
 /** The order chapters are told in: what was built, then life around it. */
 export const CHAPTER_ORDER: readonly WrappedChapterName[] = [
@@ -151,8 +152,14 @@ export interface StreakSlide extends SlideBase {
 
 /** One trip on a {@link MapSlide}. */
 export interface MapPlace {
-  /** Free-text place name from the trips ledger; skins geocode it themselves. */
+  /** Free-text place name from the trips ledger, as written there. */
   place: string
+  /**
+   * Where it is, from the bundled gazetteer ({@link locatePlace}): one point
+   * per recognized stop ("Portland / Eugene" gives two). Empty when the name
+   * matched nothing; a skin then lists the trip but doesn't plot it.
+   */
+  points: GeoPoint[]
   /** First day, `YYYY-MM-DD`. */
   start: string
   /** Last day, `YYYY-MM-DD`. */
@@ -484,6 +491,7 @@ function tripsDrafts(c: WrappedYear['chapters']['trips']): Draft[] {
       title: 'Where you went',
       places: c.list.map(t => ({
         place: t.place,
+        points: locatePlace(t.place),
         start: t.start,
         end: t.end,
         nights: t.nights,
