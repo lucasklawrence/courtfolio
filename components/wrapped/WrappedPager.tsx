@@ -145,7 +145,9 @@ export function WrappedPager({ slides, skinId }: WrappedPagerProps): JSX.Element
         data-testid="wrapped-slide"
         data-slide-kind={slide.kind}
         data-slide-index={index}
-        className="h-full w-full"
+        // `isolate` keeps any z-index a skin uses inside this layer, so no
+        // skin can stack its content over the progress bar or the tap zones.
+        className="isolate h-full w-full"
       >
         <Frame slide={slide} slides={slides} index={index} total={total}>
           {skin.renderSlide(slide)}
@@ -153,7 +155,7 @@ export function WrappedPager({ slides, skinId }: WrappedPagerProps): JSX.Element
       </div>
 
       <div
-        className="pointer-events-none absolute inset-x-0 top-0 flex gap-1 px-3 pt-3"
+        className="pointer-events-none absolute inset-x-0 top-0 z-10 flex gap-1 px-3 pt-3"
         aria-hidden
       >
         {segments.map((seg, i) => {
@@ -183,7 +185,7 @@ export function WrappedPager({ slides, skinId }: WrappedPagerProps): JSX.Element
         type="button"
         aria-label="Previous slide"
         aria-disabled={index === 0}
-        className="absolute inset-y-0 left-0 w-1/3 cursor-w-resize opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white aria-disabled:cursor-default"
+        className="absolute inset-y-0 left-0 z-10 w-1/3 cursor-w-resize opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white aria-disabled:cursor-default"
         onClick={e => {
           if (!endsSwipe(e.detail)) go(-1)
         }}
@@ -192,7 +194,7 @@ export function WrappedPager({ slides, skinId }: WrappedPagerProps): JSX.Element
         type="button"
         aria-label="Next slide"
         aria-disabled={index === total - 1}
-        className="absolute inset-y-0 right-0 w-2/3 cursor-e-resize opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white aria-disabled:cursor-default"
+        className="absolute inset-y-0 right-0 z-10 w-2/3 cursor-e-resize opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white aria-disabled:cursor-default"
         onClick={e => {
           if (!endsSwipe(e.detail)) go(1)
         }}
