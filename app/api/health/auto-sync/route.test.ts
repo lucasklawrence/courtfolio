@@ -1,6 +1,8 @@
 import type { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { EMPTY_SYNC_ENTRY_MESSAGE } from '@/lib/schemas/cardio-sync'
+
 import { POST } from './route'
 
 /**
@@ -34,6 +36,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs()
+  // Undo any console spies a test installed, even one that failed partway.
+  vi.restoreAllMocks()
 })
 
 /**
@@ -76,6 +80,70 @@ describe('POST /api/health/auto-sync', () => {
     const res = await POST(makeRequest({ data: [{ date: '2026-7-1', steps: 100 }] }))
     expect(res.status).toBe(400)
     expect((await res.json()).error).toBe('Validation failed.')
+  })
+
+  it('returns 400 for an entry with a date but no metrics, and writes nothing', async () => {
+    vi.stubEnv('HEALTH_AUTO_SYNC_API_KEY', 'valid-key')
+    // What a Shortcut run on a locked iPhone sends: Health reads come back
+    // empty, so every metric is null.
+    const res = await POST(
+      makeRequest({ data: [{ date: '2026-11-30', steps: null, sleep_hours: null }] })
+    )
+    expect(res.status).toBe(400)
+    expect(JSON.stringify(await res.json())).toContain(EMPTY_SYNC_ENTRY_MESSAGE)
+    expect(upsertMock).not.toHaveBeenCalled()
+  })
+
+  it('returns 400 for an empty data array', async () => {
+    vi.stubEnv('HEALTH_AUTO_SYNC_API_KEY', 'valid-key')
+    const res = await POST(makeRequest({ data: [] }))
+    expect(res.status).toBe(400)
+    expect(upsertMock).not.toHaveBeenCalled()
+  })
+
+  it('accepts a zero step count as a real reading', async () => {
+    vi.stubEnv('HEALTH_AUTO_SYNC_API_KEY', 'valid-key')
+    const res = await POST(makeRequest({ data: [{ date: '2026-11-30', steps: 0 }] }))
+    expect(res.status).toBe(200)
+    expect(upsertMock.mock.calls.map(c => c[0])).toEqual(['cardio_step_count_trend'])
+  })
+
+  it('logs one line per call naming the outcome', async () => {
+    vi.stubEnv('HEALTH_AUTO_SYNC_API_KEY', 'valid-key')
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await POST(makeRequest({ data: [{ date: '2026-11-30', steps: 9000 }] }))
+    expect(info).toHaveBeenCalledTimes(1)
+    expect(info.mock.calls[0][0]).toMatch(/^\[health-sync\] 200 synced 2026-11-30/)
+
+    await POST(makeRequest({ data: [{ date: '2026-11-30' }] }))
+    await POST(makeRequest({ data: [] }, 'wrong-key'))
+    expect(warn).toHaveBeenCalledTimes(2)
+    expect(warn.mock.calls[0][0]).toMatch(
+      /^\[health-sync\] 400 rejected: data\.0: Entry has a date/
+    )
+    expect(warn.mock.calls[1][0]).toMatch(/^\[health-sync\] 401 rejected/)
+  })
+
+  it('collapses a long batch to a date range in the log line', async () => {
+    vi.stubEnv('HEALTH_AUTO_SYNC_API_KEY', 'valid-key')
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    const days = ['2026-11-03', '2026-11-01', '2026-11-04', '2026-11-02']
+    await POST(makeRequest({ data: days.map(date => ({ date, steps: 100 })) }))
+    expect(info.mock.calls[0][0]).toMatch(
+      /^\[health-sync\] 200 synced 2026-11-01\.\.2026-11-04 \(4 days\)/
+    )
+  })
+
+  it('logs an exception nothing else catches, then rethrows it', async () => {
+    vi.stubEnv('HEALTH_AUTO_SYNC_API_KEY', 'valid-key')
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    upsertMock.mockRejectedValueOnce(new Error('fetch failed'))
+    await expect(
+      POST(makeRequest({ data: [{ date: '2026-11-30', steps: 9000 }] }))
+    ).rejects.toThrow('fetch failed')
+    expect(error.mock.calls[0][0]).toBe('[health-sync] 500 unexpected: fetch failed')
   })
 
   it('upserts every present metric — including body_mass — into its table', async () => {
