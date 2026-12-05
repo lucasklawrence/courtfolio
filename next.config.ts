@@ -35,8 +35,9 @@ const contentSecurityPolicyReportOnly = [
 const distDir = process.env.NEXT_DIST_DIR || '.next'
 
 /**
- * Workspace root for a git worktree whose `node_modules` is a junction to the
- * main checkout's install, or `undefined` everywhere else.
+ * Workspace root for a git worktree whose `node_modules` links to the main
+ * checkout's install (a junction on Windows, a symlink on macOS and Linux;
+ * `lstat` reports both as symbolic links), or `undefined` everywhere else.
  *
  * `scripts/worktree-init.ps1` links a worktree's `node_modules` to the main
  * checkout's. Turbopack refuses to read files outside its workspace root, which

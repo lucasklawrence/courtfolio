@@ -16,25 +16,25 @@ scripts/worktree-init.ps1`** — a bare worktree has no `node_modules` and no
 `.env.local`, so without it ~22 test files fail on `server-only` and every
 Supabase script fails on missing env. See `scripts/README.md`.
 
-By default the bootstrap links `node_modules` to the main checkout's install with
-a junction. `next dev`, `next build` and `npm run test:e2e` work on that link:
-`next.config.ts` detects it and widens Turbopack's workspace root to the main
-checkout, which Turbopack needs before it will read files through the link
-(#493). The widening only applies where `node_modules` is a link, so Vercel and
+By default the bootstrap links `node_modules` to the main checkout's install: a
+directory junction on Windows, a symlink on macOS and Linux. `next dev`,
+`next build` and `npm run test:e2e` work on that link: `next.config.ts`
+detects it and widens Turbopack's workspace root to the main checkout, which
+Turbopack needs before it will read files through the link (#493). The widening only applies where `node_modules` is a link, so Vercel and
 CI builds are unchanged. If Turbopack ever reports *"Could not find the Next.js
 package"* in a worktree, check that the worktree sits under the main checkout
 (`.claude/worktrees/<slug>`). A worktree outside it can't share the install, so
 give it a real one with `-Isolate`.
 
-**Never run `npm install` in a worktree whose `node_modules` is a junction** —
+**Never run `npm install` in a worktree whose `node_modules` is a link** —
 it writes through the link into the main checkout's install and every other
 worktree sharing it. The bootstrap avoids this by giving dependency-changing
-branches a real isolated `npm ci` instead of a junction; if you need to change
+branches a real isolated `npm ci` instead of a link; if you need to change
 dependencies in a worktree that's already linked, re-run the bootstrap — it
 detects the uncommitted `package.json` edit and reinstalls in isolation.
 
 If you know up front that you're adding a dependency, pass **`-Isolate`** on the
-first run and skip the junction entirely. The automatic detection can only see
+first run and skip the link entirely. The automatic detection can only see
 changes that already exist, so on a branch where you haven't made the edit yet
 there is nothing for it to find.
 
@@ -59,11 +59,12 @@ powershell -File scripts/worktree-remove.ps1 -Path .claude/worktrees/<slug>
 ```
 
 **Do not use `git worktree remove` directly on a worktree the bootstrap
-linked.** Its recursive delete does not step over a directory junction — it
-deletes *through* `node_modules` into the main checkout's real installation,
-emptying it and breaking every other worktree at once. Recovery is `npm ci` in
-the main checkout. The wrapper unlinks the junction first, then removes, then
-verifies the main install survived.
+linked.** On Windows its recursive delete does not step over a directory
+junction — it deletes *through* `node_modules` into the main checkout's real
+installation, emptying it and breaking every other worktree at once. Recovery
+is `npm ci` in the main checkout. The wrapper unlinks the link first (junction
+or symlink), then removes, then verifies the main install survived. Use it on
+every platform so cleanup is the same everywhere.
 
 ## Bash commands
 
