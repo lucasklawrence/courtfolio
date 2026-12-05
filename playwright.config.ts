@@ -62,7 +62,7 @@ export default defineConfig({
       // about rendering or real touch input.
       name: 'mobile-webkit',
       testMatch:
-        /(?:svg-fragments|chart-overflow|heatmap-details|hydration|touch-targets|eras|mobile-routes|weight-room-today|admin-log-mobile|admin-settings-mobile)\.spec\.ts/,
+        /(?:svg-fragments|chart-overflow|heatmap-details|hydration|touch-targets|eras|mobile-routes|weight-room-today|admin-log-mobile|admin-settings-mobile|wrapped-pager)\.spec\.ts/,
       use: {
         ...devices['iPhone 14'],
         // `browserName` must be set explicitly, *after* the device spread.

@@ -18,8 +18,11 @@ type LoginStatus =
  * on the admin allowlist — Supabase emits the link unconditionally,
  * and the admin gate at the route-handler layer is what actually
  * controls write access.
+ *
+ * @param props.next Same-site path to return to once the magic link is
+ *   opened; passed through to {@link sendMagicLink}.
  */
-export function LoginForm(): JSX.Element {
+export function LoginForm({ next }: { next?: string }): JSX.Element {
   const [status, setStatus] = useState<LoginStatus>({ kind: 'idle' })
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -37,7 +40,7 @@ export function LoginForm(): JSX.Element {
     // "Sending…". Catch and surface a generic error so the form is
     // re-submittable.
     try {
-      const result = await sendMagicLink(email)
+      const result = await sendMagicLink(email, next)
       if (result.ok) {
         setStatus({ kind: 'sent', email })
       } else {

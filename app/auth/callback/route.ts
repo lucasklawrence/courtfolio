@@ -2,7 +2,8 @@
  * Supabase Auth magic-link callback. The link in the email points here
  * with a `?code=...` PKCE param; this handler exchanges that for a
  * session, sets the session cookies, and redirects to the `next`
- * query param (defaults to `/`).
+ * query param, else the `cv-auth-next` cookie the login action set
+ * (defaults to `/`).
  *
  * Failure modes redirect to `/admin/login?error=...` so the user sees
  * a visible message instead of a blank page or a stale stuck state.
@@ -12,6 +13,7 @@
 
 import { NextResponse, type NextRequest } from 'next/server'
 
+import { AUTH_NEXT_COOKIE, sanitizeNext } from '@/lib/auth/next-path'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { emitEvent } from '@/lib/telemetry/client'
 import { withTelemetry } from '@/lib/telemetry/with-telemetry'
@@ -29,7 +31,12 @@ import { withTelemetry } from '@/lib/telemetry/with-telemetry'
 async function handleGET(request: NextRequest): Promise<NextResponse> {
   const url = new URL(request.url)
   const code = url.searchParams.get('code')
-  const next = sanitizeNext(url.searchParams.get('next'))
+  // `?next=` wins; otherwise the page the login form was opened from, which
+  // the login action remembers in a cookie (a query string on the magic
+  // link's redirect URL would have to match Supabase's redirect allowlist).
+  const next = sanitizeNext(
+    url.searchParams.get('next') ?? request.cookies.get(AUTH_NEXT_COOKIE)?.value
+  )
 
   if (!code) {
     emitAuthCallbackFailed('missing_code')
@@ -45,7 +52,9 @@ async function handleGET(request: NextRequest): Promise<NextResponse> {
     )
   }
 
-  return NextResponse.redirect(new URL(next, request.url))
+  const response = NextResponse.redirect(new URL(next, request.url))
+  response.cookies.delete(AUTH_NEXT_COOKIE)
+  return response
 }
 
 /**
@@ -67,17 +76,3 @@ function emitAuthCallbackFailed(reason: 'missing_code' | 'exchange_failed'): voi
 
 /** `handleGET` wrapped with one-event-per-request telemetry (#220). */
 export const GET = withTelemetry('GET /auth/callback', handleGET)
-
-/**
- * Restrict `?next=` to same-origin paths so an attacker can't craft a
- * magic-link variant that redirects to an external URL post-auth.
- * Defaults to `/` for missing or non-relative values.
- */
-function sanitizeNext(raw: string | null): string {
-  if (!raw) return '/'
-  // Reject scheme-bearing URLs and protocol-relative redirects.
-  if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('//')) {
-    return '/'
-  }
-  return raw.startsWith('/') ? raw : '/'
-}

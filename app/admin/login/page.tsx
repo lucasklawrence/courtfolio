@@ -14,15 +14,19 @@ import { LoginForm } from './LoginForm'
  * expired or was opened in a different browser than the one that
  * requested it.
  *
+ * Optional `?next=/path` is where to land after the magic link is
+ * opened; owner-only pages (e.g. `/wrapped/<year>`) send signed-out
+ * visitors here with it set.
+ *
  * @param props Next.js page props; `searchParams` is a Promise (Next
- *   15 async API) that resolves to `{ error?: string }`. The `error`
- *   value, when present, is the URL-decoded message returned from the
- *   `/auth/callback` route on a failed code exchange.
+ *   15 async API) that resolves to `{ error?: string; next?: string }`.
+ *   The `error` value, when present, is the URL-decoded message
+ *   returned from the `/auth/callback` route on a failed code exchange.
  */
 export default async function AdminLoginPage(props: {
-  searchParams: Promise<{ error?: string }>
+  searchParams: Promise<{ error?: string; next?: string }>
 }): Promise<JSX.Element> {
-  const { error } = await props.searchParams
+  const { error, next } = await props.searchParams
   return (
     <main className="mx-auto flex min-h-[60vh] max-w-md flex-col justify-center px-6 py-16">
       <h1 className="font-mono text-[11px] uppercase tracking-[0.32em] text-amber-300/80">
@@ -39,7 +43,7 @@ export default async function AdminLoginPage(props: {
           Sign-in failed: {error}
         </p>
       )}
-      <LoginForm />
+      <LoginForm next={typeof next === 'string' ? next : undefined} />
     </main>
   )
 }
