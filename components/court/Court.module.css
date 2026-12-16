@@ -156,12 +156,13 @@
   background: center / 100% 100% no-repeat;
   width: 100%;
 }
+.gymBackdrop {
+  display: grid;
+}
 .wall {
-  height: 21%;
   background-image: url('/sprites/arena/wall.png');
 }
 .hardwood {
-  height: 79%;
   position: relative;
   container-type: size;
   overflow: hidden;

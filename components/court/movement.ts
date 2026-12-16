@@ -1,4 +1,4 @@
-import type { CourtPoint, Station } from '@/components/court/courtMap'
+import { WALL_HEIGHT, type CourtPoint, type Station } from '@/components/court/courtMap'
 
 /** Rendered dimensions for converting normalized positions to CSS-pixel distances. */
 export type FloorSize = {
@@ -46,7 +46,7 @@ export function onFloor(point: CourtPoint, size: FloorSize, player: number): Cou
   const margin = Math.min(0.22, 0.02 + (player * 0.44) / size.width)
   return {
     x: clamp(point.x, margin, 1 - margin),
-    y: clamp(point.y, clamp(player / size.height + 0.02, 0.225, 0.4), 0.955),
+    y: clamp(point.y, clamp(player / size.height + 0.02, WALL_HEIGHT + 0.015, 0.4), 0.955),
   }
 }
 

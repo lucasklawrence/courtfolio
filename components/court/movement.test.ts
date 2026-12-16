@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { STATIONS, START } from './courtMap'
+import { STATIONS, START, WALL_HEIGHT } from './courtMap'
 import {
   approach,
   companionSpot,
@@ -45,6 +45,8 @@ describe('court movement', () => {
     [375, 580, 62],
     [540, 276, 52],
     [304, 340, 52],
+    [296, 250, 48],
+    [374, 620, 56],
   ]) {
     it(`keeps both characters and all stops reachable on ${width}×${height}`, () => {
       const size = { width, height }
@@ -55,6 +57,7 @@ describe('court movement', () => {
       }
       for (const x of [-1, 2]) {
         const feet = onFloor({ x, y: -1 }, size, player)
+        expect(feet.y).toBeGreaterThan(WALL_HEIGHT)
         expect(feet.y * height).toBeGreaterThanOrEqual(player)
         expect(drive(feet, [x < 0 ? 'arrowleft' : 'arrowright'], size, player, 150)).toEqual(feet)
         const cat = companionSpot(feet, size, player, Math.sign(x))

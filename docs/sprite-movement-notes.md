@@ -8,7 +8,7 @@ The home screen has three parts. The header and controls stay at screen size. Th
 | --- | --- | --- |
 | Move a landmark or the starting point | `courtMap.ts` | Edit `STATIONS` or `START`. Each coordinate is a fraction of the visible floor, from 0 to 1. |
 | Adjust the floor or controls | `Court.module.css` | Start with `.arena`, `.viewport` and `.floor`. The last media rules position the direction pad. |
-| Change the court artwork | `Hardwood.tsx` | The wall occupies the top 21% of the stage. Only the wood rotates. See the drawing scripts below. |
+| Change the court artwork | `Hardwood.tsx` | Set `WALL_HEIGHT` in `courtMap.ts` to resize the wall and move the walking boundary together. Only the wood rotates. See the drawing scripts below. |
 | Resize Lucas and Zoë | `Court.module.css` | Change `--size` in `.actors`. Zoë uses 53% of that size. The game measures the result. |
 | Adjust walking speed, follow delay or idle timing | `useCourtGame.ts` | Look for `speed`, `catching` and `idleSequence`. Idle durations use milliseconds. |
 | Change where a stop lights up | `movement.ts` | Adjust `nearestStation`. It measures from the player’s torso in CSS pixels. |

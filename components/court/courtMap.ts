@@ -25,6 +25,9 @@ export type Station = CourtPoint & {
   intro: string
 }
 
+/** Fraction of the stage taken up by the rear wall, shared by art and walking bounds. */
+export const WALL_HEIGHT = 0.21
+
 /** Lucas's starting spot just inside the tunnel, below center court. */
 export const START: CourtPoint = { x: 0.47, y: 0.91 }
 
