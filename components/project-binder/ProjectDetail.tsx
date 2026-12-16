@@ -2,7 +2,7 @@
 
 import { m, useReducedMotion } from 'framer-motion'
 import Image from 'next/image'
-import { useId, useLayoutEffect, useRef, type RefObject } from 'react'
+import { useEffect, useId, useRef, type RefObject } from 'react'
 import { CARD_MORPH_SPRING, cardLayoutId } from './cardMorph'
 import { isExternalHref } from './TradeCard'
 import type { TradeCardProps } from './TradeCard'
@@ -13,6 +13,8 @@ type ProjectDetailProps = {
   project: TradeCardProps
   /** Called when the user dismisses the overlay (backdrop click, ✕, or Escape). */
   onClose: () => void
+  /** Let the gallery animate dismissal once this backdrop has actually faded in. */
+  onEntered: () => void
   /**
    * Element to return focus to when the dialog closes (the card that opened it).
    * Captured by {@link ProjectGallery} at click time — `document.activeElement`
@@ -37,15 +39,20 @@ type ProjectDetailProps = {
  * and restores focus to the element that opened it (the originating card) on
  * close.
  */
-export const ProjectDetail = ({ project, onClose, returnFocusTo }: ProjectDetailProps) => {
+export const ProjectDetail = ({
+  project,
+  onClose,
+  onEntered,
+  returnFocusTo,
+}: ProjectDetailProps) => {
   const reduce = useReducedMotion()
   const panelRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const titleId = useId()
 
-  // Register Escape and move focus before the first visible frame. A quick
-  // Enter followed by Escape can otherwise arrive before the passive effect.
-  useLayoutEffect(() => {
+  // Clean up after the gallery has cleared its inert attribute so even an
+  // interrupted opening can hand focus back to the triggering card.
+  useEffect(() => {
     // Fallback only — prefer the gallery-captured trigger (see `returnFocusTo`).
     const fallbackTrigger = document.activeElement as HTMLElement | null
 
@@ -101,6 +108,10 @@ export const ProjectDetail = ({ project, onClose, returnFocusTo }: ProjectDetail
       className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/70 backdrop-blur-sm"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
+      onAnimationComplete={definition => {
+        if (typeof definition === 'object' && 'opacity' in definition && definition.opacity === 1)
+          onEntered()
+      }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2 }}
       onClick={onClose}

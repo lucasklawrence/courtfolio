@@ -158,6 +158,7 @@ export const ProjectGallery = () => {
 
   // Slug of the project whose detail overlay is open, or null when none is.
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null)
+  const [animateExit, setAnimateExit] = useState(false)
   const selectedProject = visibleProjects.find(project => project.slug === selectedSlug) ?? null
 
   // The card button that opened the overlay, so focus can be restored to it on
@@ -168,6 +169,7 @@ export const ProjectGallery = () => {
   const triggerRef = useRef<HTMLElement | null>(null)
   const openProject = (slug: string, trigger: HTMLElement) => {
     triggerRef.current = trigger
+    setAnimateExit(false)
     setSelectedSlug(slug)
   }
   // Stable identity so the dialog's keydown/scroll-lock/focus effect doesn't
@@ -220,18 +222,21 @@ export const ProjectGallery = () => {
         <div className="absolute inset-y-0 left-1/2 w-[2px] bg-neutral-800/30 shadow-inner z-10 pointer-events-none" />
       )}
 
-      {/* Shared-element morph target: the selected card flies open into this
-          overlay and back. AnimatePresence keeps it mounted through the exit. */}
-      <AnimatePresence>
-        {selectedProject && (
-          <ProjectDetail
-            key={selectedProject.slug}
-            project={selectedProject}
-            onClose={closeProject}
-            returnFocusTo={triggerRef}
-          />
-        )}
-      </AnimatePresence>
+      {/* A dismissal can arrive while LazyMotion is loading. Unmount an interrupted
+          opening directly so an unfinished fade cannot retain a closed dialog. */}
+      {(selectedProject || animateExit) && (
+        <AnimatePresence>
+          {selectedProject && (
+            <ProjectDetail
+              key={selectedProject.slug}
+              project={selectedProject}
+              onClose={closeProject}
+              onEntered={() => setAnimateExit(true)}
+              returnFocusTo={triggerRef}
+            />
+          )}
+        </AnimatePresence>
+      )}
     </div>
   )
 }
