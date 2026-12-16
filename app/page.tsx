@@ -9,8 +9,8 @@ import styles from '@/components/court/TunnelHero.module.css'
 
 /** Show the tunnel once, then hand off to the court at the end of the run. */
 export default function HomePage() {
-  // Start fetching the two small sheets before the first interactive frame.
-  preload('/sprites/stations.webp', { as: 'image' })
+  // Start fetching the player and landmark sheets before the first interactive frame.
+  preload('/sprites/arena/landmarks.png', { as: 'image' })
   preload('/sprites/lucas-court.png', { as: 'image' })
   const { ready, showIntro } = useHasSeenIntro()
   const [entering, setEntering] = useState<boolean | 'replay' | null>(null)

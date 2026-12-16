@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { ArcadeWord } from './court/ArcadeWord'
 import { LogoSvg } from './common/LogoSvg'
 import { Hardwood } from './court/Hardwood'
-import { TrainingBag } from './court/TrainingBag'
+import { arcade } from './court/type'
 import { STATIONS, type Report, type Station } from './court/courtMap'
 import { movementKey } from './court/movement'
 import { useCourtGame } from './court/useCourtGame'
@@ -73,7 +73,7 @@ export function HomeBody({
     commands.current?.walkTo(
       {
         x: station.x + (station.x < 0.5 ? 0.14 : station.x > 0.5 ? -0.14 : 0),
-        y: station.y + (station.icon === 'logo' ? 0.345 : 0.095),
+        y: station.y + (station.icon === 'logo' ? 0.285 : 0.095),
       },
       true
     )
@@ -115,7 +115,7 @@ export function HomeBody({
   }
 
   return (
-    <section className={styles.arena} aria-label="Court Vision">
+    <section className={`${arcade.variable} ${styles.arena}`} aria-label="Court Vision">
       <header className={styles.bar}>
         <h1>
           <svg
@@ -205,8 +205,13 @@ export function HomeBody({
             <button
               key={station.id}
               id={station.id}
+              data-art={station.icon}
               type="button"
-              aria-label={station.icon === 'gym' ? 'Enter the Training Facility' : station.label}
+              aria-label={
+                station.destination === '/training-facility'
+                  ? 'Enter the Training Facility'
+                  : station.label
+              }
               className={station.icon === 'logo' ? styles.logo : styles.station}
               style={{ left: station.x * 100 + '%', top: station.y * 100 + '%' }}
               data-near={(stop ?? look.nearby) === station}
@@ -220,14 +225,12 @@ export function HomeBody({
                     <ArcadeWord word="LAWRENCE" />
                   </span>
                 </>
-              ) : station.icon === 'gym' ? (
-                <TrainingBag />
               ) : (
                 <span
                   aria-hidden="true"
                   className={styles.icon}
                   style={{
-                    backgroundPosition: `${(station.icon % 3) * 50}% ${Math.floor(station.icon / 3) * 100}%`,
+                    backgroundPosition: `${((station.icon % 4) / 3) * 100}% ${Math.floor(station.icon / 4) * 100}%`,
                   }}
                 />
               )}

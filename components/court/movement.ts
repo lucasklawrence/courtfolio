@@ -46,7 +46,7 @@ export function onFloor(point: CourtPoint, size: FloorSize, player: number): Cou
   const margin = Math.min(0.22, 0.02 + (player * 0.44) / size.width)
   return {
     x: clamp(point.x, margin, 1 - margin),
-    y: clamp(point.y, Math.min(0.4, player / size.height + 0.02), 0.955),
+    y: clamp(point.y, clamp(player / size.height + 0.02, 0.225, 0.4), 0.955),
   }
 }
 

@@ -8,14 +8,14 @@ The home screen has three parts. The header and controls stay at screen size. Th
 | --- | --- | --- |
 | Move a landmark or the starting point | `courtMap.ts` | Edit `STATIONS` or `START`. Each coordinate is a fraction of the visible floor, from 0 to 1. |
 | Adjust the floor or controls | `Court.module.css` | Start with `.arena`, `.viewport` and `.floor`. The last media rules position the direction pad. |
-| Change markings or board colors | `Hardwood.tsx` | The SVG is decorative. Its two halves share a drawing. |
+| Change the court artwork | `Hardwood.tsx` | The wall occupies the top 21% of the stage. Only the wood rotates. See the drawing scripts below. |
 | Resize Lucas and Zoë | `Court.module.css` | Change `--size` in `.actors`. Zoë uses 53% of that size. The game measures the result. |
 | Adjust walking speed, follow delay or idle timing | `useCourtGame.ts` | Look for `speed`, `catching` and `idleSequence`. Idle durations use milliseconds. |
 | Change where a stop lights up | `movement.ts` | Adjust `nearestStation`. It measures from the player’s torso in CSS pixels. |
 | Add a move to the picker | `CourtPanel.tsx` | Edit `moves`. A move uses the same sprite here and on the floor. |
 | Change the tunnel run | `TunnelHero.module.css` | Adjust `--run`, the camera push and the two player tracks. The glow ending hands control to the court. |
 
-For example, to move Project Binder closer to the center, change its `x` from `0.83` to `0.76` in `courtMap.ts`. Its icon, button, guided walk and nearby action all use that one location.
+For example, to move Project Binder closer to the center, change its `x` from `0.834` to `0.76` in `courtMap.ts`. Its icon, button, guided walk and nearby action all use that one location.
 
 ## How movement works
 
@@ -29,7 +29,9 @@ The intro runs once per browser. Select **Menu → Replay tunnel intro** to test
 
 - Edit `scripts/draw-lucas.mjs` and run `node scripts/draw-lucas.mjs` to regenerate `public/sprites/lucas-court.png`. Each pose has four directions and eight frames. Keep the row order aligned with `LucasSprite.tsx` and the sheet dimensions in `LucasSprite.module.css`. The jersey uses finer pixels so UNDSPTD stays readable facing either way.
 - Edit Zoë’s pixel shapes in `ZoeSprite.tsx` and her timing in `ZoeSprite.module.css`. `RoomCompanion.tsx` handles the seated pose and pet interaction. The locker room keeps its own detail panel.
-- `public/sprites/stations.webp` is a three-column, two-row sheet. Indices start at zero in the upper left. The training facility keeps its own feature flag.
+- `node scripts/arena/gym.mjs` draws the court, wide wall and compact wall into `public/sprites/arena/`. `node scripts/arena/landmarks.mjs` draws the props. Each cell is 80 × 56 pixels, four across and two down. The station's `icon` is its index starting from zero in the top left. Training Facility keeps its feature flag.
+- Run `node scripts/arena/office.mjs` after editing the window, jersey, paneling or furniture. The furniture image is 384 × 100 source pixels. In `components/contact/OfficeZoe.tsx`, use those same coordinates for Zoë's paws in `spots`. The `route` array sets her pose, destination, direction and duration in milliseconds. The page fits the wall around the links and scales the furniture separately in `Office.module.css`.
+- All three drawing scripts use the same pixel primitives in `scripts/arena/pixels.mjs`. Re-run the scripts from the repository root and commit the generated PNGs with their source.
 
 ## Verify a change
 

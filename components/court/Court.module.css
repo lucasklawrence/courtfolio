@@ -3,22 +3,8 @@
 .arena {
   --cream: #fff3d8;
   --amber: #ffad35;
-  --dark: #121016;
+  --dark: #151126;
   --mono: var(--font-geist-mono), monospace;
-  --edge: polygon(
-    0 4px,
-    4px 4px,
-    4px 0,
-    calc(100% - 4px) 0,
-    calc(100% - 4px) 4px,
-    100% 4px,
-    100% calc(100% - 4px),
-    calc(100% - 4px) calc(100% - 4px),
-    calc(100% - 4px) 100%,
-    4px 100%,
-    4px calc(100% - 4px),
-    0 calc(100% - 4px)
-  );
   color: var(--cream);
   background: #0f0d12;
   font-family: var(--font-geist-sans), sans-serif;
@@ -45,7 +31,7 @@
   align-items: center;
   z-index: 1;
   padding: 10px max(18px, calc((100vw - 1440px) / 2), env(safe-area-inset-left));
-  background: linear-gradient(180deg, #201b23, #151318);
+  background: #1c1830;
   border-bottom: 2px solid #43323a;
 }
 .bar {
@@ -55,17 +41,19 @@
   display: flex;
   align-items: center;
   gap: 11px;
-  font-weight: 950;
-  font-size: clamp(20px, 2.1vw, 30px);
-  letter-spacing: -0.045em;
+  font:
+    400 clamp(29px, 3vw, 44px)/1 var(--font-arcade),
+    monospace;
+  text-shadow: 0 3px #080618;
   line-height: 1;
   text-transform: uppercase;
   white-space: nowrap;
 }
 .bar h1 span {
-  transform: skew(-8deg);
+  font-weight: 400;
 }
 .bar b {
+  font-weight: 400;
   color: var(--amber);
 }
 .byline {
@@ -102,6 +90,14 @@
   color: var(--cream);
   border: 2px solid transparent;
 }
+.actions button,
+.dock button,
+.panelHeading h2 {
+  font:
+    400 22px/1 var(--font-arcade),
+    monospace;
+  text-transform: uppercase;
+}
 .actions button:last-child,
 .panel .links > *,
 .settings button,
@@ -124,9 +120,7 @@
   place-items: center;
   min-width: 0;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse at center, #492414dd, transparent 75%),
-    repeating-linear-gradient(90deg, #110e14 0 9px, #19151b 9px 11px, #110e14 11px 26px);
+  background: repeating-linear-gradient(90deg, #0c0b18 0 8px, #131020 8px 10px, #0c0b18 10px 24px);
 }
 .floor {
   container: floor / size;
@@ -148,7 +142,7 @@
     0 0 0 6px #0d0c10,
     0 0 48px #000;
 }
-.wood,
+.gymBackdrop,
 .actors {
   position: absolute;
   inset: 0;
@@ -156,11 +150,39 @@
   height: 100%;
   pointer-events: none;
 }
+.wall,
+.wood {
+  image-rendering: pixelated;
+  background: center / 100% 100% no-repeat;
+  width: 100%;
+}
+.wall {
+  height: 21%;
+  background-image: url('/sprites/arena/wall.png');
+}
+.hardwood {
+  height: 79%;
+  position: relative;
+  container-type: size;
+  overflow: hidden;
+}
+.wood {
+  height: 100%;
+  position: absolute;
+  background-image: url('/sprites/arena/floor.png');
+}
+@container floor (aspect-ratio < 1.22) {
+  .wall {
+    background-image: url('/sprites/arena/wall-compact.png');
+  }
+}
 @container stage (aspect-ratio < 1) {
   .floor {
     width: min(100cqw - 16px, 94cqh);
     height: min(100cqh - 18px, 178cqw);
   }
+}
+@container floor (aspect-ratio < 1) {
   .wood {
     width: 100cqh;
     height: 100cqw;
@@ -193,46 +215,61 @@
   position: absolute;
   transform: translate(-50%, -50%);
   line-height: 1;
-  gap: clamp(3px, 1.1cqmin, 10px);
-  text-shadow: 0 1px 1px #0004;
+  text-transform: uppercase;
 }
-.station::before {
-  content: '';
-  position: absolute;
-  width: clamp(46px, 12cqmin, 122px);
-  height: clamp(12px, 3cqmin, 32px);
-  border-radius: 50%;
-  background: #491a12a3;
-  top: clamp(30px, 9cqmin, 100px);
-  z-index: -1;
+.station {
+  width: min(29cqw, 30cqh);
+  aspect-ratio: 80/56;
+  min-height: 44px;
 }
-.icon,
-.gym {
+.icon {
   display: block;
-  width: clamp(37px, 11cqmin, 108px);
-  aspect-ratio: 1;
+  position: absolute;
+  inset: 0;
+  background: url('/sprites/arena/landmarks.png') no-repeat;
+  background-size: 400% 200%;
   image-rendering: pixelated;
-  background: url('/sprites/stations.webp') no-repeat;
-  background-size: 300% 200%;
-}
-.gym {
-  background: none;
 }
 .sign {
-  display: block;
-  font: 800 clamp(11px, 1.9cqmin, 18px)/1.2 var(--mono);
-  background: #211720;
-  color: #fff0cf;
-  box-shadow:
-    inset 0 -3px #0d0c13,
-    inset 0 2px #694435;
-  padding: 0.48em 0.85em 0.56em;
-  clip-path: var(--edge);
+  position: absolute;
+  bottom: -6%;
+  font:
+    400 clamp(15px, min(5.1cqw, 3.35cqh), 32px)/1 var(--font-arcade),
+    monospace;
+  color: #fff1be;
   white-space: nowrap;
-  letter-spacing: -0.025em;
+  background: #161227;
+  padding: 0.02em 0.38em 0.09em;
+  box-shadow: 0 2px #090819;
+}
+.station[data-art='0'] .sign {
+  bottom: -3%;
+  color: #ffdb60;
+}
+.station:is([data-art='1'], [data-art='2']) .sign {
+  top: 6%;
+  bottom: auto;
+  background: #271c34;
+  color: #fff1be;
+  border-block: 2px solid #e88a26;
+  padding: 0 0.42em 0.06em;
+}
+.station:is([data-art='5'], [data-art='6']) .sign {
+  bottom: 12%;
+  background: transparent;
+  box-shadow: none;
+  padding-inline: 0.12em;
+  text-shadow: 0 2px #151126;
+}
+@container floor (width < 520px) {
+  .station:is([data-art='5'], [data-art='6']) .sign {
+    font-size: clamp(12px, 3.85cqw, 19px);
+    bottom: 11%;
+    padding: 0;
+  }
 }
 .logo {
-  width: clamp(102px, 31cqmin, 300px);
+  width: clamp(89px, 26cqmin, 272px);
   aspect-ratio: 1;
   gap: 0;
 }
@@ -258,32 +295,24 @@
 }
 .logo .sign {
   position: absolute;
-  bottom: 5%;
-  font-size: clamp(10px, 1.55cqmin, 14px);
+  bottom: 2%;
+  font-size: clamp(14px, 2.6cqmin, 26px);
   color: var(--amber);
 }
-.station:is(:hover, :focus-visible, [data-near='true']) .sign,
-.logo:is(:hover, :focus-visible, [data-near='true']) .sign {
-  color: #29170e;
+.arena :is(.station, .logo):is(:hover, :focus-visible, [data-near='true']) .sign {
+  color: #231228;
+  text-shadow: none;
   background: #ffd256;
-  box-shadow:
-    inset 0 -3px #c35b21,
-    inset 0 2px #fff2b3;
+  box-shadow: 0 2px #9f4426;
 }
-.station:is(:hover, :focus-visible, [data-near='true']) :is(.icon, .gym) {
+.station:is(:hover, :focus-visible, [data-near='true']) .icon {
   filter: drop-shadow(0 -2px 0 #ffdb61) drop-shadow(0 2px 0 #ffc341);
-}
-@container floor (width < 590px) {
-  .sign {
-    padding: 0.52em 0.52em 0.62em;
-    letter-spacing: -0.04em;
-  }
 }
 
 /* Both sprites are positioned by their feet. The motion layer is separate
    from the animation inside each sprite and the SVG behind it. */
 .actors {
-  --size: clamp(52px, 16.5cqmin, 156px);
+  --size: clamp(48px, 15cqmin, 144px);
   overflow: hidden;
 }
 .anchor {
@@ -315,8 +344,8 @@
 }
 .tag {
   position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
+  left: 6%;
+  bottom: 91%;
   translate: -50% 0;
   padding: 1px 5px;
   color: #261c1c;
@@ -346,19 +375,22 @@
    On short courts, leave room for Lucas beneath the player card. */
 @container floor (width < 350px) {
   .sign {
-    font-size: 10px;
-    padding-inline: 0.4em;
+    font-size: 14px;
+    padding-inline: 0.14em;
   }
   .logo {
     width: 82px;
   }
 }
 @container floor (height < 420px) {
+  .station:is([data-art='5'], [data-art='6']) .sign {
+    font-size: clamp(12px, 3.8cqh, 16px);
+  }
   .tag {
     display: none;
   }
   .logo {
-    width: clamp(76px, 30cqh, 98px);
+    width: clamp(62px, 25cqh, 92px);
   }
 }
 
@@ -401,12 +433,12 @@
   letter-spacing: 0.07em;
 }
 .dock .primary {
+  font-weight: 400;
   color: #271308;
   background: var(--amber);
   border-color: #ffd475 #d96d17 #b85012 #ffbd48;
   box-shadow: 0 3px #63250d;
   min-width: 154px;
-  font-weight: 850;
 }
 .dock .primary:hover {
   background: #ffd057;
@@ -463,9 +495,7 @@
   align-items: center;
 }
 .panelHeading h2 {
-  font-weight: 900;
-  font-size: clamp(22px, 5vw, 29px);
-  letter-spacing: -0.04em;
+  font-size: clamp(26px, 6vw, 36px);
 }
 .panelHeading button {
   min-width: 44px;
@@ -553,7 +583,7 @@
     display: none;
   }
   .bar h1 {
-    font-size: clamp(15px, 4.1vw, 23px);
+    font-size: clamp(21px, 6.2vw, 29px);
     gap: 6px;
   }
   .bar h1 svg {
@@ -565,7 +595,7 @@
   }
   .actions button {
     padding: 0 clamp(5px, 1.5vw, 12px);
-    font-size: 13px;
+    font-size: 18px;
   }
   .dock {
     padding: 8px 12px max(8px, env(safe-area-inset-bottom));
@@ -710,7 +740,7 @@
     padding-inline: 7px;
   }
   .actions button {
-    font-size: 12px;
+    font-size: 16px;
     padding-inline: 4px;
   }
   .touchHelp {
