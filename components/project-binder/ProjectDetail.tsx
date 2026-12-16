@@ -2,7 +2,7 @@
 
 import { m, useReducedMotion } from 'framer-motion'
 import Image from 'next/image'
-import { useEffect, useId, useRef, type RefObject } from 'react'
+import { useId, useLayoutEffect, useRef, type RefObject } from 'react'
 import { CARD_MORPH_SPRING, cardLayoutId } from './cardMorph'
 import { isExternalHref } from './TradeCard'
 import type { TradeCardProps } from './TradeCard'
@@ -43,9 +43,9 @@ export const ProjectDetail = ({ project, onClose, returnFocusTo }: ProjectDetail
   const closeRef = useRef<HTMLButtonElement>(null)
   const titleId = useId()
 
-  // Modal lifecycle: Escape-to-close, body scroll lock, initial focus, a Tab
-  // focus trap, and focus restoration to the trigger on unmount.
-  useEffect(() => {
+  // Register Escape and move focus before the first visible frame. A quick
+  // Enter followed by Escape can otherwise arrive before the passive effect.
+  useLayoutEffect(() => {
     // Fallback only — prefer the gallery-captured trigger (see `returnFocusTo`).
     const fallbackTrigger = document.activeElement as HTMLElement | null
 
