@@ -60,13 +60,23 @@ type Props = {
   close: () => void
   perform: (pose: LucasPose) => void
   tour: () => void
+  replay: () => void
   quiet: boolean
   toggleQuiet: () => void
   profile: () => void
 }
 
 /** A native modal keeps keyboard focus off the court until play resumes. */
-export function CourtPanel({ panel, close, perform, tour, quiet, toggleQuiet, profile }: Props) {
+export function CourtPanel({
+  panel,
+  close,
+  perform,
+  tour,
+  replay,
+  quiet,
+  toggleQuiet,
+  profile,
+}: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const element = dialog.current
@@ -114,16 +124,7 @@ export function CourtPanel({ panel, close, perform, tour, quiet, toggleQuiet, pr
             </nav>
             <div className={styles.settings}>
               <button onClick={tour}>Guided tour</button>
-              <button
-                onClick={() => {
-                  try {
-                    localStorage.removeItem('hasSeenIntro')
-                  } catch {}
-                  window.location.reload()
-                }}
-              >
-                Replay tunnel intro
-              </button>
+              <button onClick={replay}>Replay tunnel intro</button>
               <button onClick={toggleQuiet} aria-pressed={quiet}>
                 {quiet ? 'Resume idle animations' : 'Pause idle animations'}
               </button>

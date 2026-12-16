@@ -217,7 +217,6 @@
 }
 .gym {
   background: none;
-  font-size: clamp(33px, 9cqmin, 88px);
 }
 .sign {
   display: block;
@@ -271,7 +270,7 @@
     inset 0 -3px #c35b21,
     inset 0 2px #fff2b3;
 }
-.station:is(:hover, :focus-visible, [data-near='true']) .icon {
+.station:is(:hover, :focus-visible, [data-near='true']) :is(.icon, .gym) {
   filter: drop-shadow(0 -2px 0 #ffdb61) drop-shadow(0 2px 0 #ffc341);
 }
 @container floor (width < 590px) {

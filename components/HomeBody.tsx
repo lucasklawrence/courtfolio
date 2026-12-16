@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { ArcadeWord } from './court/ArcadeWord'
 import { LogoSvg } from './common/LogoSvg'
 import { Hardwood } from './court/Hardwood'
+import { TrainingBag } from './court/TrainingBag'
 import { STATIONS, type Report, type Station } from './court/courtMap'
 import { movementKey } from './court/movement'
 import { useCourtGame } from './court/useCourtGame'
@@ -17,7 +18,10 @@ import styles from './court/Court.module.css'
 /** Home court. All navigation works either by walking up or by selecting the landmark directly. */
 export function HomeBody({
   entering = false,
+  replay,
 }: {
+  /** Return to the title screen without leaving this document. */
+  replay: () => void
   /** Run in from the tunnel on a first visit. */ entering?: boolean
 }) {
   const router = useRouter()
@@ -217,9 +221,7 @@ export function HomeBody({
                   </span>
                 </>
               ) : station.icon === 'gym' ? (
-                <span className={styles.gym} aria-hidden="true">
-                  🏋️
-                </span>
+                <TrainingBag />
               ) : (
                 <span
                   aria-hidden="true"
@@ -282,6 +284,7 @@ export function HomeBody({
       {panel && (
         <CourtPanel
           panel={panel}
+          replay={replay}
           quiet={quiet}
           close={resume}
           perform={perform}

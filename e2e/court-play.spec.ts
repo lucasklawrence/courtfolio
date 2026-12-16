@@ -23,7 +23,13 @@ test('the tunnel runs into playable space and the next visit goes straight there
   await expect(zoe(page)).toBeInViewport({ ratio: 0.98 })
   await page.reload()
   await expect(floor(page)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Step Onto the Court' })).toHaveCount(0)
+  const start = page.getByRole('button', { name: 'Step Onto the Court' })
+  await expect(start).toHaveCount(0)
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.getByRole('button', { name: 'Replay tunnel intro' }).click()
+  await expect(start).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(floor(page)).toHaveAttribute('data-arriving', 'false')
 })
 
 test('reduced motion skips the camera, and the tour is optional and skippable', async ({
