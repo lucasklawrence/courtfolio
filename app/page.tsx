@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { preload } from 'react-dom'
 import { useHasSeenIntro } from '@/utils/useHasSeenIntro'
 import { HomeBody } from '@/components/HomeBody'
 import { TunnelHero } from '@/components/court/TunnelHero'
@@ -8,6 +9,9 @@ import styles from '@/components/court/TunnelHero.module.css'
 
 /** Show the tunnel once, then hand off to the court at the end of the run. */
 export default function HomePage() {
+  // Start fetching the two small sheets before the first interactive frame.
+  preload('/sprites/stations.webp', { as: 'image' })
+  preload('/sprites/lucas-court.png', { as: 'image' })
   const { ready, showIntro } = useHasSeenIntro()
   const [entering, setEntering] = useState<boolean | 'replay' | null>(null)
 

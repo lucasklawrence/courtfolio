@@ -187,6 +187,16 @@ test.describe('free roam', () => {
     })
     await expect(lucas(page)).not.toHaveAttribute('data-pose', 'walk')
     await page.mouse.up()
+    await page.setViewportSize({ width: 320, height: 480 })
+    const signs = await floor(page)
+      .getByRole('button')
+      .evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().toJSON()))
+    for (const [index, a] of signs.entries()) {
+      for (const b of signs.slice(index + 1)) {
+        const gap = Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom)
+        expect(gap, 'Court buttons must have distinct hit areas').toBeGreaterThanOrEqual(0)
+      }
+    }
     await page.setViewportSize({ width: 844, height: 390 })
     await expect(lucas(page)).toBeInViewport({ ratio: 0.98 })
     await expect(zoe(page)).toBeInViewport({ ratio: 0.98 })
