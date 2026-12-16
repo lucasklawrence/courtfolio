@@ -1,5 +1,6 @@
 'use client'
 
+import { RoomCompanion } from '@/components/court/RoomCompanion'
 import { BackToCourtButton } from '@/components/common/BackToCourtButton'
 import { NextStopNav } from '@/components/common/NextStopNav'
 import { FrontOfficeSvg } from '@/components/contact/FrontOfficeSvg'
@@ -26,13 +27,20 @@ import React from 'react'
  */
 export default function ContactPage() {
   return (
-    <SvgLayoutContainer>
-      <h1 className="sr-only">Front Office — Contact Lucas Lawrence</h1>
+    <SvgLayoutContainer phoneTitle="Front Office">
+      <h1 className="sr-only max-md:portrait:hidden">Front Office — Contact Lucas Lawrence</h1>
       <FrontOfficeSvg
         zoneContent={{
+          zoe: (
+            <FrontOfficeZone x={246} y={596} width={138} height={138}>
+              <RoomCompanion className="w-full" />
+            </FrontOfficeZone>
+          ),
           whiteboard: (
             <FrontOfficeZone x={450} y={100} width={650} height={300}>
-              <ZoneContact />
+              <div className="h-full max-md:portrait:hidden">
+                <ZoneContact />
+              </div>
             </FrontOfficeZone>
           ),
           'next-stop-nav': (
@@ -49,7 +57,7 @@ export default function ContactPage() {
                 <a
                   href="/resume"
                   target="_blank"
-                  className="touch-target text-sm text-black font-semibold underline hover:text-blue-700"
+                  className="touch-target text-sm max-md:portrait:text-[24px] max-md:portrait:min-h-[88px] max-md:portrait:max-w-[210px] max-md:portrait:text-center max-md:portrait:leading-tight max-md:portrait:inline-flex max-md:portrait:items-center text-black font-semibold underline hover:text-blue-700"
                   style={{
                     fontFamily: 'serif',
                     backgroundColor: 'transparent',
@@ -93,6 +101,25 @@ export default function ContactPage() {
           ),
         }}
       />
+      {/* Keep the phone contact card on the board, but size its text and links in CSS pixels. */}
+      <section className="absolute top-[9%] left-1/2 hidden h-[30%] w-[min(42%,100vw-24px)] -translate-x-1/2 flex-col items-center justify-center text-center text-stone-900 max-md:portrait:flex">
+        <h2 className="text-xl font-extrabold text-orange-900">Scouting Inquiry</h2>
+        <p className="text-sm">Get in touch with Lucas Lawrence</p>
+        <a
+          className="touch-target font-semibold text-blue-900 underline"
+          href="mailto:lucasklawrence@gmail.com"
+        >
+          lucasklawrence@gmail.com
+        </a>
+        <a
+          className="touch-target font-semibold text-blue-900 underline"
+          href="https://linkedin.com/in/lucasklawrence"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          LinkedIn · /in/lucasklawrence
+        </a>
+      </section>
     </SvgLayoutContainer>
   )
 }

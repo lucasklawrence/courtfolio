@@ -1,84 +1,89 @@
 'use client'
 
-import { useEffect, useState, useMemo } from 'react'
-import { m } from 'framer-motion'
-import { Typewriter } from 'react-simple-typewriter'
-import { useStaggerContainerProps, staggerItemProps } from '@/components/motion/primitives'
+import { useEffect, useState } from 'react'
+import { useGameMotion } from './useGameMotion'
+import { ArcadeWord } from './ArcadeWord'
+import { LucasSprite } from './LucasSprite'
+import { ZoeSprite } from './ZoeSprite'
+import styles from './TunnelHero.module.css'
 
-/**
- * TunnelHero
- *
- * Displays the introductory hero animation with motion effects, typewriter text,
- * and a manual skip button. Automatically ends after a timeout.
- *
- * @component
- * @param {Object} props
- * @param {() => void} props.onIntroEnd - Callback to invoke when the intro completes or is skipped.
- *
- * @example
- * <TunnelHero onIntroEnd={() => setIntroDone(true)} />
- */
-export function TunnelHero({ onIntroEnd }: { onIntroEnd: () => void }) {
-  const [showTyping, setShowTyping] = useState(false)
+type TunnelHeroProps = {
+  /** True when the court should continue the run from the tunnel mouth. */
+  onIntroEnd: (entering: boolean) => void
+}
 
-  const TYPING_DELAY = 1000 // ms before typewriter starts
-  const INTRO_TIMEOUT = 20000 // ms before auto-complete
+/** Start Lucas and Zoë down the tunnel, or skip straight to the playable court. */
+export function TunnelHero({ onIntroEnd }: TunnelHeroProps) {
+  const [running, setRunning] = useState(false)
+  const reduced = useGameMotion()
 
   useEffect(() => {
-    const typingTimeout = setTimeout(() => setShowTyping(true), TYPING_DELAY)
-    const endTimeout = setTimeout(() => onIntroEnd(), INTRO_TIMEOUT)
-
-    return () => {
-      clearTimeout(typingTimeout)
-      clearTimeout(endTimeout)
+    if (running && reduced) {
+      onIntroEnd(false)
+      return
     }
-  }, [onIntroEnd])
 
-  const words = useMemo(() => ['Writing code with court vision.'], [])
+    function onKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+      const start = event.key === 'Enter' || event.key === ' '
+      if (!start && event.key !== 'Escape') return
+      if (start && event.target instanceof Element && event.target.closest('a, button')) return
+      event.preventDefault()
+      if (event.repeat) return
+      if (!start || running || reduced) onIntroEnd(false)
+      else setRunning(true)
+    }
 
-  // Parent orchestrates the heading → tagline → CTA cascade; each child shares
-  // the same item variants and inherits its turn from `staggerChildren`, so the
-  // sequence no longer depends on hand-tuned per-element delays.
-  const containerProps = useStaggerContainerProps({ delayChildren: 0.4, stagger: 0.45 })
-  const itemProps = staggerItemProps({ y: 24, duration: 0.6 })
+    window.addEventListener('keydown', onKey)
+    const autoStart = running
+      ? undefined
+      : window.setTimeout(() => (reduced ? onIntroEnd(false) : setRunning(true)), 20_000)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.clearTimeout(autoStart)
+    }
+  }, [onIntroEnd, reduced, running])
 
   return (
-    <section className="relative h-screen w-full flex items-center justify-center bg-black text-white overflow-hidden">
-      {/* Background visuals */}
-      <div className="absolute inset-0 z-0">
-        <div className="absolute inset-0 bg-gradient-to-b from-black via-neutral-900 to-black opacity-80" />
-        <div className="absolute inset-0 bg-[url('/court.svg')] bg-cover opacity-10" />
-        <div className="absolute w-96 h-96 bg-orange-500 blur-3xl opacity-30 rounded-full top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2" />
+    <section className={styles.tunnel} data-running={running} aria-label="Court entrance">
+      <div className={styles.scene} aria-hidden="true" />
+      <div className={styles.billboard}>
+        <h1 className={styles.title}>
+          <span className="sr-only">Lucas Lawrence</span>
+          <ArcadeWord word="LUCAS" className={styles.first} />
+          <ArcadeWord word="LAWRENCE" className={styles.last} />
+        </h1>
+        <p className={styles.tagline}>Writing code with court vision.</p>
       </div>
-
-      {/* Foreground content */}
-      <m.div {...containerProps} className="z-10 text-center px-4">
-        <m.h1 {...itemProps} className="text-4xl md:text-6xl font-extrabold">
-          Lucas Lawrence
-        </m.h1>
-
-        <m.p {...itemProps} className="text-lg md:text-2xl mt-4 text-orange-300 font-mono">
-          {showTyping && (
-            <Typewriter
-              words={words}
-              loop={1}
-              cursor
-              cursorStyle="|"
-              typeSpeed={100}
-              deleteSpeed={0}
-              delaySpeed={1000}
-            />
-          )}
-        </m.p>
-
-        <m.button
-          {...itemProps}
-          onClick={onIntroEnd}
-          className="inline-block mt-10 px-6 py-3 bg-white text-black rounded-full font-semibold hover:bg-orange-400 transition"
+      <div className={styles.players} aria-hidden="true">
+        <div className={styles.lucas}>
+          <LucasSprite pose={running ? 'walk' : 'idle'} facing="up" paused={!!reduced} />
+        </div>
+        <div className={styles.zoe}>
+          <ZoeSprite pose={running ? 'run' : 'sit'} facing="left" paused={!!reduced} />
+        </div>
+      </div>
+      {running ? (
+        <>
+          <div className={styles.light} onAnimationEnd={() => onIntroEnd(true)} />
+          <button className={styles.skip} onClick={() => onIntroEnd(false)}>
+            Skip <kbd>Esc</kbd>
+          </button>
+        </>
+      ) : (
+        <button
+          className={styles.start}
+          onClick={() => (reduced ? onIntroEnd(false) : setRunning(true))}
         >
-          🏀 Step Onto the Court
-        </m.button>
-      </m.div>
+          <span>
+            <svg aria-hidden="true" width="14" height="16" viewBox="0 0 7 8" fill="currentColor">
+              <path d="M0 0h2v1h2v1h1v1h2v2H5v1H4v1H2v1H0Z" />
+            </svg>
+            Step Onto the Court
+            <kbd aria-hidden="true">Enter</kbd>
+          </span>
+        </button>
+      )}
     </section>
   )
 }

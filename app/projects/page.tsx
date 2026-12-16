@@ -1,5 +1,6 @@
 'use client'
 
+import { RoomCompanion } from '@/components/court/RoomCompanion'
 import { BackToCourtButton } from '@/components/common/BackToCourtButton'
 import { NextStopNav } from '@/components/common/NextStopNav'
 import { SectionContainer } from '@/components/common/SectionContainer'
@@ -31,13 +32,17 @@ export default function ProjectPage() {
 
       {/* Page content — wrapped by the root layout's <main id="main"> landmark. */}
       <div className="flex-grow w-full">
-        <SectionContainer className="pt-2 pb-1">
+        <SectionContainer className="pt-2 pb-1 flex items-end justify-between gap-2">
           <div
             data-testid="projects-title"
             className="text-yellow-200 uppercase tracking-wide text-sm font-mono"
           >
             Lucas Lawrence // Tech Stack Binder
           </div>
+          <RoomCompanion
+            facing="left"
+            className="w-12 sm:w-[72px] border-b-2 border-amber-300/60"
+          />
         </SectionContainer>
 
         <SectionContainer className="pb-2">

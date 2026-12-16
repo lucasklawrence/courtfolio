@@ -1,0 +1,24 @@
+.frames {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  background: url('/sprites/lucas-court.png') no-repeat;
+  background-size: 800% 2800%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .frames {
+    animation: play steps(8) infinite;
+  }
+}
+
+@keyframes play {
+  from {
+    background-position-x: 0%;
+  }
+  to {
+    /* The last visible frame is at 100%. Step once beyond it to loop. */
+    background-position-x: calc(800% / 7);
+  }
+}

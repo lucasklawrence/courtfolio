@@ -3,6 +3,7 @@
 import { m } from 'framer-motion'
 import { BannerCard, BannerProps } from '@/components/common/BannerCard'
 import { NextStopNav } from '@/components/common/NextStopNav'
+import { RoomCompanion } from '@/components/court/RoomCompanion'
 import { BackToCourtButton } from '@/components/common/BackToCourtButton'
 
 /** A labeled group of {@link BannerCard}s rendered together under a heading. */
@@ -40,7 +41,10 @@ export function BannersView({ sections }: BannersViewProps) {
         <div className="absolute inset-0 bg-gradient-to-b from-black via-gray-900/90 to-black z-0" />
 
         <div className="relative z-10 px-4 py-16 text-center">
-          <h1 className="text-4xl font-bold">The Rafters</h1>
+          <div className="relative mx-auto w-fit">
+            <RoomCompanion facing="left" className="absolute bottom-full right-0 w-12" />
+            <h1 className="text-4xl font-bold">The Rafters</h1>
+          </div>
           <p className="text-lg mt-2 mb-12 text-gray-300">Where legacies hang forever.</p>
 
           {sections.map((section, sectionIdx) => (

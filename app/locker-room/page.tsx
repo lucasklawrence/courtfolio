@@ -5,7 +5,7 @@ import { LockerRoomSvg } from '@/components/locker-room/LockerRoomSvg'
 import { DadJerseySVG } from '@/components/locker-room/assets/DadJerseySvg'
 import { LockerZone } from '@/components/locker-room/LockerZone'
 import { LockerPlacardSVG } from '@/components/locker-room/LockerPlacardSvg'
-import { ZoeSvg } from '@/components/locker-room/assets/Zoe'
+import { ZoeSprite } from '@/components/court/ZoeSprite'
 import { BasketballSvg } from '@/components/locker-room/assets/basketballSvg'
 import { Melo2sSvg } from '@/components/locker-room/assets/Melo2s'
 import { WayOfWade10sSVG } from '@/components/locker-room/assets/WayOfWade10sSvg'
@@ -50,12 +50,7 @@ export default function LockerRoomPage() {
   const [selectedZone, setSelectedZone] = useState<LockerZoneId | null>(null)
 
   return (
-    <SvgLayoutContainer>
-      {/* A portrait phone scrolls this scene sideways, so a title drawn in it can't fit
-          on screen. Only one of these two headings is ever displayed. */}
-      <h1 className="pointer-events-none sticky left-0 z-10 hidden h-0 w-screen px-3 text-sm font-bold leading-5 text-[#1c1917] max-md:portrait:block">
-        <span className="block pt-1">{PAGE_TITLE}</span>
-      </h1>
+    <SvgLayoutContainer phoneTitle={PAGE_TITLE}>
       <LockerRoomSvg
         zoneContent={{
           title: (
@@ -232,14 +227,18 @@ export default function LockerRoomPage() {
           ),
           zoe: (
             <LockerZone
-              x={670}
-              y={790}
-              width={250}
-              height={320}
+              x={681}
+              y={792}
+              width={186}
+              height={124}
               zoneId="zoe"
               onClick={setSelectedZone}
             >
-              <ZoeSvg />
+              <div className="flex h-full items-end">
+                <div className="aspect-square w-full">
+                  <ZoeSprite pose="sleep" facing="left" />
+                </div>
+              </div>
             </LockerZone>
           ),
           'higher-division-trophy': (

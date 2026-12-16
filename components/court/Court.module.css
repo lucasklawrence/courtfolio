@@ -1,0 +1,703 @@
+/* The arena has three rows. Only the middle one scales, so neither a tiny
+   viewBox nor a phone rotation can shrink the navigation or touch controls. */
+.arena {
+  --cream: #fff3d8;
+  --amber: #ffad35;
+  --dark: #121016;
+  --mono: var(--font-geist-mono), monospace;
+  --edge: polygon(
+    0 4px,
+    4px 4px,
+    4px 0,
+    calc(100% - 4px) 0,
+    calc(100% - 4px) 4px,
+    100% 4px,
+    100% calc(100% - 4px),
+    calc(100% - 4px) calc(100% - 4px),
+    calc(100% - 4px) 100%,
+    4px 100%,
+    4px calc(100% - 4px),
+    0 calc(100% - 4px)
+  );
+  color: var(--cream);
+  background: #0f0d12;
+  font-family: var(--font-geist-sans), sans-serif;
+  height: 100dvh;
+  min-height: 310px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  isolation: isolate;
+  user-select: none;
+}
+.arena button,
+.arena a {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.arena :is(button, a):focus-visible {
+  outline: 3px solid #ffda64;
+  outline-offset: 3px;
+}
+.bar,
+.dock {
+  display: flex;
+  gap: clamp(12px, 2vw, 30px);
+  align-items: center;
+  z-index: 1;
+  padding: 10px max(18px, calc((100vw - 1440px) / 2), env(safe-area-inset-left));
+  background: linear-gradient(180deg, #201b23, #151318);
+  border-bottom: 2px solid #43323a;
+}
+.bar {
+  padding-top: max(10px, env(safe-area-inset-top));
+}
+.bar h1 {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-weight: 950;
+  font-size: clamp(20px, 2.1vw, 30px);
+  letter-spacing: -0.045em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.bar h1 span {
+  transform: skew(-8deg);
+}
+.bar b {
+  color: var(--amber);
+}
+.byline {
+  border-left: 1px solid #57474e;
+  padding-left: 22px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.byline span {
+  display: block;
+  margin-top: 3px;
+  font: 500 11px var(--mono);
+  color: #d2bfb4;
+}
+.actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+  align-items: center;
+}
+.actions button,
+.dock button,
+.panel button,
+.panel a {
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 0 16px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  color: var(--cream);
+  border: 2px solid transparent;
+}
+.actions button:last-child,
+.panel .links > *,
+.settings button,
+.moves button,
+.touchHelp button {
+  background: #2d2932;
+  border-color: #574752;
+  box-shadow: inset 0 -3px #17151b;
+}
+.actions button:hover,
+.panel button:hover,
+.panel a:hover,
+.dock button:not(.primary):hover {
+  color: var(--amber);
+  background: #38303b;
+}
+.viewport {
+  container: stage / size;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at center, #492414dd, transparent 75%),
+    repeating-linear-gradient(90deg, #110e14 0 9px, #19151b 9px 11px, #110e14 11px 26px);
+}
+.floor {
+  container: floor / size;
+  position: relative;
+  width: min(100cqw - 24px, 183cqh);
+  height: min(100cqh - 20px, 78cqw);
+  cursor: crosshair;
+  touch-action: manipulation;
+  outline: none;
+  box-shadow:
+    0 0 0 2px #65381e,
+    0 0 0 6px #0d0c10,
+    0 0 48px #000;
+  background: #833718;
+}
+.floor:focus-visible {
+  box-shadow:
+    0 0 0 2px #ffb34c,
+    0 0 0 6px #0d0c10,
+    0 0 48px #000;
+}
+.wood,
+.actors {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+@container stage (aspect-ratio < 1) {
+  .floor {
+    width: min(100cqw - 16px, 94cqh);
+    height: min(100cqh - 18px, 178cqw);
+  }
+  .wood {
+    width: 100cqh;
+    height: 100cqw;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%) rotate(90deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .floor[data-arriving='true'] {
+    transform-origin: 50% 86%;
+    animation: arrive 1050ms cubic-bezier(0.23, 0.66, 0.26, 1) both;
+  }
+  @keyframes arrive {
+    from {
+      transform: scale(1.48);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+}
+
+/* Positions come from courtMap. Labels are HTML so they stay legible while the artwork scales. */
+.station,
+.logo {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  line-height: 1;
+  gap: clamp(3px, 1.1cqmin, 10px);
+  text-shadow: 0 1px 1px #0004;
+}
+.station::before {
+  content: '';
+  position: absolute;
+  width: clamp(46px, 12cqmin, 122px);
+  height: clamp(12px, 3cqmin, 32px);
+  border-radius: 50%;
+  background: #491a12a3;
+  top: clamp(30px, 9cqmin, 100px);
+  z-index: -1;
+}
+.icon,
+.gym {
+  display: block;
+  width: clamp(37px, 11cqmin, 108px);
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+  background: url('/sprites/stations.webp') no-repeat;
+  background-size: 300% 200%;
+}
+.gym {
+  background: none;
+  font-size: clamp(33px, 9cqmin, 88px);
+}
+.sign {
+  display: block;
+  font: 800 clamp(11px, 1.9cqmin, 18px)/1.2 var(--mono);
+  background: #211720;
+  color: #fff0cf;
+  box-shadow:
+    inset 0 -3px #0d0c13,
+    inset 0 2px #694435;
+  padding: 0.48em 0.85em 0.56em;
+  clip-path: var(--edge);
+  white-space: nowrap;
+  letter-spacing: -0.025em;
+}
+.logo {
+  width: clamp(102px, 31cqmin, 300px);
+  aspect-ratio: 1;
+  gap: 0;
+}
+.logo > svg {
+  position: absolute;
+  inset: 0;
+}
+.markName {
+  display: grid;
+  justify-items: center;
+  width: 74%;
+  position: relative;
+  gap: clamp(3px, 1.2cqmin, 12px);
+}
+.markName svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.markName svg:first-child {
+  width: 70%;
+}
+.logo .sign {
+  position: absolute;
+  bottom: 5%;
+  font-size: clamp(10px, 1.55cqmin, 14px);
+  color: var(--amber);
+}
+.station:is(:hover, :focus-visible, [data-near='true']) .sign,
+.logo:is(:hover, :focus-visible, [data-near='true']) .sign {
+  color: #29170e;
+  background: #ffd256;
+  box-shadow:
+    inset 0 -3px #c35b21,
+    inset 0 2px #fff2b3;
+}
+.station:is(:hover, :focus-visible, [data-near='true']) .icon {
+  filter: drop-shadow(0 -2px 0 #ffdb61) drop-shadow(0 2px 0 #ffc341);
+}
+@container floor (width < 590px) {
+  .sign {
+    padding: 0.52em 0.52em 0.62em;
+    letter-spacing: -0.04em;
+  }
+}
+
+/* Both sprites are positioned by their feet. The motion layer is separate
+   from the animation inside each sprite and the SVG behind it. */
+.actors {
+  --size: clamp(52px, 16.5cqmin, 156px);
+  overflow: hidden;
+}
+.anchor {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.player,
+.cat {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: var(--size);
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+}
+.cat {
+  width: calc(var(--size) * 0.53);
+}
+.player::before,
+.cat::before,
+.mark {
+  position: absolute;
+  content: '';
+  inset: 92% 15% -4%;
+  border-radius: 50%;
+  background: #45171a80;
+  z-index: -1;
+}
+.tag {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  translate: -50% 0;
+  padding: 1px 5px;
+  color: #261c1c;
+  font: 900 clamp(10px, 1.6cqmin, 15px) var(--mono);
+  background: #ffdf50;
+  box-shadow: 0 2px #431f17;
+}
+.tag::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  translate: -50% 0;
+  border: 5px solid transparent;
+  border-top-color: #ffdf50;
+}
+.mark {
+  inset: auto;
+  translate: -50% -50%;
+  width: 28px;
+  height: 15px;
+  border: 3px solid #fff0ad;
+  z-index: 0;
+}
+
+/* The dock holds either play controls or the tour, never both. */
+.dock {
+  border-top: 2px solid #624536;
+  border-bottom: 0;
+  padding-block: 14px max(14px, env(safe-area-inset-bottom));
+  min-height: 74px;
+  justify-content: center;
+}
+.desktopHelp,
+.tour,
+.action,
+.touchHelp {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(16px, 3vw, 56px);
+  font-size: 14px;
+  font-weight: 600;
+}
+.desktopHelp > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.desktopHelp > span + span {
+  border-left: 1px solid #50414b;
+  padding-left: clamp(16px, 3vw, 56px);
+}
+.dock kbd {
+  display: inline-block;
+  background: #f5e7cc;
+  color: #20151a;
+  border-radius: 3px;
+  padding: 4px 8px 6px;
+  font: 700 13px var(--mono);
+  box-shadow: inset 0 -3px #ae9583;
+  letter-spacing: 0.07em;
+}
+.dock .primary {
+  color: #271308;
+  background: var(--amber);
+  border-color: #ffd475 #d96d17 #b85012 #ffbd48;
+  box-shadow: 0 3px #63250d;
+  min-width: 154px;
+  font-weight: 850;
+}
+.dock .primary:hover {
+  background: #ffd057;
+}
+.action {
+  min-width: 214px;
+}
+.touchHelp,
+.pad {
+  display: none;
+}
+.tour {
+  width: min(100%, 1080px);
+  gap: 12px;
+}
+.tour > div {
+  flex: 1;
+}
+.tour strong {
+  color: var(--amber);
+  font: 700 12px var(--mono);
+  text-transform: uppercase;
+}
+.tour p {
+  font-size: 14px;
+}
+.tour .primary {
+  min-width: 86px;
+}
+
+/* Native dialogs, including the playable sprite previews in Moves. */
+.panel {
+  margin: auto;
+  color: var(--cream);
+  width: min(490px, 94vw);
+  background: var(--dark);
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+  border: 2px solid #ffb042;
+  box-shadow:
+    0 0 0 5px #0d0b11,
+    0 7px 0 4px #793119,
+    0 22px 70px #0009;
+}
+.panel::backdrop {
+  background: #080610bf;
+}
+.panel > div {
+  padding: clamp(15px, 3vw, 26px);
+}
+.panelHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.panelHeading h2 {
+  font-weight: 900;
+  font-size: clamp(22px, 5vw, 29px);
+  letter-spacing: -0.04em;
+}
+.panelHeading button {
+  min-width: 44px;
+  font-size: 25px;
+  padding: 0;
+}
+.panel p {
+  font-size: 15px;
+  line-height: 1.5;
+  color: #dfd2c8;
+  margin: 8px 0 20px;
+}
+.panel dl > div {
+  display: grid;
+  grid-template-columns: 34% 1fr;
+  border-top: 1px solid #433840;
+  padding: 12px 0;
+  align-items: center;
+}
+.panel dt {
+  font: 600 13px var(--mono);
+  color: #ffb74c;
+}
+.panel dd {
+  font-size: 15px;
+  font-weight: 600;
+}
+.links,
+.moves,
+.settings {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.links a,
+.links button {
+  padding: 4px;
+}
+.settings {
+  border-top: 1px solid #47383b;
+  padding-top: 14px;
+  margin-top: 14px;
+}
+.settings button {
+  color: #ffce87;
+  background: transparent;
+  padding: 6px;
+}
+.settings button:last-child {
+  grid-column: 1/-1;
+}
+.moves {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.moves button {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 2px 12px;
+}
+.preview {
+  display: block;
+  position: relative;
+  width: clamp(60px, 18vw, 96px);
+  aspect-ratio: 1;
+}
+.preview > span:nth-child(2) {
+  position: absolute;
+  right: -13%;
+  bottom: 0;
+  width: 46%;
+  aspect-ratio: 1;
+}
+
+/* The touch pad sits below portrait courts and beside short landscape courts. */
+@media (max-width: 780px), (pointer: coarse) {
+  .bar {
+    gap: 6px;
+    padding: 6px 12px;
+    padding-top: max(6px, env(safe-area-inset-top));
+  }
+  .byline,
+  .desktopHelp,
+  .action kbd,
+  .actions button:last-child span {
+    display: none;
+  }
+  .bar h1 {
+    font-size: clamp(15px, 4.1vw, 23px);
+    gap: 6px;
+  }
+  .bar h1 svg {
+    width: 23px;
+    height: 23px;
+  }
+  .actions {
+    gap: 2px;
+  }
+  .actions button {
+    padding: 0 clamp(5px, 1.5vw, 12px);
+    font-size: 13px;
+  }
+  .dock {
+    padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: 132px 1fr;
+    grid-template-rows: 1fr auto;
+    gap: 6px 12px;
+  }
+  .pad {
+    display: grid;
+    width: 132px;
+    height: 132px;
+    grid-template-columns: repeat(3, 44px);
+    grid-template-rows: repeat(3, 44px);
+    grid-row: 1/-1;
+    touch-action: none;
+  }
+  .pad button {
+    touch-action: none;
+    padding: 0;
+    font: 700 23px var(--mono);
+    border: 1px solid #655768;
+    box-shadow: inset 0 -4px #15141b;
+    background: #38303e;
+  }
+  .pad button[data-held='true'] {
+    background: var(--amber);
+    color: #180e0b;
+  }
+  .pad [data-direction='up'] {
+    grid-area: 1/2;
+  }
+  .pad [data-direction='left'] {
+    grid-area: 2/1;
+  }
+  .pad [data-direction='right'] {
+    grid-area: 2/3;
+  }
+  .pad [data-direction='down'] {
+    grid-area: 3/2;
+  }
+  .pad::after {
+    content: '';
+    grid-area: 2/2;
+    background: radial-gradient(circle, #17151d 28%, #393240 31%);
+  }
+  .touchHelp {
+    display: flex;
+    gap: 7px;
+    flex-direction: column;
+    color: #e5d4c6;
+    font-size: 12px;
+    text-align: center;
+  }
+  .touchHelp button,
+  .action .primary {
+    width: 100%;
+    max-width: 230px;
+    padding: 4px;
+    min-width: 0;
+    line-height: 1.2;
+  }
+  .action {
+    min-width: 0;
+  }
+  .tour {
+    grid-area: 1/1/-1/-1;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+  .tour > div {
+    grid-column: 1/-1;
+    min-height: 75px;
+  }
+  .tour button {
+    padding: 0 4px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .arena {
+    grid-template-columns: minmax(0, 1fr) 164px;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .bar {
+    grid-column: 1/-1;
+    padding-block: 2px;
+  }
+  .bar h1 {
+    font-size: 19px;
+  }
+  .byline,
+  .desktopHelp,
+  .action kbd {
+    display: none;
+  }
+  .dock {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 4px 8px;
+    gap: 8px;
+    border: 0;
+  }
+  .touchHelp {
+    display: flex;
+  }
+  .touchHelp span {
+    display: none;
+  }
+  .action,
+  .touchHelp {
+    width: 100%;
+    min-width: 0;
+  }
+  .dock .primary {
+    min-width: 0;
+    padding: 4px 8px;
+    line-height: 1.1;
+  }
+  .tour {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .tag {
+    display: none;
+  }
+  .tour > div {
+    min-height: 0;
+  }
+  .tour p {
+    font-size: 12px;
+  }
+  .tour button {
+    width: 100%;
+  }
+}
+@media (max-width: 355px) {
+  .bar h1 svg {
+    display: none;
+  }
+  .bar {
+    padding-inline: 7px;
+  }
+  .actions button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  .touchHelp {
+    font-size: 11px;
+  }
+}

@@ -11,7 +11,7 @@ export type RoomKey = 'rafters' | 'locker-room' | 'projects' | 'contact'
 
 /**
  * Display metadata for a sibling room chip. Icons mirror the home court's
- * existing entry buttons (`useZoneContent`) so the inter-room link graph
+ * room names so the inter-room link graph
  * reads as the same vocabulary the visitor saw on the court.
  */
 type RoomMeta = {
