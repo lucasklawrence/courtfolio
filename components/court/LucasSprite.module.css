@@ -11,6 +11,7 @@
     /* Eight full holds, including the last frame on a non-looping release. */
     animation: play steps(8, jump-none) infinite;
   }
+  [data-pose='cut'] > .frames,
   [data-pose='shoot'] > .frames {
     animation-iteration-count: 1;
     animation-fill-mode: forwards;

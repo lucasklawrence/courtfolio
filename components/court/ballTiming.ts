@@ -1,6 +1,12 @@
 /** Duration of a single dribble across Lucas's body, in milliseconds. */
 export const CROSSOVER_MS = 640
 
+/** Milliseconds for a change of hand while reversing direction. */
+export const CUT_MS = 320
+
+/** One rotation of the ball on Lucas's fingertip, in milliseconds. */
+export const SPIN_MS = 560
+
 /** Jump shot timing and the handoff from the drawn ball to the free-flying ball. */
 export const LUCAS_SHOT = {
   /** First frame without the ball, in milliseconds from the start of the gather. */

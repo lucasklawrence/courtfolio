@@ -1,9 +1,20 @@
-import { CROSSOVER_MS, LUCAS_SHOT } from './ballTiming'
+import { CROSSOVER_MS, CUT_MS, LUCAS_SHOT, SPIN_MS } from './ballTiming'
 import styles from './LucasSprite.module.css'
 
 /** Actions available to Lucas on the court and in the tunnel. */
 export type LucasPose =
-  'idle' | 'dribble' | 'walk' | 'spin' | 'work' | 'trophy' | 'pet' | 'crossover' | 'shoot' | 'watch'
+  | 'idle'
+  | 'dribble'
+  | 'walk'
+  | 'spin'
+  | 'work'
+  | 'trophy'
+  | 'pet'
+  | 'crossover'
+  | 'shoot'
+  | 'watch'
+  | 'cut'
+  | 'walkFree'
 
 type LucasSpriteProps = {
   /** Action to display. Shots hold the landing, while other poses loop. */
@@ -21,13 +32,15 @@ const actions = {
   idle: [0, 2400],
   dribble: [1, 640],
   walk: [2, 480],
-  spin: [3, 560],
+  spin: [3, SPIN_MS],
   work: [4, 960],
   trophy: [5, 1200],
   pet: [6, 1040],
   crossover: [7, CROSSOVER_MS],
   shoot: [8, LUCAS_SHOT.durationMs],
   watch: [9, 1200],
+  cut: [10, CUT_MS],
+  walkFree: [11, 480],
 } as const
 const directions = { right: 0, left: 1, up: 2, down: 3 }
 const rows = Object.keys(actions).length * Object.keys(directions).length
@@ -50,7 +63,7 @@ export function LucasSprite({
       style={{ display: 'block', width: '100%', height: '100%', pointerEvents: 'none' }}
     >
       <span
-        key={pose}
+        key={pose === 'cut' ? pose + facing : pose}
         className={styles.frames}
         style={{
           backgroundSize: `800% ${rows * 100}%`,

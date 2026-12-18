@@ -38,6 +38,8 @@ const poses = [
   'crossover',
   'shoot',
   'watch',
+  'cut',
+  'walkFree',
 ]
 const views = ['right', 'left', 'up', 'down']
 const width = 96 * 8
@@ -354,9 +356,28 @@ function laptop(frame) {
   if (frame % 2) box(29, 35, 2, 1, 'c')
 }
 
+// Running right to left in the unmirrored drawing. The right shoe plants,
+// pushes off through the toe, then swings up behind the first running stride.
+function cutStep(x, frame, back) {
+  const [lx, ly, ax, ay, rx, ry, bx, by] = [
+    [18, 36, 12, 41, 31, 37, 30, 43],
+    [18, 37, 14, 40, 33, 38, 32, 43],
+    [17, 38, 15, 42, 34, 38, 33, 43],
+    [15, 38, 12, 43, 33, 38, 34, 43],
+    [13, 38, 11, 43, 31, 38, 36, 43],
+    [12, 38, 13, 43, 30, 37, 37, 41],
+    [13, 37, 15, 43, 29, 36, 38, 39],
+    [15, 37, 17, 43, 29, 36, 37, 40],
+  ][frame]
+  leg(x - 5, [lx, ly], [ax, ay], frame >= 2, back || frame === 1)
+  leg(x + 5, [rx, ry], [bx, by], frame >= 6, back || frame === 5)
+}
+
+const turnedHead = heads.side.map(row => [...row].reverse().join(''))
+
 // Keep the planted shoe under the loaded hip as the opposite foot slides out.
 // The shoulders sell the first direction before the ball crosses the shoe line.
-function crossover(view, frame) {
+function crossover(view, frame, cut) {
   const back = view === 'up'
   const profile = view === 'right' || view === 'left'
   const [x, y, lean, left, right] = [
@@ -376,8 +397,8 @@ function crossover(view, frame) {
     [30, 38],
     [24, 42],
     [18, 37],
-    [13, 32],
-    [11, 30],
+    [cut ? 11 : 13, 32],
+    [cut ? 7 : 11, 30],
   ][frame]
   // The wrist sweeps down and across. The off hand opens just before the bounce.
   const [ex, ey, wx, wy] = [
@@ -387,8 +408,8 @@ function crossover(view, frame) {
     [38, 31, 34, 32],
     [36, 31, 31, 34],
     [34, 30, 33, 34],
-    [33, 28, 34, 32],
-    [34, 26, 33, 30],
+    [33, 28, cut ? 37 : 34, 32],
+    cut ? [36, 26, 39, 31] : [34, 26, 33, 30],
   ][frame]
   const [cx, cy, tx, ty] = [
     [12, 26, 14, 30],
@@ -397,16 +418,22 @@ function crossover(view, frame) {
     [13, 30, 12, 34],
     [12, 30, 15, 34],
     [11, 30, 15, 31],
-    [10, 28, 12, 26],
-    [10, 26, 9, 29],
+    [10, 28, cut ? 10 : 12, 26],
+    cut ? [13, 25, 9, 24] : [10, 26, 9, 29],
   ][frame]
-  leg(x - 5, [left + 1 + Math.round(lean / 2), 38], [left, 43], true, back)
-  leg(x + 5, [right - 1 + Math.round(lean / 2), 38], [right, 43], false, back)
+  if (cut) cutStep(x, frame, back)
+  else {
+    leg(x - 5, [left + 1 + Math.round(lean / 2), 38], [left, 43], true, back)
+    leg(x + 5, [right - 1 + Math.round(lean / 2), 38], [right, 43], false, back)
+  }
   stamp(x - 9, y + 14, shorts)
   arm([x + 8, y + 5], [ex, ey], [wx, wy])
   if (frame >= 5) fist(wx, wy)
   jersey(x, y, back)
-  stamp(x - 8 + lean, y - 14, heads[back ? 'back' : profile ? 'side' : 'front'])
+  if (cut && profile) {
+    const look = [4, 3, 1, 0, -1, -3, -4, -4][frame]
+    stamp(x - 8 + look, y - 14, frame < 2 ? heads.side : frame < 5 ? heads.front : turnedHead)
+  } else stamp(x - 8 + lean, y - 14, heads[back ? 'back' : profile ? 'side' : 'front'])
   arm([x - 10, y + 5], [cx, cy], [tx, ty])
   if (frame <= 3) fist(tx, ty)
   // Pass in front of the shorts instead of dropping straight down at the hip.
@@ -415,7 +442,11 @@ function crossover(view, frame) {
   if (frame === 3 || frame === 4)
     stamp(wx - 3, wy - 1, ['..kssak', '.kssak.', 'ksskk..', '.kk....'])
   if (frame >= 4 && frame < 7) stamp(tx - 2, ty - 1, ['ksskk..', 'kssssk.', '.kaassk', '..kkkk.'])
-  if (frame === 7) stamp(5, 28, ['.kkkk.', 'kssssk', 'ksfsk.', 'kasssk', '.kaak.', '..kk..'])
+  if (frame === 7) {
+    // Settle into the first running dribble or tuck the catch against the hip.
+    if (cut) stamp(4, 22, ['..kkk.', '.ksssa', 'kssfss', 'kaakk.'])
+    else stamp(5, 28, ['.kkkk.', 'kssssk', 'ksfsk.', 'kasssk', '.kaak.', '..kk..'])
+  }
 }
 
 // Compress, bring the ball to the shooting pocket, extend, snap the wrist and
@@ -495,14 +526,14 @@ function jumpShot(view, frame, watching) {
 }
 
 function draw(pose, view, frame) {
-  if (pose === 'crossover') return crossover(view, frame)
+  if (pose === 'crossover' || pose === 'cut') return crossover(view, frame, pose === 'cut')
   if (pose === 'shoot' || pose === 'watch') return jumpShot(view, frame, pose === 'watch')
   const back = view === 'up'
   const side = view === 'left' || view === 'right'
-  const run = pose === 'walk'
+  const run = pose === 'walk' || pose === 'walkFree'
   const pet = pose === 'pet'
   const work = pose === 'work'
-  const dribble = run || pose === 'dribble'
+  const dribble = pose === 'walk' || pose === 'dribble'
   const wave = [0, 0, 1, 1, 1, 1, 0, 0][frame]
   const lift = [0, 1, 2, 3, 3, 2, 1, 0][frame]
   const stride = frame % 4
@@ -585,6 +616,13 @@ function draw(pose, view, frame) {
 
   if (dribble) {
     dribblingArm(x, y, ballX, ballY, frame)
+  } else if (run) {
+    // With no ball, the far arm swings opposite the near arm.
+    const reach = Math.round(swing * 0.55)
+    const elbow = side ? [x + 8 - swing, y + 10] : [x + 12, y + 10]
+    const wrist = side ? [x + 12 - swing, y + 8 + reach] : [x + 11 + reach, y + 14 + reach]
+    arm([x + 8, y + 5], elbow, wrist, true)
+    fist(...wrist)
   } else if (pose === 'spin') {
     arm([x + 8, y + 5], [x + 11, y + 11], [40, y + 6])
     stamp(37, y + 1, [
@@ -660,7 +698,8 @@ function draw(pose, view, frame) {
 
 for (const [action, pose] of poses.entries()) {
   for (const [direction, view] of views.entries()) {
-    mirror = view === 'left'
+    // Cut faces the destination. Its unmirrored first frame still faces right.
+    mirror = pose === 'cut' ? view === 'right' : view === 'left'
     for (let frame = 0; frame < 8; frame++) {
       origin = ((action * 4 + direction) * 96 * width + frame * 96) * 4
       draw(pose, view, frame)
