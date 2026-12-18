@@ -1,0 +1,644 @@
+/* The edges of the desk stay visible as the book grows with the text. */
+.desk {
+  --red: #862c39;
+  --paper: #fff0c3;
+  --line: #dbb982;
+  --print: #29243c;
+  --cover: #303555;
+  --rim: #24172e;
+  display: grid;
+  place-items: center;
+  position: relative;
+  background: url('/sprites/arena/binder-desk.png') center / 648px 336px repeat;
+  image-rendering: pixelated;
+  color: var(--print);
+  padding: clamp(12px, 2.5vh, 36px) max(3vw, 12px) clamp(32px, 4vh, 62px);
+  box-shadow:
+    inset 0 10px #270d2d50,
+    inset 0 -12px #2a183b75;
+}
+
+.binder {
+  isolation: isolate;
+  width: min(100%, 1060px);
+  position: relative;
+}
+
+@media (min-width: 1160px) {
+  .binder::before,
+  .binder::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    background: center / contain no-repeat;
+  }
+  .binder::before {
+    right: 98%;
+    top: 15%;
+    width: 180px;
+    height: 168px;
+    background-image: url('/sprites/arena/binder-coffee.png');
+  }
+  .binder::after {
+    left: 101%;
+    bottom: 12%;
+    width: 123px;
+    height: 318px;
+    background-image: url('/sprites/arena/binder-pencil.png');
+  }
+  .desk {
+    overflow-x: clip;
+  }
+}
+
+.tabs {
+  display: flex;
+  align-items: end;
+  gap: 4px;
+  margin-left: 4%;
+  min-height: 66px;
+}
+
+.tabs button {
+  --tab-color: #ef9f64;
+  font: 400 clamp(22px, 2vw, 28px) / 1 var(--display);
+  text-transform: uppercase;
+  padding: 4px clamp(10px, 1.8vw, 30px);
+  background: var(--tab-color);
+  border: 3px solid var(--rim);
+  border-bottom: 0;
+  box-shadow:
+    inset 0 4px #fff6c273,
+    inset 0 -5px #641b3345;
+  min-height: 44px;
+  clip-path: polygon(
+    0 100%,
+    0 5px,
+    5px 5px,
+    5px 0,
+    calc(100% - 5px) 0,
+    calc(100% - 5px) 5px,
+    100% 5px,
+    100% 100%
+  );
+}
+
+.tabs button:nth-child(2) {
+  --tab-color: #82cdb3;
+}
+
+.tabs button:nth-child(3) {
+  --tab-color: #b6a7da;
+}
+
+.tabs button[aria-pressed='true'] {
+  background: var(--gold);
+  padding-bottom: 11px;
+  min-height: 50px;
+}
+
+.zoe {
+  position: absolute;
+  top: -8px;
+  right: 6%;
+  width: 76px;
+}
+
+/* Stitched cover, page edges and the trough where the sheets meet. */
+.book {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  position: relative;
+  padding: 18px 19px 26px;
+  background: var(--cover);
+  border: 4px solid var(--rim);
+  box-shadow:
+    inset 0 4px #616487,
+    inset 0 -5px #242039,
+    0 7px #160f29,
+    6px 14px #431b3280;
+}
+
+.book::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border: 2px dashed #7d82a6;
+  pointer-events: none;
+}
+
+.sheet,
+.index {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  padding: clamp(20px, 3vh, 34px) clamp(21px, 2.75vw, 36px);
+  border: 2px solid #965742;
+  box-shadow:
+    0 2px #f4cd8b,
+    0 4px #a0614d,
+    0 6px #e8b676,
+    0 8px #5f353b;
+  background: var(--paper);
+}
+
+.sheet {
+  padding-right: clamp(34px, 4.5vw, 54px);
+  background-image: linear-gradient(
+    to left,
+    #d09a61 0 3px,
+    #ebc688 3px 6px,
+    #fae6af 6px 11px,
+    transparent 11px
+  );
+}
+
+.index {
+  padding-left: clamp(42px, 5.25vw, 68px);
+  background-image: linear-gradient(
+    to right,
+    #d09a61 0 3px,
+    #ebc688 3px 6px,
+    #fae6af 6px 11px,
+    transparent 11px
+  );
+}
+
+.spine {
+  position: absolute;
+  width: clamp(54px, 6.8vw, 82px);
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-block: 9%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.spine span {
+  aspect-ratio: 34 / 12;
+  background: url('/sprites/arena/binder-ring.png') center / contain no-repeat;
+}
+
+/* The current print is taped to a cream page. */
+.preview {
+  flex: 1;
+  display: grid;
+  align-items: start;
+}
+
+.card img {
+  pointer-events: none;
+  user-select: none;
+}
+.card {
+  grid-area: 1 / 1;
+}
+.card[aria-hidden='true'] {
+  visibility: hidden;
+}
+
+[data-paused='false'] .card[aria-hidden='false'] {
+  transform-origin: right center;
+  animation: turn 170ms steps(5, end);
+}
+
+@keyframes turn {
+  from {
+    transform: perspective(900px) rotateY(32deg);
+  }
+  to {
+    transform: perspective(900px) rotateY(0);
+  }
+}
+
+.stats,
+.index h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-transform: uppercase;
+  color: var(--red);
+  font: 400 clamp(24px, 2.3vw, 32px) / 1 var(--display);
+  border-bottom: 3px double var(--red);
+  padding-bottom: 6px;
+}
+
+.photo {
+  position: relative;
+  margin: clamp(20px, 3vh, 30px) auto 20px;
+  padding: 7px 7px 12px;
+  border: 2px solid #975c49;
+  box-shadow: 4px 4px #90412e4f;
+  background: #fff9e3;
+}
+
+.photo::before,
+.photo::after {
+  content: '';
+  position: absolute;
+  background: #efbd54c9;
+  width: 18%;
+  height: 20px;
+}
+
+.photo::before {
+  left: -4%;
+  top: 0;
+  transform: rotate(-21deg);
+}
+
+.photo::after {
+  right: -4%;
+  top: 0;
+  transform: rotate(21deg);
+}
+
+.print {
+  width: 100%;
+  image-rendering: pixelated;
+  border: 2px solid var(--print);
+}
+
+.card h2,
+.detail h2 {
+  font: 400 clamp(38px, 4vw, 54px)/0.9 var(--display);
+}
+
+.card p,
+.detail p {
+  font-size: clamp(16px, 1.4vw, 19px);
+  line-height: 1.36;
+  margin-top: 9px;
+  text-wrap: pretty;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 20px;
+}
+
+.controls button,
+.detail a {
+  color: var(--red);
+  font: 400 clamp(22px, 2.2vw, 30px)/1 var(--display);
+  min-height: 44px;
+  text-transform: uppercase;
+}
+
+.controls .read {
+  touch-action: pan-y pinch-zoom;
+}
+.read::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.controls button:not(.read) {
+  position: relative;
+  z-index: 1;
+}
+.controls .read,
+.detail a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cream);
+  padding: 6px clamp(7px, 1.5vw, 18px);
+  background: var(--red);
+  border: 3px solid #4a1a30;
+  box-shadow:
+    0 3px #4a1a30,
+    inset 0 3px #d4654a;
+}
+
+.controls .read:hover,
+.detail a:hover {
+  background: #6a1d32;
+}
+
+.controls button:not(.read):hover {
+  text-decoration: underline;
+}
+
+.desk :is(button, a):focus-visible {
+  outline: 3px solid #0a5771;
+  outline-offset: 2px;
+}
+
+.tabs button:focus-visible,
+.tabs button:hover {
+  outline: 3px solid var(--print);
+  outline-offset: -6px;
+}
+
+/* The index keeps every link and opener in the initial document. */
+.index h2 {
+  font-size: clamp(27px, 2.7vw, 39px);
+}
+.index h2 span {
+  font-size: 80%;
+  color: #754538;
+}
+
+.index ol {
+  margin-top: 12px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.index ol[data-short='true']::after {
+  content: '';
+  flex: 1;
+  margin: 18px 0 4px;
+  background: url('/sprites/arena/binder-play.png') center / contain no-repeat;
+  opacity: 0.66;
+}
+
+.index li {
+  display: flex;
+  position: relative;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+
+.index li[data-current='true'] {
+  background: var(--gold);
+  box-shadow:
+    -5px 0 var(--gold),
+    5px 0 var(--gold);
+}
+
+.index li[data-current='true']::before {
+  content: '';
+  position: absolute;
+  left: -21px;
+  width: 12px;
+  height: 18px;
+  background: var(--red);
+  clip-path: polygon(
+    0 0,
+    33% 0,
+    33% 16%,
+    66% 16%,
+    66% 33%,
+    100% 33%,
+    100% 66%,
+    66% 66%,
+    66% 83%,
+    33% 83%,
+    33% 100%,
+    0 100%
+  );
+}
+
+.index button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: clamp(8px, 1.2vw, 16px);
+  text-align: left;
+  font: 400 clamp(23px, 2.25vw, 31px) / 0.95 var(--display);
+  min-height: clamp(44px, 5.12vh, 54px);
+}
+
+.index button span {
+  color: #884135;
+  font-size: 85%;
+}
+
+.index a {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  font:
+    bold 22px/1 var(--font-geist-mono),
+    monospace;
+  color: #14506a;
+}
+.index a:hover {
+  color: var(--cream);
+  background: #14506a;
+}
+
+.help {
+  color: #754538;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-top: 18px;
+  margin-top: auto;
+  font: 400 23px / 1 var(--display);
+  text-transform: uppercase;
+}
+
+.help kbd {
+  font:
+    bold 18px / 1 var(--font-geist-mono),
+    monospace;
+  border: 2px solid;
+  border-bottom-width: 4px;
+  padding: 0 6px 3px;
+}
+.help kbd:last-child {
+  margin-right: 6px;
+}
+
+/* A single full-size scouting report, with a reachable close button on short screens. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background-color: #100a21cb;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+}
+
+.detail {
+  width: min(100%, 525px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  border: 5px solid var(--red);
+  box-shadow:
+    0 0 0 4px var(--ink),
+    0 6px 0 4px #431b32;
+  padding: 0 clamp(16px, 4vw, 28px) 26px;
+}
+
+.detail .stats {
+  gap: 18px;
+  position: sticky;
+  top: 0;
+  padding-block: 8px;
+  background: var(--paper);
+}
+
+.detail button {
+  margin-left: auto;
+  font: 38px/1 var(--display);
+  width: 44px;
+  height: 44px;
+  background: var(--red);
+  color: var(--cream);
+  border: 2px solid #4a1a30;
+}
+
+.detail .print {
+  margin-block: 14px;
+}
+
+.detail dt {
+  margin-top: 15px;
+  font: 400 25px / 1 var(--display);
+  text-transform: uppercase;
+  color: var(--red);
+}
+
+.detail dd {
+  line-height: 1.4;
+}
+
+.detail a {
+  margin-top: 18px;
+}
+
+/* On a phone the second page follows the first, bound along the left edge. */
+@media (max-width: 730px) {
+  .desk {
+    padding: 12px 8px 28px;
+  }
+  .binder {
+    max-width: 520px;
+  }
+  .tabs {
+    margin-left: 3%;
+    min-height: 50px;
+    gap: 2px;
+  }
+  .tabs button {
+    padding-inline: clamp(6px, 2vw, 15px);
+    font-size: clamp(18px, 5.6vw, 25px);
+  }
+  .zoe {
+    width: 54px;
+    right: 3%;
+    top: -5px;
+  }
+  .book {
+    display: block;
+    padding: 10px 8px 16px 17px;
+  }
+  .book::before {
+    inset: 3px;
+  }
+  .spine {
+    left: 18px;
+    width: 35px;
+    padding-block: 19%;
+  }
+  .sheet,
+  .index {
+    padding: 15px 14px 18px 24px;
+    background-image: linear-gradient(
+      to right,
+      #d09a61 0 2px,
+      #ebc688 2px 4px,
+      #fae6af 4px 6px,
+      transparent 6px
+    );
+  }
+  .sheet {
+    margin-bottom: 15px;
+  }
+  .card h2 {
+    font-size: clamp(33px, 9vw, 44px);
+  }
+  .card p {
+    font-size: 16px;
+  }
+  .photo {
+    margin: 16px auto 14px;
+    padding: 4px 4px 7px;
+  }
+  .photo::before,
+  .photo::after {
+    height: 13px;
+  }
+  .controls {
+    margin-top: 14px;
+  }
+  .controls button {
+    font-size: clamp(19px, 5vw, 23px);
+  }
+  .index ol[data-short='true']::after,
+  .index li[data-current='true']::before {
+    display: none;
+  }
+  .index button {
+    font-size: clamp(22px, 6.2vw, 27px);
+  }
+}
+
+@media (730px < width) and (height <= 880px) {
+  .desk {
+    padding-block: 9px 23px;
+  }
+  .tabs {
+    min-height: 50px;
+  }
+  .zoe {
+    width: 56px;
+  }
+  .sheet,
+  .index {
+    padding-block: 14px 18px;
+  }
+  .photo {
+    max-width: 356px;
+    margin-block: 18px 15px;
+  }
+  .card h2 {
+    font-size: 42px;
+  }
+  .card p {
+    font-size: 16px;
+  }
+  .controls,
+  .index ol {
+    margin-top: 10px;
+  }
+  .help {
+    padding-top: 10px;
+  }
+}
+
+.detail a span {
+  font:
+    700 18px/1 var(--font-geist-mono),
+    monospace;
+  margin-left: 8px;
+}
+
+@media (730px < width) and (height <= 750px) {
+  .book {
+    padding-block: 13px 20px;
+  }
+}
+
+@media (pointer: coarse), (max-width: 730px), (height <= 750px) {
+  .help {
+    display: none;
+  }
+}

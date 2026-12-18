@@ -1,10 +1,11 @@
 'use client'
 
-import { m, useReducedMotion } from 'framer-motion'
-import Image from 'next/image'
+import { m } from 'framer-motion'
+import { useRoomPaused } from '@/components/court/RoomFrame'
+import styles from './Binder.module.css'
 import { useEffect, useId, useRef, type RefObject } from 'react'
 import { CARD_MORPH_SPRING, cardLayoutId } from './cardMorph'
-import { isExternalHref } from './TradeCard'
+import { isExternalHref, ProjectPrint, projectStatus } from './TradeCard'
 import type { TradeCardProps } from './TradeCard'
 
 /** Props for the {@link ProjectDetail} overlay. */
@@ -31,8 +32,7 @@ type ProjectDetailProps = {
  * selected. The panel carries the same `layoutId` as its originating
  * {@link TradeCard} ({@link cardLayoutId}), so Framer Motion morphs the card
  * open into this panel and back on close. Under `prefers-reduced-motion` the
- * `layoutId` is dropped, so there is no layout morph — the overlay simply fades
- * (the backdrop's opacity transition, inherited by the panel).
+ * `layoutId` is dropped and the overlay opens immediately.
  *
  * While open it behaves as a modal dialog: it locks body scroll, closes on
  * Escape, moves focus to the close button, traps Tab focus within the panel,
@@ -45,7 +45,7 @@ export const ProjectDetail = ({
   onEntered,
   returnFocusTo,
 }: ProjectDetailProps) => {
-  const reduce = useReducedMotion()
+  const reduce = useRoomPaused()
   const panelRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const titleId = useId()
@@ -96,7 +96,7 @@ export const ProjectDetail = ({
     }
   }, [onClose, returnFocusTo])
 
-  const { name, slug, tagline, thumbnailUrl, stack, impact, year, moment, href } = project
+  const { name, slug, tagline, stack, impact, year, moment, href } = project
   // External links open in a new tab (↗); internal routes navigate in place (→).
   const external = isExternalHref(href)
 
@@ -105,7 +105,7 @@ export const ProjectDetail = ({
     // keeps the panel mounted long enough to morph back to the card. Clicking it
     // closes; the panel stops propagation so inner clicks don't dismiss.
     <m.div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/70 backdrop-blur-sm"
+      className={styles.backdrop}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       onAnimationComplete={definition => {
@@ -113,7 +113,7 @@ export const ProjectDetail = ({
           onEntered()
       }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.2 }}
+      transition={{ duration: reduce ? 0 : 0.2 }}
       onClick={onClose}
     >
       <m.div
@@ -125,46 +125,29 @@ export const ProjectDetail = ({
         aria-modal="true"
         aria-labelledby={titleId}
         data-testid="project-detail"
-        className="relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl border border-yellow-400 bg-neutral-900 text-white p-6 shadow-2xl"
+        className={styles.detail}
       >
-        <button
-          ref={closeRef}
-          type="button"
-          onClick={onClose}
-          aria-label="Close project details"
-          className="absolute right-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-lg leading-none text-neutral-300 hover:bg-black/60 hover:text-white transition"
-        >
-          ✕
-        </button>
-
-        <div className="w-full aspect-video relative rounded-md overflow-hidden border border-neutral-600 bg-black">
-          <Image
-            src={thumbnailUrl}
-            alt={name}
-            fill
-            className="object-cover"
-            sizes="(max-width: 640px) 100vw, 512px"
-          />
+        <div className={styles.stats}>
+          <span>{projectStatus(project)}</span>
+          <span>{year}</span>
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="Close project details">
+            ×
+          </button>
         </div>
-
-        <h2 id={titleId} className="mt-5 text-2xl font-bold leading-tight">
-          {name}
-        </h2>
-        <p className="mt-1 text-sm text-neutral-400 italic">{tagline}</p>
-
-        <p className="mt-4 text-sm text-yellow-200">{impact}</p>
-        <p className="mt-2 text-xs text-yellow-200/90">
-          📅 {year} · ⚙️ {stack.join(', ')}
-        </p>
-        <p className="mt-3 text-sm text-yellow-100">{moment}</p>
-
+        <ProjectPrint slug={slug} />
+        <h2 id={titleId}>{name}</h2>
+        <p>{tagline}</p>
+        <dl>
+          <dt>Impact</dt>
+          <dd>{impact}</dd>
+          <dt>Lineup</dt>
+          <dd>{stack.join(' · ')}</dd>
+          <dt>Highlight</dt>
+          <dd>{moment}</dd>
+        </dl>
         {href && (
-          <a
-            href={href}
-            {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-            className="mt-6 inline-block rounded-md bg-yellow-400 px-4 py-2 text-sm font-semibold text-neutral-900 hover:bg-yellow-300 transition"
-          >
-            View Project {external ? '↗' : '→'}
+          <a href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+            View Project <span aria-hidden="true">{external ? '↗' : '→'}</span>
           </a>
         )}
       </m.div>

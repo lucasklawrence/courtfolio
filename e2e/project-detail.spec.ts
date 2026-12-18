@@ -107,3 +107,79 @@ test.describe('project detail overlay — background inertness', () => {
     expect(await gallery.getAttribute('inert')).toBeNull()
   })
 })
+
+test.describe('binder navigation', () => {
+  test('arrows wrap the index and Enter opens the current report', async ({ page }) => {
+    await page.goto('/projects')
+    const first = page.getByRole('button', { name: 'Open Courtfolio details' })
+    const last = page.getByRole('button', { name: 'Open Fantasy Football AI details' })
+    await first.focus()
+    await page.keyboard.press('ArrowLeft')
+    await expect(last).toBeFocused()
+    await expect(page.getByRole('heading', { name: 'Fantasy Football AI' })).toBeVisible()
+
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog', { name: 'Fantasy Football AI' })).toBeVisible()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Escape')
+    await expect(last).toBeFocused()
+    await expect(last).toHaveAttribute('aria-current', 'true')
+    await page.keyboard.press('ArrowRight')
+    await expect(first).toBeFocused()
+  })
+
+  test.describe('phone controls', () => {
+    test.use({ viewport: { width: 320, height: 568 }, hasTouch: true })
+
+    test('swiping the illustrated page moves the bookmark and keeps the notes in sync', async ({
+      page,
+    }) => {
+      await page.goto('/projects')
+      const next = page.getByRole('button', { name: 'Next project' })
+      await next.tap()
+      await expect(
+        page.getByRole('button', { name: 'Read GitLab Management Portal notes' })
+      ).toBeVisible()
+      // Swipe a touch contact across the stable sheet while its print is still turning.
+      const photo = page.getByRole('article')
+      const area = await photo.evaluate(el => el.parentElement!.getBoundingClientRect().toJSON())
+      const y = area.y + area.height / 3
+      const touch = await page.context().newCDPSession(page)
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: area.x + 36, y }],
+      })
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: area.x + area.width - 24, y: y + 5 }],
+      })
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await touch.detach()
+      await expect(page.getByRole('button', { name: 'Read Courtfolio notes' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Open Courtfolio details' })).toHaveAttribute(
+        'aria-current',
+        'true'
+      )
+    })
+
+    test('filters the index and pages through reports with touch', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.goto('/projects')
+      await page.getByRole('button', { name: 'In the lab' }).tap()
+      const court = page.getByRole('button', { name: 'Open Courtfolio details' })
+      await expect(court).toHaveCount(0)
+      await expect(
+        page.getByRole('button', { name: 'Open Skip Trace Portal details' })
+      ).toBeVisible()
+      await page.getByRole('button', { name: 'Previous project' }).tap()
+      const notes = page.getByRole('button', { name: 'Read Fantasy Football AI notes' })
+      await notes.tap()
+      await expect(page.getByRole('dialog', { name: 'Fantasy Football AI' })).toBeVisible()
+      await page.getByRole('button', { name: 'Close project details' }).tap()
+      await expect(notes).toBeFocused()
+      await page.getByRole('button', { name: 'All', exact: true }).tap()
+      await expect(court).toHaveAttribute('aria-current', 'true')
+      await expect(page.getByRole('link', { name: /view bars of the day project/i })).toBeVisible()
+    })
+  })
+})
