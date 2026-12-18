@@ -1,10 +1,12 @@
+import { CROSSOVER_MS, LUCAS_SHOT } from './ballTiming'
 import styles from './LucasSprite.module.css'
 
 /** Actions available to Lucas on the court and in the tunnel. */
-export type LucasPose = 'idle' | 'dribble' | 'walk' | 'spin' | 'work' | 'trophy' | 'pet'
+export type LucasPose =
+  'idle' | 'dribble' | 'walk' | 'spin' | 'work' | 'trophy' | 'pet' | 'crossover' | 'shoot' | 'watch'
 
 type LucasSpriteProps = {
-  /** Action to loop, starting on its key pose. */
+  /** Action to display. Shots hold the landing, while other poses loop. */
   pose: LucasPose
   /** Court direction. Up shows the back of the jersey. Defaults to right. */
   facing?: 'left' | 'right' | 'up' | 'down'
@@ -23,8 +25,12 @@ const actions = {
   work: [4, 960],
   trophy: [5, 1200],
   pet: [6, 1040],
+  crossover: [7, CROSSOVER_MS],
+  shoot: [8, LUCAS_SHOT.durationMs],
+  watch: [9, 1200],
 } as const
 const directions = { right: 0, left: 1, up: 2, down: 3 }
+const rows = Object.keys(actions).length * Object.keys(directions).length
 
 /** Draw Lucas with his feet at the bottom center of the parent square. */
 export function LucasSprite({
@@ -47,7 +53,8 @@ export function LucasSprite({
         key={pose}
         className={styles.frames}
         style={{
-          backgroundPositionY: `${(row / 27) * 100}%`,
+          backgroundSize: `800% ${rows * 100}%`,
+          backgroundPositionY: `${(row / (rows - 1)) * 100}%`,
           animationDuration: `${duration}ms`,
           animationPlayState: paused ? 'paused' : 'running',
         }}

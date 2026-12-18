@@ -26,7 +26,18 @@ const colors = {
 const palette = Object.fromEntries(
   Object.entries(colors).map(([key, hex]) => [key, Buffer.from(hex + 'ff', 'hex')])
 )
-const poses = ['idle', 'dribble', 'walk', 'spin', 'work', 'trophy', 'pet']
+const poses = [
+  'idle',
+  'dribble',
+  'walk',
+  'spin',
+  'work',
+  'trophy',
+  'pet',
+  'crossover',
+  'shoot',
+  'watch',
+]
 const views = ['right', 'left', 'up', 'down']
 const width = 96 * 8
 const height = 96 * poses.length * views.length
@@ -72,6 +83,57 @@ function limb(points, shade = 'a', light = 's') {
       }
     }
   }
+}
+
+// Arm joints use a round shoulder, a narrower elbow and a tapered wrist.
+// Paint the silhouette in one pass, so bending the elbow doesn't add an outline inside it.
+function arm(shoulder, elbow, wrist, far = false) {
+  const path = []
+  function stroke([x, y], [u, v], start, end) {
+    const steps = Math.max(Math.abs(x - u), Math.abs(y - v), 1)
+    for (let i = 0; i <= steps; i++)
+      path.push([
+        Math.round(x + ((u - x) * i) / steps),
+        Math.round(y + ((v - y) * i) / steps),
+        Math.round(start + ((end - start) * i) / steps),
+      ])
+  }
+  stroke(shoulder, elbow, 6, 5)
+  stroke(elbow, wrist, 5, 4)
+  for (const layer of [0, 1, 2]) {
+    for (const [x, y, w] of path) {
+      const d = w - (layer === 0 ? 0 : layer === 1 ? 2 : 3)
+      const u = x - Math.floor(w / 2) + (layer === 0 ? 0 : layer === 1 ? 1 : 2)
+      const v = y - Math.floor(w / 2) + (layer === 0 ? 0 : 1)
+      const c = layer === 0 ? 'k' : layer === 1 ? (far ? 'd' : 'a') : far ? 'a' : 's'
+      if (d < 4) box(u, v, d, d, c)
+      else {
+        box(u + 1, v, d - 2, d, c)
+        box(u, v + 1, d, d - 2, c)
+      }
+    }
+  }
+  if (!far) box(shoulder[0], shoulder[1] - 2, 1, 1, 'f')
+}
+
+// Small knuckle clusters let the wrist turn without changing the arm length.
+function fist(x, y) {
+  stamp(x - 2, y - 1, ['kassk', 'kfssk', 'kssak', '.kkk.'])
+}
+function relaxed(x, y, sign) {
+  const dx = sign * 10
+  const wrist = [x + dx + sign, y + 15]
+  arm([x + dx, y + 5], [x + dx + sign * 2, y + 10], wrist, sign > 0)
+  stamp(wrist[0] - 2, wrist[1] - 1, ['kassk', 'kssak', 'kaask', '.kkk.'])
+}
+
+function dribblingArm(x, y, bx, by, frame) {
+  const h = [-1, -1, -1, -2, -6, -2, -1, -1][frame] + by
+  const drop = Math.min(3, Math.floor((h - 23) / 2))
+  const wrist = [bx + 3, h]
+  arm([x + 8, y + 5], [x + 10, y + 10 + drop], wrist)
+  basketball(bx, by, frame)
+  stamp(wrist[0] - 1, wrist[1] - 2, ['.kkk...', 'assskk.', 'sssfssk', 'kaakkak', '.....k.'])
 }
 
 const hair = ['....kkkkkkkk....', '..kkhllllllhkk..', '.khllhhhhhhhhhk.', '.khhhhhhhhhhhdk.']
@@ -287,7 +349,149 @@ function laptop(frame) {
   if (frame % 2) box(29, 35, 2, 1, 'c')
 }
 
+// Keep the planted shoe under the loaded hip as the opposite foot slides out.
+// The shoulders sell the first direction before the ball crosses the shoe line.
+function crossover(view, frame) {
+  const back = view === 'up'
+  const profile = view === 'right' || view === 'left'
+  const [x, y, lean, left, right] = [
+    [24, 16, 1, 17, 31],
+    [26, 18, 2, 15, 33],
+    [27, 20, 3, 14, 33],
+    [26, 21, 2, 13, 33],
+    [24, 21, 0, 13, 34],
+    [22, 20, -2, 13, 34],
+    [21, 18, -1, 15, 32],
+    [23, 16, 0, 17, 31],
+  ][frame]
+  const [bx, by] = [
+    [40, 30],
+    [39, 31],
+    [35, 34],
+    [30, 38],
+    [24, 42],
+    [18, 37],
+    [13, 32],
+    [11, 30],
+  ][frame]
+  // The wrist sweeps down and across. The off hand opens just before the bounce.
+  const [ex, ey, wx, wy] = [
+    [34, 26, 38, 24],
+    [36, 28, 39, 25],
+    [38, 29, 37, 29],
+    [38, 31, 34, 32],
+    [36, 31, 31, 34],
+    [34, 30, 33, 34],
+    [33, 28, 34, 32],
+    [34, 26, 33, 30],
+  ][frame]
+  const [cx, cy, tx, ty] = [
+    [12, 26, 14, 30],
+    [12, 27, 11, 32],
+    [13, 28, 11, 33],
+    [13, 30, 12, 34],
+    [12, 30, 15, 34],
+    [11, 30, 15, 31],
+    [10, 28, 12, 26],
+    [10, 26, 9, 29],
+  ][frame]
+  leg(x - 5, [left + 1 + Math.round(lean / 2), 38], [left, 43], true, back)
+  leg(x + 5, [right - 1 + Math.round(lean / 2), 38], [right, 43], false, back)
+  stamp(x - 9, y + 14, shorts)
+  arm([x + 8, y + 5], [ex, ey], [wx, wy])
+  if (frame >= 5) fist(wx, wy)
+  jersey(x, y, back)
+  stamp(x - 8 + lean, y - 14, heads[back ? 'back' : profile ? 'side' : 'front'])
+  arm([x - 10, y + 5], [cx, cy], [tx, ty])
+  if (frame <= 3) fist(tx, ty)
+  // Pass in front of the shorts instead of dropping straight down at the hip.
+  basketball(bx - 6, by - 6, frame)
+  if (frame <= 2) stamp(wx - 1, wy - 1, ['.kkk..', 'ssssk.', 'assssk', 'kkkaak', '...kk.'])
+  if (frame === 3 || frame === 4)
+    stamp(wx - 3, wy - 1, ['..kssak', '.kssak.', 'ksskk..', '.kk....'])
+  if (frame >= 4 && frame < 7) stamp(tx - 2, ty - 1, ['ksskk..', 'kssssk.', '.kaassk', '..kkkk.'])
+  if (frame === 7) stamp(5, 28, ['.kkkk.', 'kssssk', 'ksfsk.', 'kasssk', '.kaak.', '..kk..'])
+}
+
+// Compress, bring the ball to the shooting pocket, extend, snap the wrist and
+// land. The last ball center (38,6) and first empty frame match LUCAS_SHOT.
+function jumpShot(view, frame, watching) {
+  const back = view === 'up'
+  const profile = view === 'left' || view === 'right'
+  const [x, y, ankleY, bend] = watching
+    ? [24, 15 + Number(frame >= 3 && frame <= 5), 43, 0]
+    : [
+        [23, 17, 43, 2],
+        [21, 20, 43, 4],
+        [22, 18, 43, 3],
+        [23, 15, 42, 1],
+        [24, 14, 40, 0],
+        [25, 15, 41, 1],
+        [25, 18, 43, 3],
+        [24, 16, 43, 1],
+      ][frame]
+  for (const sign of [-1, 1]) {
+    const ax = 24 + sign * 6
+    leg(x + sign * 4, [ax + bend, ankleY - 5], [ax, ankleY], false, back)
+  }
+  stamp(x - 9, y + (ankleY === 43 ? 14 : 13), shorts)
+  if (watching) {
+    relaxed(x, y, 1)
+    jersey(x, y, back)
+    stamp(x - 8, y - 14, heads[back ? 'back' : profile ? 'side' : 'front'])
+    // Open the left hand to receive the return at (11, 27).
+    arm([x - 10, y + 5], [11, y + 10], [10, y + 14])
+    stamp(8, y + 13, ['ksask.', 'kasskk', '.ksssk', '..kkk.'])
+    return
+  }
+  // Keep the shooting elbow under the ball. Hold the wrist snap for two keys.
+  const [ex, ey, wx, wy] = [
+    [32, 27, 29, 31],
+    [32, 32, 33, 34],
+    [35, 27, 36, 23],
+    [36, 19, 38, 12],
+    [35, 12, 37, 5],
+    [36, 13, 38, 6],
+    [37, 19, 40, 13],
+    [36, 24, 38, 23],
+  ][frame]
+  arm([x + 7, y + 5], [ex, ey], [wx, wy])
+  if (frame >= 4 && frame <= 6) {
+    stamp(wx - 1, wy - 2, ['.kkkk..', 'kssssk.', 'sssfssk', 'sakkssk', 'kk..kak', '....kk.'])
+  }
+  if (frame === 7) fist(wx, wy)
+  jersey(x, y, back)
+  const lean = [1, 1, 0, -1, -1, 0, 1, 1][frame]
+  stamp(x - 8 + lean, y - 14, heads[back ? 'back' : profile ? 'side' : 'front'])
+  // The guide hand rides the near seam, then peels away below the chin.
+  const [sx, gx, gy, tx, ty] = [
+    [15, 13, 28, 17, 31],
+    [14, 17, 32, 23, 32],
+    [17, 24, 28, 30, 21],
+    [19, 26, 22, 32, 13],
+    [19, 26, 22, 32, 18],
+    [18, 23, 26, 29, 24],
+    [17, 17, 30, 22, 31],
+    [16, 13, 27, 14, 31],
+  ][frame]
+  arm([sx, y + 5], [gx, gy], [tx, ty])
+  if (frame < 4) {
+    const [bx, by] = [
+      [22, 30],
+      [29, 30],
+      [36, 18],
+      [38, 6],
+    ][frame]
+    basketball(bx - 6, by - 6, frame)
+  }
+  if (frame < 3) stamp(tx - 1, ty - 2, ['.kkk.', 'ksssk', 'ssfsak', 'asssk.', 'kkkk..'])
+  else if (frame <= 5) stamp(tx - 1, ty - 4, ['.kk..', 'kssk.', 'ksskk', 'ksssk', 'ssak.', 'aak..'])
+  else fist(tx, ty)
+}
+
 function draw(pose, view, frame) {
+  if (pose === 'crossover') return crossover(view, frame)
+  if (pose === 'shoot' || pose === 'watch') return jumpShot(view, frame, pose === 'watch')
   const back = view === 'up'
   const side = view === 'left' || view === 'right'
   const run = pose === 'walk'
@@ -313,7 +517,6 @@ function draw(pose, view, frame) {
   const headY = y - 14 + (work ? 1 + wave : pet ? 2 : 0)
   const ballX = run && side ? 36 : 35
   const ballY = [24, 25, 27, 31, 36, 31, 27, 25][frame]
-  const handY = [23, 24, 26, 28, 29, 28, 26, 24][frame]
   const swing = [-5, -4, 0, 4, 5, 4, 0, -4][frame]
 
   if (work) {
@@ -376,51 +579,31 @@ function draw(pose, view, frame) {
   stamp(x - 9, y + 14, shorts)
 
   if (dribble) {
-    basketball(ballX, ballY, frame)
-    limb([
-      [x + 7, y + 5],
-      [x + 10, y + 10],
-      [ballX + 4, handY],
-    ])
-    box(ballX + 3, handY - 2, 5, 4, 'k')
-    box(ballX + 3, handY - 1, 4, 2, 's')
+    dribblingArm(x, y, ballX, ballY, frame)
   } else if (pose === 'spin') {
-    limb([
-      [31, y + 5],
-      [34, 27 + wave],
-      [39, 25 + wave],
-      [40, 21 + wave],
+    arm([x + 8, y + 5], [x + 11, y + 11], [40, y + 6])
+    stamp(37, y + 1, [
+      '..kk..',
+      '..ksk.',
+      '..ksk.',
+      '.kssk.',
+      'kssssk',
+      'kafssk',
+      'kaask.',
+      '.kkk..',
     ])
-    box(39, 15 + wave, 3, 6, 'k')
-    box(40, 16 + wave, 1, 5, 's')
-    basketball(35, 4 + wave, frame)
+    basketball(35, 5 + wave, frame)
   } else if (pose === 'trophy') {
-    limb([
-      [31, y + 5],
-      [34, y + 8],
-      [39, 21 + lift],
-    ])
+    arm([x + 8, y + 5], [x + 11, y + 11], [40, 21 + lift])
     cup(5 + lift, frame)
+    stamp(37, 20 + lift, ['.kkkk.', 'kssssk', 'kasask', '.kakk.'])
   } else if (pet) {
-    limb([
-      [29, y + 5],
-      [34, 32],
-      [41, 36 + lift],
-    ])
-    box(41, 34 + lift, 5, 4, 'k')
-    box(41, 35 + lift, 4, 2, 's')
+    arm([x + 8, y + 5], [x + 12, y + 11], [40, 35 + lift])
+    stamp(39, 34 + lift, ['.kkk...', 'sssfkk.', 'aassssk', '.kkkkk.'])
   } else if (work) {
-    limb([
-      [25, y + 5],
-      [27, 31],
-      [28, 34 - (frame % 2)],
-    ])
+    arm([x + 7, y + 5], [x + 9, 31], [29, 34 - (frame % 2)], true)
   } else {
-    limb([
-      [31, y + 5],
-      [35, y + 11],
-      [34, y + 15],
-    ])
+    relaxed(x, y, 1)
   }
 
   jersey(x, y, back)
@@ -431,29 +614,42 @@ function draw(pose, view, frame) {
 
   const shoulder = [x - 10, y + 5]
   if (run && side) {
-    limb([
-      shoulder,
-      [12 + Math.min(2, swing), y + 10],
-      [13 + Math.round(swing * 1.6), y + 14 - Math.max(swing - 2, 0)],
-    ])
+    // Counter-swing a bent elbow. It tucks behind the hip as the near shoe advances.
+    const [ex, ey, wx, wy] = [
+      [11, 9, 9, 15],
+      [12, 10, 11, 16],
+      [14, 11, 17, 16],
+      [16, 12, 22, 14],
+      [18, 12, 24, 11],
+      [17, 12, 22, 14],
+      [14, 11, 17, 16],
+      [12, 10, 12, 16],
+    ][frame]
+    arm(shoulder, [ex, y + ey], [wx, y + wy])
+    fist(wx, y + wy)
   } else if (run) {
-    limb([shoulder, [12, y + 9], [13, y + 13 + swing]])
+    const reach = Math.round(swing * 0.55)
+    arm(shoulder, [12, y + 10], [13 + reach, y + 14 - reach])
+    fist(13 + reach, y + 14 - reach)
   } else if (work) {
-    limb([shoulder, [7, 30], [10, 33], [22, 32 + 2 * (frame % 2)]])
+    arm([x - 6, y + 5], [12, 33], [21, 34 + (frame % 2)])
+    stamp(20, 32 + (frame % 2), ['..kkk..', 'kssssk.', 'sssfssk', 'kaaaakk', '.kkkk..'])
     laptop(frame)
   } else if (pet) {
-    limb([shoulder, [10, 32], [16, 38]])
+    arm(shoulder, [11, 32], [16, 36])
+    stamp(14, 35, ['.kkk..', 'ksssk.', 'kasssk', '.kaakk', '..kk..'])
   } else if (pose === 'idle') {
-    limb([shoulder, [8, y + 10], [9, y + 15]])
-    basketball(5, y + 8, 1)
-    stamp(4, y + 12, ['.kkk..', 'ksssk.', 'kssssk', 'kasssk', '.kaak.', '..kk..'])
+    arm(shoulder, [10, y + 10], [9, y + 15])
+    basketball(6, y + 8, 1)
+    stamp(5, y + 12, ['.kkk...', 'ksssk..', 'kafsssk', 'kaassk.', '.kasssk', '..kkak.', '....k..'])
   } else if (pose === 'trophy') {
-    limb([shoulder, [9, y + 2], [8, 11 + lift]])
-    box(5, 7 + lift, 7, 6, 'k')
-    box(6, 8 + lift, 5, 4, 's')
-    box(6, 11 + lift, 4, 1, 'a')
+    arm(shoulder, [10, y + 4], [10, 13 + lift])
+    fist(10, 11 + lift)
+  } else if (dribble) {
+    arm(shoulder, [11, y + 10], [14, y + 14])
+    fist(14, y + 14)
   } else {
-    limb([shoulder, [11, y + 10], [12, y + 15]])
+    relaxed(x, y, -1)
   }
 }
 
@@ -470,3 +666,14 @@ for (const [action, pose] of poses.entries()) {
 await sharp(pixels, { raw: { width, height, channels: 4 } })
   .png({ palette: true, colours: 32, dither: 0 })
   .toFile('public/sprites/lucas-court.png')
+
+// Reuse a clear corner of the drawing surface to export the ball on its own.
+// Keep the same seam position as the final frame in the shooting hand.
+origin = 0
+mirror = false
+pixels.fill(0, 0, width * 24 * 4)
+basketball(0, 0, 3)
+await sharp(pixels, { raw: { width, height, channels: 4 } })
+  .extract({ left: 0, top: 0, width: 24, height: 24 })
+  .png({ palette: true, colours: 32, dither: 0 })
+  .toFile('public/sprites/court-ball.png')

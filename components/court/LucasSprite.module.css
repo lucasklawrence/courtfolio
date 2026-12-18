@@ -4,12 +4,20 @@
   height: 100%;
   image-rendering: pixelated;
   background: url('/sprites/lucas-court.png') no-repeat;
-  background-size: 800% 2800%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .frames {
-    animation: play steps(8) infinite;
+    /* Eight full holds, including the last frame on a non-looping release. */
+    animation: play steps(8, jump-none) infinite;
+  }
+  [data-pose='shoot'] > .frames {
+    animation-iteration-count: 1;
+    animation-fill-mode: forwards;
+  }
+  [data-pose='crossover'] > .frames {
+    /* A longer preview in Moves dribbles back across the body. */
+    animation-direction: alternate;
   }
 }
 
@@ -18,7 +26,6 @@
     background-position-x: 0%;
   }
   to {
-    /* The last visible frame is at 100%. Step once beyond it to loop. */
-    background-position-x: calc(800% / 7);
+    background-position-x: 100%;
   }
 }
