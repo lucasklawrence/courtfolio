@@ -13,6 +13,7 @@ import {
 import { START, WIDE_COURT, courtLayout, type CourtPoint, type Station } from './courtMap'
 import type { LucasPose } from './LucasSprite'
 import { CROSSOVER_MS, CUT_MS, LUCAS_SHOT, SPIN_MS } from './ballTiming'
+import { CROSSOVERS, isCut, isCrossover, needsBall } from './crossovers'
 import { planShot, sampleShot, type Basket } from './shots'
 import type { ZoePose } from './ZoeSprite'
 
@@ -78,6 +79,8 @@ export function useCourtGame(entering: boolean, paused: boolean) {
   const playerAnchor = useRef<HTMLDivElement>(null)
   const catAnchor = useRef<HTMLDivElement>(null)
   const position = useRef(START)
+  // Keep the sequence through menu visits, pauses and changes to motion settings.
+  const nextCut = useRef(0)
   const arrival = useRef(entering && !reduced)
 
   useLayoutEffect(() => {
@@ -268,7 +271,7 @@ export function useCourtGame(entering: boolean, paused: boolean) {
       last = now
       const before = position.current
       let next = before
-      const plant = state.pose === 'cut' ? 1 - Math.max(0, moveUntil - now) / CUT_MS : 1
+      const plant = isCut(state.pose) ? 1 - Math.max(0, moveUntil - now) / CUT_MS : 1
       const speed =
         Math.max(210, Math.max(size.width, size.height) * 0.38) *
         (running && keys.size ? 1.55 : 1) *
@@ -304,12 +307,14 @@ export function useCourtGame(entering: boolean, paused: boolean) {
           // is still one move. Starting a new run after a pause is not a crossover.
           if (
             !reduced &&
-            (!moveUntil || state.pose === 'cut') &&
+            (!moveUntil || isCut(state.pose)) &&
             direction === -previousX &&
             now - lastHorizontal < 260
           ) {
             moveUntil = now + CUT_MS
-            update({ pose: 'cut', facing: direction < 0 ? 'left' : 'right' })
+            const pose = CROSSOVERS[nextCut.current].cut
+            nextCut.current = (nextCut.current + 1) % CROSSOVERS.length
+            update({ pose, facing: direction < 0 ? 'left' : 'right' })
           }
           previousX = direction
           lastHorizontal = now
@@ -383,8 +388,7 @@ export function useCourtGame(entering: boolean, paused: boolean) {
     function perform(pose: LucasPose) {
       if (pose === 'shoot') return shoot()
       if (pose === 'idle') return stop()
-      if (play.current && (pose === 'crossover' || pose === 'dribble' || pose === 'spin')) return
-      if (play.current && !play.current.settled) return
+      if (play.current && (needsBall(pose) || !play.current.settled)) return
       previousX = 0
       if (pose === 'spin' && (keys.size || target)) {
         moveUntil = performance.now() + SPIN_MS
@@ -392,7 +396,7 @@ export function useCourtGame(entering: boolean, paused: boolean) {
         schedule()
         return
       }
-      if (pose === 'crossover') {
+      if (isCrossover(pose)) {
         if (moveUntil) return
         if (arrival.current) stop()
         const right = state.facing !== 'left'
@@ -443,7 +447,7 @@ export function useCourtGame(entering: boolean, paused: boolean) {
       shoot,
       skip: stop,
       walkTo(point, tour = false) {
-        if (arrival.current || (moveUntil && (tour || state.pose !== 'cut'))) stop()
+        if (arrival.current || (moveUntil && (tour || !isCut(state.pose)))) stop()
         keys.clear()
         guided = tour
         retrieving = !tour && point === play.current?.shot.pickup

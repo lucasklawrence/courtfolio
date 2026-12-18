@@ -304,25 +304,70 @@ test.describe('free roam', () => {
     await expect(score).toHaveText('0 PTS')
   })
 
-  test('reversing a run crosses over in both directions without stopping', async ({ page }) => {
+  test('reversing a run cycles front, between and behind, then returns to front', async ({
+    page,
+    isMobile,
+  }) => {
     const actor = lucas(page)
+    // Poll a little faster than the regular assertion backoff. Waiting an extra
+    // half-second in the walk pose can run a phone player into the sideline.
+    const waitForPose = (pose: string) =>
+      expect.poll(() => actor.getAttribute('data-pose'), { intervals: [16, 32] }).toBe(pose)
     await floor(page).focus()
-    await page.keyboard.down('a')
-    await expect(actor).toHaveAttribute('data-pose', 'walk')
-    for (const [from, to, direction] of [
-      ['a', 'd', 'right'],
-      ['d', 'a', 'left'],
+    const pad = isMobile
+      ? await page.getByRole('group', { name: 'Direction pad' }).boundingBox()
+      : null
+    if (isMobile && !pad) throw Error('Missing direction pad')
+    if (pad) {
+      // Slide one captured pointer between the two outer pad buttons.
+      await page.mouse.move(pad.x + pad.width / 6, pad.y + pad.height / 2)
+      await page.mouse.down()
+    } else await page.keyboard.down('a')
+    await waitForPose('walk')
+    for (const [direction, pose] of [
+      ['right', 'cut'],
+      ['left', 'cutBetween'],
+      ['right', 'cutBehind'],
+      ['left', 'cut'],
     ]) {
       const start = await feet(actor)
-      await page.keyboard.up(from)
-      await page.keyboard.down(to)
-      await expect(actor).toHaveAttribute('data-pose', 'cut')
+      const right = direction === 'right'
+      if (pad) {
+        await page.mouse.move(pad.x + pad.width * (right ? 5 / 6 : 1 / 6), pad.y + pad.height / 2)
+      } else {
+        await page.keyboard.up(right ? 'a' : 'd')
+        await page.keyboard.down(right ? 'd' : 'a')
+      }
+      await waitForPose(pose)
       await expect(actor).toHaveAttribute('data-facing', direction)
-      await expect(actor).toHaveAttribute('data-pose', 'walk')
+      await waitForPose('walk')
       const end = await feet(actor)
-      expect(direction === 'right' ? end.x - start.x : start.x - end.x).toBeGreaterThan(5)
+      expect(right ? end.x - start.x : start.x - end.x).toBeGreaterThan(5)
     }
-    await page.keyboard.up('a')
+    if (pad) await page.mouse.up()
+    else await page.keyboard.up('a')
+  })
+
+  test('X and B or the Moves buttons perform stationary between-leg and behind-back dribbles', async ({
+    page,
+    isMobile,
+  }) => {
+    const actor = lucas(page)
+    await floor(page).focus()
+    const start = await feet(actor)
+    for (const [key, name, pose] of [
+      ['x', 'Between legs', 'between'],
+      ['b', 'Behind back', 'behind'],
+    ]) {
+      if (isMobile) {
+        await page.getByRole('button', { name: 'Moves', exact: true }).tap()
+        await page.getByRole('dialog').getByRole('button', { name, exact: true }).tap()
+      } else await page.keyboard.press(key)
+      await expect(actor).toHaveAttribute('data-pose', pose)
+      await expect(actor).toHaveAttribute('data-pose', 'idle')
+      expect(await feet(actor)).toEqual(start)
+      await expect(floor(page)).toBeFocused()
+    }
   })
 
   test('hold the mouse to aim, cancel or switch baskets and release to shoot', async ({
@@ -378,7 +423,9 @@ test.describe('free roam', () => {
     await expect(pickup).toBeVisible()
     await page.getByRole('button', { name: 'Moves', exact: true }).click()
     const dialog = page.getByRole('dialog')
-    await expect(dialog.getByRole('button', { name: 'Spin' })).toBeDisabled()
+    for (const name of ['Spin', 'Crossover', 'Between legs', 'Behind back']) {
+      await expect(dialog.getByRole('button', { name, exact: true })).toBeDisabled()
+    }
     await dialog.getByRole('button', { name: 'Get ball' }).click()
     await expect(lucas(page)).toHaveAttribute('data-pose', 'walkFree')
     await page.setViewportSize(isMobile ? { width: 844, height: 390 } : { width: 390, height: 844 })
@@ -399,6 +446,7 @@ test.describe('free roam', () => {
     await expect(actor).toHaveAttribute('data-pose', 'cut')
     await page.keyboard.up('d')
     await page.keyboard.down('a')
+    await expect(actor).toHaveAttribute('data-pose', 'cutBetween')
     await expect(actor).toHaveAttribute('data-facing', 'left')
     // Run up the long axis so a phone player has room for the full spin.
     await page.keyboard.up('a')

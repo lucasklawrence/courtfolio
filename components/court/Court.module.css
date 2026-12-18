@@ -427,7 +427,6 @@
 }
 .arena .dock button:disabled,
 .arena .moves button:disabled {
-  cursor: default;
   opacity: 0.6;
   cursor: default;
 }
@@ -709,9 +708,72 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .moves button {
+  position: relative;
   display: flex;
   flex-direction: column;
-  padding: 10px 2px 12px;
+  padding: 8px 2px 10px;
+  text-wrap: balance;
+}
+.moves button:last-child {
+  grid-column: 1/-1;
+}
+.moves button:last-child .preview {
+  display: none;
+}
+.moves kbd {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  padding: 2px 4px;
+  background: #191524;
+  color: var(--amber);
+  font: 600 12px var(--mono);
+  text-transform: uppercase;
+}
+@media (pointer: coarse), (max-width: 440px) {
+  .moves kbd {
+    display: none;
+  }
+}
+@media (max-width: 440px), (max-height: 610px) {
+  .moves {
+    gap: 5px;
+  }
+  .moves button {
+    font-size: 13px;
+    gap: 4px;
+    padding: 4px 1px 7px;
+  }
+  .panel .moves .preview {
+    width: clamp(44px, min(17vw, 12dvh), 72px);
+  }
+}
+@media (max-height: 540px) {
+  .panel[data-panel='moves'] > div {
+    padding: 8px;
+  }
+  .panel[data-panel='moves'] p {
+    margin: 4px 0 10px;
+    font-size: 13px;
+  }
+  .moves button {
+    font-size: 12px;
+    line-height: 1.15;
+  }
+}
+@media (max-height: 540px) and (min-width: 540px) {
+  .panel[data-panel='moves'] {
+    width: min(94vw, 700px);
+  }
+  .moves {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .moves button:last-child {
+    grid-column: auto;
+  }
+  .moves button:last-child .preview {
+    display: block;
+  }
 }
 .preview {
   display: block;

@@ -8,6 +8,7 @@ import { Hardwood } from './court/Hardwood'
 import { arcade } from './court/type'
 import type { Report, Station } from './court/courtMap'
 import { useCourtAim } from './court/useCourtAim'
+import { CROSSOVERS } from './court/crossovers'
 import { movementKey } from './court/movement'
 import { useCourtGame } from './court/useCourtGame'
 import { FreeRoamPlayer } from './court/FreeRoamPlayer'
@@ -115,11 +116,11 @@ export function HomeBody({
     const action =
       key === 'e' || key === 'j'
         ? 'shoot'
-        : key === 'z' || key === 'c'
+        : key === 'c'
           ? 'crossover'
           : key === 'v'
             ? 'spin'
-            : null
+            : CROSSOVERS.find(move => move.key === key)?.pose
     if (tour === null && action) {
       e.preventDefault()
       if (!e.repeat) perform(action)
@@ -268,10 +269,11 @@ export function HomeBody({
       </div>
 
       <p className="sr-only" id="court-help">
-        Move with WASD or arrows. Hold Shift to sprint. Reverse left and right for a crossover, or
-        press Z. Press V to spin. Click to walk. Hold the mouse to aim and release to shoot, press
-        E, or tap a hoop. Walk over the loose ball, tap it or press E to retrieve it. Enter opens a
-        nearby stop or pets Zoë.
+        Move with WASD or arrows. Hold Shift to sprint. Reverse direction to cycle through
+        crossovers. Press Z for a front crossover, X for between the legs or B for behind the back.
+        Press V to spin. Click to walk. Hold the mouse to aim and release to shoot, press E, or tap
+        a hoop. Walk over the loose ball, tap it or press E to retrieve it. Enter opens a nearby
+        stop or pets Zoë.
       </p>
       <span className="sr-only" role="status" aria-atomic="true">
         {stop && tour !== null

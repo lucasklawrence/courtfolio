@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import Link from 'next/link'
+import { CROSSOVERS, needsBall } from './crossovers'
 import { STATIONS, type Report } from './courtMap'
 import { LucasSprite, type LucasPose } from './LucasSprite'
 import { ZoeSprite } from './ZoeSprite'
@@ -44,11 +45,11 @@ const reports = {
   },
 }
 
-const moves: [LucasPose, string][] = [
+const moves: [LucasPose, string, string?][] = [
+  ...CROSSOVERS.map(({ pose, name, key }): [LucasPose, string, string] => [pose, name, key]),
   ['dribble', 'Dribble'],
-  ['spin', 'Spin'],
-  ['crossover', 'Crossover'],
-  ['shoot', 'Shoot'],
+  ['spin', 'Spin', 'v'],
+  ['shoot', 'Shoot', 'e'],
   ['work', 'Code'],
   ['trophy', 'Celebrate'],
   ['pet', 'Pet Zoë'],
@@ -99,6 +100,7 @@ export function CourtPanel({
       ref={dialog}
       aria-labelledby="court-panel-title"
       className={styles.panel}
+      data-panel={panel}
       onCancel={close}
       onClick={e => {
         if (e.target === e.currentTarget) close()
@@ -160,20 +162,15 @@ export function CourtPanel({
         )}
         {panel === 'moves' && (
           <>
-            <p>
-              Reverse direction or press Z to cross over. V spins. Press E to shoot or retrieve the
-              ball. Tap a rim to shoot there. C, Space and J also cross over, spin and shoot.
-            </p>
+            <p>Reverse direction to cycle through the three crossovers.</p>
             <div className={styles.moves}>
-              {moves.map(([pose, name]) => (
+              {moves.map(([pose, name, key]) => (
                 <button
                   key={pose}
-                  disabled={
-                    ball === 'air' ||
-                    (ball === 'loose' && ['spin', 'dribble', 'crossover'].includes(pose))
-                  }
+                  disabled={ball === 'air' || (ball === 'loose' && needsBall(pose))}
                   onClick={() => perform(pose)}
                 >
+                  {key && <kbd aria-hidden="true">{key}</kbd>}
                   <span className={styles.preview}>
                     <LucasSprite
                       pose={ball === 'loose' && pose === 'idle' ? 'watch' : pose}
