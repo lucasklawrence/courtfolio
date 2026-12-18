@@ -10,6 +10,7 @@ import { STATIONS, type Report, type Station } from './court/courtMap'
 import { movementKey } from './court/movement'
 import { useCourtGame } from './court/useCourtGame'
 import { FreeRoamPlayer } from './court/FreeRoamPlayer'
+import { TourBubble } from './court/TourBubble'
 import { CourtPad } from './court/CourtControls'
 import { CourtPanel, type Panel } from './court/CourtPanel'
 import type { LucasPose } from './court/LucasSprite'
@@ -47,7 +48,7 @@ export function HomeBody({
   }
 
   function show(next: Panel) {
-    commands.current?.stop()
+    if (!stop) commands.current?.stop()
     setPanel(next)
   }
 
@@ -57,6 +58,7 @@ export function HomeBody({
   }
 
   function perform(pose: LucasPose) {
+    setTour(null)
     resume()
     commands.current?.perform(pose)
   }
@@ -68,15 +70,7 @@ export function HomeBody({
       setTour(null)
       return
     }
-    const station = STATIONS[index]
     setTour(index)
-    commands.current?.walkTo(
-      {
-        x: station.x + (station.x < 0.5 ? 0.14 : station.x > 0.5 ? -0.14 : 0),
-        y: station.y + (station.icon === 'logo' ? 0.285 : 0.095),
-      },
-      true
-    )
   }
 
   function interact() {
@@ -167,10 +161,11 @@ export function HomeBody({
           aria-label="Playable basketball court"
           aria-describedby="court-help"
           data-arriving={look.arriving}
+          data-touring={!!stop}
           onKeyDown={onKey}
           onKeyUp={e => commands.current?.release(e.key.toLowerCase())}
           onBlur={e => {
-            if (e.target === e.currentTarget) commands.current?.stop()
+            if (!stop && e.target === e.currentTarget) commands.current?.stop()
           }}
           onPointerDown={e => {
             start.current =
@@ -238,6 +233,9 @@ export function HomeBody({
             </button>
           ))}
           <FreeRoamPlayer game={game} paused={!!panel || quiet} />
+          {stop && tour !== null && (
+            <TourBubble station={stop} game={game} quiet={quiet} onNext={() => visit(tour + 1)} />
+          )}
         </div>
       </div>
 
@@ -245,14 +243,18 @@ export function HomeBody({
         Move with WASD or arrow keys. Click or tap the floor to walk. Press Space to spin the ball.
         Enter opens a nearby stop or pets Zoë. Tab moves to the room buttons.
       </p>
+      <span className="sr-only" role="status" aria-atomic="true">
+        {stop && tour !== null
+          ? `${tour + 1}/${STATIONS.length} · ${stop.label}. ${stop.intro}`
+          : ''}
+      </span>
       <footer className={styles.dock}>
         {stop && tour !== null ? (
           <div className={styles.tour}>
-            <div aria-live="polite">
+            <div>
               <strong>
                 {tour + 1}/{STATIONS.length} · {stop.label}
               </strong>
-              <p>{stop.intro}</p>
             </div>
             <button onClick={() => visit(null)}>Skip</button>
             <button onClick={interact}>Open</button>

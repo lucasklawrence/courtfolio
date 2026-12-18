@@ -40,7 +40,7 @@ export const STATIONS: Station[] = [
     label: 'Player card',
     destination: 'profile',
     icon: 'logo',
-    intro: 'I’m Lucas, a software engineer and hooper. Check my player card for career stats.',
+    intro: 'Welcome! I’m Lucas. This is Zoë.',
   },
   {
     id: 'view-rafters',
@@ -49,25 +49,25 @@ export const STATIONS: Station[] = [
     label: 'Rafters',
     destination: '/banners',
     icon: 0,
-    intro: 'Look up. Each banner marks a milestone in my career.',
+    intro: 'Look up! My 2022 DCSA title is up there.',
   },
   {
     id: 'principles-lineup',
-    x: 0.14,
-    y: 0.455,
+    x: 0.185,
+    y: 0.445,
     label: 'Starting five',
     destination: 'principles',
     icon: 3,
-    intro: 'These are the five principles I bring to every engineering team.',
+    intro: 'Clean code runs point for my starting five.',
   },
   {
     id: 'scouting-area',
     x: 0.16,
-    y: 0.835,
+    y: 0.862,
     label: 'Front Office',
     destination: '/contact',
     icon: 5,
-    intro: 'Have a project in mind? Drop me a note in the Front Office.',
+    intro: 'Want to talk? Come see me in the Front Office.',
   },
   {
     id: 'projects',
@@ -76,16 +76,16 @@ export const STATIONS: Station[] = [
     label: 'Project Binder',
     destination: '/projects',
     icon: 6,
-    intro: 'Flip through my projects, from the first pitch to the finished build.',
+    intro: 'I keep my projects in here. Flip to any page.',
   },
   {
     id: 'tech-stack-lineup',
-    x: 0.86,
-    y: 0.535,
+    x: 0.815,
+    y: 0.445,
     label: 'Tech stack',
     destination: 'stack',
     icon: 4,
-    intro: 'Here’s my lineup of tools, from React to Kubernetes.',
+    intro: 'React at point guard, Kubernetes at center.',
   },
   {
     id: 'enter-locker-room',
@@ -94,7 +94,7 @@ export const STATIONS: Station[] = [
     label: 'Locker Room',
     destination: '/locker-room',
     icon: 2,
-    intro: 'Sneakers, music, memories and Zoë. This is my life off the court.',
+    intro: 'My locker’s over here. Find Zoë’s nap spot.',
   },
 ]
 if (isTrainingFacilityEnabled()) {
@@ -105,6 +105,6 @@ if (isTrainingFacilityEnabled()) {
     label: 'Training Facility',
     destination: '/training-facility',
     icon: 1,
-    intro: 'Follow my cardio, strength training and benchmarks in the Training Facility.',
+    intro: 'I log my workouts through that tunnel.',
   })
 }

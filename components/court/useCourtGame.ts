@@ -222,7 +222,9 @@ export function useCourtGame(entering: boolean, paused: boolean) {
       idleTimer = window.setTimeout(() => idle(), pose === 'pet' ? 1800 : 5200)
     }
 
-    function visibility() {
+    function suspend() {
+      // Returning to a guided stop should put the speaker under the dialogue.
+      if (guided && target) position.current = target
       hidden = document.hidden
       stop()
     }
@@ -278,12 +280,12 @@ export function useCourtGame(entering: boolean, paused: boolean) {
     const observer = new ResizeObserver(resize)
     observer.observe(court)
     observer.observe(sprite)
-    window.addEventListener('blur', stop)
-    document.addEventListener('visibilitychange', visibility)
+    window.addEventListener('blur', suspend)
+    document.addEventListener('visibilitychange', suspend)
     return () => {
       observer.disconnect()
-      window.removeEventListener('blur', stop)
-      document.removeEventListener('visibilitychange', visibility)
+      window.removeEventListener('blur', suspend)
+      document.removeEventListener('visibilitychange', suspend)
       if (frame !== null) cancelAnimationFrame(frame)
       window.clearTimeout(idleTimer)
       commands.current = null

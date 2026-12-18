@@ -343,6 +343,9 @@
   background: #45171a80;
   z-index: -1;
 }
+.floor[data-touring='true'] .tag {
+  display: none;
+}
 .tag {
   position: absolute;
   left: 6%;
@@ -462,9 +465,6 @@
   color: var(--amber);
   font: 700 12px var(--mono);
   text-transform: uppercase;
-}
-.tour p {
-  font-size: 14px;
 }
 .tour .primary {
   min-width: 86px;
@@ -671,7 +671,7 @@
   }
   .tour > div {
     grid-column: 1/-1;
-    min-height: 75px;
+    min-height: 28px;
   }
   .tour button {
     padding: 0 4px;
@@ -725,9 +725,6 @@
   }
   .tour > div {
     min-height: 0;
-  }
-  .tour p {
-    font-size: 12px;
   }
   .tour button {
     width: 100%;
