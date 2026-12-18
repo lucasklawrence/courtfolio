@@ -153,50 +153,69 @@ function trophy() {
 }
 trophy()
 
-function basketball() {
-  const { oval, shape, stroke, rect } = cell(2)
-  oval(32, 32, 29, 29, ink)
-  oval(32, 32, 27, 27, brown)
-  oval(31, 31, 27, 27, 'cc4320')
-  oval(29, 29, 25, 25, 'f46420')
-  oval(26, 26, 21, 21, orange)
-  shape(
-    'ffa73b',
-    [7, 28, 11, 19, 16, 13, 22, 9, 32, 6, 38, 7, 26, 12, 19, 17, 14, 24, 11, 33, 9, 38]
-  )
-  // Four seams wrap the curvature. A strip of reflected light grazes each ridge.
-  for (const points of [
-    [5, 25, 14, 26, 22, 28, 30, 31, 39, 36, 47, 43, 53, 50],
-    [43, 6, 39, 11, 34, 20, 30, 31, 28, 41, 28, 51, 30, 57],
-    [8, 16, 15, 17, 23, 15, 29, 12, 34, 7, 35, 5],
-    [7, 44, 12, 40, 19, 38, 28, 38, 36, 40, 43, 45, 48, 54],
-  ]) {
+function goldTrophy() {
+  const { oval, shape, stroke, box, rect, glint } = cell(2)
+  // A tiny gold player tops the lidded, two-handled cup.
+  oval(34, 4, 3, 3, ink)
+  oval(34, 4, 2, 2, gold)
+  rect(33, 3, 2, 2, cream)
+  stroke(ink, [30, 4, 26, 8, 30, 12, 33, 12, 37, 8, 35, 5], 3)
+  stroke(yellow, [31, 5, 27, 9, 30, 11, 34, 11, 38, 9, 36, 6])
+  oval(32, 8, 2, 2, ink)
+  oval(32, 8, 1, 1, cream)
+  shape(gold, [28, 11, 36, 11, 34, 14, 36, 19, 33, 19, 32, 16, 31, 19, 28, 19, 30, 14], ink)
+  stroke(yellow, [30, 12, 31, 14, 30, 18])
+  rect(27, 18, 11, 3, ink)
+  rect(28, 19, 9, 1, yellow)
+
+  for (const side of [-1, 1]) {
+    const handle = [18, 30, 13, 30, 12, 24, 9, 23, 6, 25, 7, 31, 10, 36, 17, 40, 24, 43]
+    const points = handle.map((v, i) => (i % 2 ? v : 32 + side * (32 - v)))
     stroke(
-      'ffa03f',
-      points.map((v, i) => (i % 2 ? v + 2 : v)),
-      2
+      ink,
+      points.map(v => v - 2),
+      5
     )
-    stroke(ink, points, 2)
+    stroke(
+      copper,
+      points.map(v => v - 1),
+      3
+    )
+    stroke(yellow, points)
+    rect(32 - side * 23 - 1, 22, 3, 2, cream)
+    rect(32 - side * 24 - 1, 30, 2, 3, white)
   }
-  stroke('ffcf64', [13, 20, 15, 18], 2)
-  stroke(cream, [17, 14, 21, 11, 26, 9], 2)
-  for (const [x, y] of [
-    [13, 30],
-    [15, 31],
-    [17, 30],
-    [38, 31],
-    [40, 32],
-    [42, 31],
-    [43, 33],
-    [24, 50],
-    [22, 49],
-    [24, 48],
-    [46, 19],
-    [48, 20],
-  ])
-    rect(x, y, 1, 1, 'd74620')
+  shape(gold, [16, 26, 23, 22, 29, 20, 35, 20, 42, 22, 48, 26], ink)
+  shape(yellow, [19, 25, 28, 22, 33, 21, 29, 25])
+  stroke(cream, [24, 24, 29, 22])
+  stroke(brown, [35, 22, 40, 25])
+  // Hammered metal reflects the ceiling lights in a row of chevrons.
+  shape(copper, [17, 27, 47, 27, 45, 36, 41, 43, 35, 48, 29, 48, 23, 43, 19, 36], ink)
+  shape(gold, [19, 29, 43, 29, 41, 37, 38, 43, 33, 46, 29, 46, 23, 40, 20, 35])
+  shape(yellow, [21, 30, 36, 30, 34, 45, 30, 45, 25, 41, 22, 36])
+  for (const x of [20, 28, 36]) {
+    stroke(brown, [x, 30, x + 4, 34, x + 8, 30], 2)
+    stroke(cream, [x, 29, x + 4, 33, x + 8, 29])
+  }
+  stroke(cream, [23, 36, 26, 40, 30, 43], 2)
+  stroke(yellow, [43, 35, 40, 40])
+  box(15, 25, 35, 4, gold)
+  rect(17, 26, 23, 1, cream)
+  rect(22, 27, 5, 1, white)
+  box(27, 46, 11, 4, gold)
+  rect(29, 47, 4, 2, yellow)
+  shape(gold, [29, 49, 35, 49, 36, 52, 43, 55, 21, 55, 28, 52], ink)
+  stroke(cream, [30, 50, 30, 52, 26, 54])
+  box(19, 54, 27, 8, gold)
+  box(22, 55, 21, 6, brown)
+  rect(25, 57, 14, 1, yellow)
+  rect(29, 59, 6, 1, cream)
+  rect(18, 60, 29, 2, ink)
+  rect(20, 60, 25, 1, copper)
+  glint(16, 23)
+  glint(53, 43, yellow)
 }
-basketball()
+goldTrophy()
 
 // Jerseys share the same cut. The number, piping, shoulder flashes and fabric all vary.
 function jersey(index, cloth, light, shade, deep, trim, rim) {
@@ -461,27 +480,41 @@ headphones()
 
 function consoleTower() {
   const { shape, stroke, rect, oval } = cell(8)
-  oval(32, 57, 21, 4, ink)
-  oval(32, 56, 19, 3, slate)
-  oval(32, 56, 15, 2, navy)
-  shape(navy, [11, 3, 32, 8, 50, 3, 47, 23, 50, 54, 35, 58, 14, 54, 15, 25], ink)
-  stroke(sky, [25, 11, 33, 13, 44, 10, 44, 22, 46, 53], 2)
-  stroke(ink, [32, 16, 43, 14, 44, 54, 36, 56], 3)
-  // Flared white side plates with a narrow blue power light.
-  shape(ice, [42, 9, 51, 2, 49, 20, 51, 52, 46, 55, 45, 29], ink)
-  shape(white, [45, 9, 50, 4, 48, 21, 50, 48, 48, 50, 47, 26])
-  shape(ice, [11, 3, 30, 9, 35, 17, 38, 58, 14, 55, 16, 29, 14, 14], ink)
-  shape(white, [13, 5, 29, 10, 32, 17, 35, 51, 16, 53, 18, 29, 16, 14])
-  stroke(steel, [16, 32, 35, 32])
-  stroke(white, [16, 33, 34, 33])
-  stroke(cyan, [34, 13, 36, 19, 37, 30])
-  stroke(ink, [39, 17, 41, 48])
-  rect(41, 41, 3, 2, steel)
-  rect(42, 42, 2, 1, cyan)
-  rect(42, 48, 2, 1, ice)
-  rect(39, 53, 4, 1, sky)
-  stroke(slate, [20, 11, 22, 12, 22, 17], 2)
-  stroke(slate, [19, 15, 25, 17])
+  // The three-quarter view shows both flared fins and the black face between them.
+  oval(32, 58, 19, 3, ink)
+  oval(32, 57, 17, 2, slate)
+  oval(32, 57, 14, 1, navy)
+  shape(steel, [35, 8, 49, 2, 47, 15, 45, 30, 48, 54, 41, 57, 36, 31], ink)
+  shape(white, [39, 8, 47, 5, 45, 18, 43, 30, 46, 53, 43, 54])
+  shape(ink, [22, 5, 41, 6, 45, 10, 43, 29, 43, 56, 33, 59, 21, 46])
+  shape(navy, [28, 8, 40, 8, 43, 11, 40, 31, 40, 55, 35, 56])
+  stroke(sky, [38, 7, 42, 8, 44, 11, 42, 27])
+  stroke(cyan, [41, 9, 43, 11, 42, 18])
+  shape(slate, [31, 10, 39, 11, 41, 13, 34, 20])
+  stroke(steel, [34, 11, 39, 12])
+  rect(36, 30, 4, 2, ink)
+  rect(37, 31, 2, 1, steel)
+  rect(37, 35, 2, 2, ink)
+  rect(37, 36, 1, 1, sky)
+  rect(37, 52, 3, 1, sky)
+  // The disc drive flares out below the waist of the far plate.
+  shape(ice, [43, 28, 47, 34, 49, 41, 49, 53, 42, 56], ink)
+  shape(white, [44, 33, 47, 41, 47, 52, 44, 54])
+  rect(44, 38, 2, 13, ink)
+  rect(46, 41, 1, 9, white)
+  // A blue vent follows the edge of the near shell, brightest at its crown.
+  stroke(blue, [28, 6, 31, 13, 34, 28, 35, 47], 2)
+  stroke(sky, [29, 6, 32, 13, 34, 27])
+  stroke(cyan, [28, 6, 31, 13, 33, 26])
+  shape(ice, [15, 10, 27, 1, 31, 19, 33, 36, 34, 58, 23, 56, 12, 52, 15, 32], ink)
+  shape(white, [17, 11, 26, 4, 29, 19, 30, 35, 32, 54, 24, 53, 14, 50, 17, 32])
+  shape('dfe9fa', [17, 35, 29, 25, 30, 38, 31, 51, 22, 51, 15, 49])
+  stroke(white, [18, 41, 17, 48, 23, 50])
+  rect(20, 10, 2, 8, navy)
+  rect(22, 11, 2, 1, navy)
+  rect(23, 12, 2, 3, navy)
+  stroke(ink, [19, 15, 17, 16, 19, 17])
+  stroke(navy, [22, 17, 25, 16, 26, 17, 22, 19])
 }
 consoleTower()
 

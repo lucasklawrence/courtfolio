@@ -23,7 +23,7 @@ export const lockers: Locker[] = [
     shelves: [
       [
         { id: 'higher-division-trophy', tile: 0, size: 39 },
-        { id: 'basketball', tile: 2, size: 33 },
+        { id: 'gold-trophy', tile: 2, size: 39 },
       ],
       [{ id: 'jerseys', tile: 1, size: 60 }],
       [{ id: 'melo-2', tile: 3, size: 51 }],

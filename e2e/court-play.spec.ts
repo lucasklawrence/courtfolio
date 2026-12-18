@@ -440,7 +440,14 @@ test('walk the lockers, inspect an item, and wake Zoë in her cubby', async ({ p
   })
   await page.keyboard.press('d')
   await expect(caption).toContainText('Hoops')
-  await expect(rail.getByRole('button', { name: 'Game Ball' })).toBeInViewport({ ratio: 0.98 })
+  await expect(rail.getByRole('button', { name: 'Game Ball' })).toHaveCount(0)
+  for (const name of ['Higher Division Trophy', 'Gold Trophy']) {
+    const cup = rail.getByRole('button', { name, exact: true })
+    await expect(cup).toBeInViewport({ ratio: 0.98 })
+    await cup.click()
+    await expect(caption).toContainText(name)
+    await expect(rail.locator('[data-pose="trophy"]')).toBeVisible()
+  }
 })
 
 test('a short phone keeps the locker controls still as the selection changes', async ({

@@ -157,13 +157,11 @@ export function Lockers() {
               <RoomWalker
                 x={(100 * (current + 0.5)) / lockers.length}
                 pose={
-                  selected === 'basketball'
-                    ? 'spin'
-                    : selected === 'higher-division-trophy'
-                      ? 'trophy'
-                      : selected === 'zoe'
-                        ? 'pet'
-                        : 'dribble'
+                  selected === 'gold-trophy' || selected === 'higher-division-trophy'
+                    ? 'trophy'
+                    : selected === 'zoe'
+                      ? 'pet'
+                      : 'dribble'
                 }
               />
             </div>

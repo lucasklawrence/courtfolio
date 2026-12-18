@@ -36,7 +36,7 @@ export const lockerZoneTooltips: Record<LockerZoneId, { title: string; descripti
   },
   'locker-placard-1': {
     title: 'Hoops Placard',
-    description: 'The game ball, my No. 77 and a league trophy.',
+    description: 'Two trophies up top, my No. 77 underneath.',
   },
   'locker-placard-3': {
     title: 'Wild Card Placard',
@@ -58,9 +58,9 @@ export const lockerZoneTooltips: Record<LockerZoneId, { title: string; descripti
     title: 'Higher Division Trophy',
     description: 'We moved up a division and won it. DCSA, fall 2022.',
   },
-  basketball: {
-    title: 'Game Ball',
-    description: 'Pick this one up and I’ll spin it.',
+  'gold-trophy': {
+    title: 'Gold Trophy',
+    description: 'Look closely. There’s a tiny player on top of this one.',
   },
   patent: {
     title: 'Patent',
