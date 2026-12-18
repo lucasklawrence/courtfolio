@@ -295,3 +295,35 @@ test.describe('free roam', () => {
     await expect(zoe(page)).toBeInViewport({ ratio: 0.98 })
   })
 })
+
+test('all 18 pennants are reachable and the selected banner follows the controls', async ({
+  page,
+}) => {
+  await page.goto('/banners')
+  const caption = page.getByRole('status')
+  await expect(caption).toContainText('DCSA Summer League')
+  await page.getByRole('button', { name: 'Next banner' }).click()
+  await expect(caption).toContainText('KBL Season 5')
+  await page.keyboard.press('a')
+  await expect(caption).toContainText('DCSA Summer League')
+  await page.keyboard.press('ArrowDown')
+  await expect(caption).toContainText('Promoted to Senior Software Engineer')
+  await page.getByRole('button', { name: 'Pause animations' }).click()
+  await expect(page.getByRole('button', { name: 'Pet Zoë' }).locator('svg')).toHaveAttribute(
+    'data-paused',
+    'true'
+  )
+  const titles = new Set()
+  for (const collection of ['Basketball', 'Tech', 'Personal', 'Fantasy']) {
+    await page.getByRole('button', { name: collection, exact: true }).click()
+    const group = page.getByRole('group', { name: collection + ' banners' })
+    for (const flag of await group.getByRole('button').all()) {
+      await flag.click()
+      await expect(flag).toHaveAttribute('aria-pressed', 'true')
+      const title = (await flag.getAttribute('aria-label'))!.slice(5)
+      await expect(caption).toContainText(title)
+      titles.add(title)
+    }
+  }
+  expect(titles.size).toBe(18)
+})

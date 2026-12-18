@@ -1,0 +1,274 @@
+.gallery {
+  --flag: min(15vw, 25dvh, 270px);
+  --rail: clamp(24px, 5dvh, 60px);
+  --stride: calc(var(--flag) * 1.075);
+  --flags-width: calc(var(--stride) * var(--count));
+  --flag-height: calc(var(--flag) * 1.625);
+  --bridge: clamp(78px, 15dvh, 190px);
+  display: grid;
+  grid-template-rows: auto minmax(auto, 1fr) auto;
+  font-family: var(--display);
+}
+.select {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(3px, 1vw, 12px);
+  background: #211933;
+  padding: 7px 3px;
+}
+.select button {
+  padding: 0 clamp(8px, 2vw, 32px);
+  height: clamp(44px, 5.4dvh, 56px);
+  font-size: clamp(19px, 2vw, 30px);
+  line-height: 1;
+  background: #44385f;
+  box-shadow:
+    inset 0 3px #665580,
+    inset 0 -4px #0e0c20;
+  text-transform: uppercase;
+}
+.select button[aria-pressed='true'] {
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow:
+    inset 0 3px #fff1b5,
+    inset 0 -4px #c46a39;
+}
+.select button:hover {
+  color: white;
+  box-shadow: inset 0 0 0 3px var(--cream);
+}
+.select button[aria-pressed='true']:hover {
+  color: var(--ink);
+}
+.scene {
+  position: relative;
+  background: url(/sprites/arena/rafters.png) center/100% 100%;
+  image-rendering: pixelated;
+  padding-bottom: calc(var(--bridge) + 8px);
+  overflow: hidden;
+}
+.display {
+  padding-top: var(--rail);
+  position: relative;
+}
+.display:before,
+.display:after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--rail);
+  background: url(/sprites/arena/truss.png) center top/auto 100% repeat-x;
+}
+.display:after {
+  display: none;
+}
+.row {
+  margin: 0 auto;
+  display: flex;
+  width: var(--flags-width);
+  justify-content: center;
+  align-items: flex-start;
+}
+.flag {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--stride);
+  height: var(--flag-height);
+  outline-offset: -2px;
+  font-size: var(--flag);
+  flex: none;
+}
+.fabric {
+  position: relative;
+  display: block;
+  width: 1em;
+  height: 1.625em;
+  background: url(/sprites/arena/pennants.png) 0 0/500% 100% no-repeat;
+  transform-origin: 50% 0;
+  animation: sway 5s steps(6) infinite alternate;
+  text-transform: uppercase;
+  color: #fff3bc;
+  text-shadow: 0 0.013em #211433;
+}
+.year,
+.patch,
+.label {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  line-height: 0.91;
+}
+.year {
+  top: 19.6%;
+  font-size: 0.24em;
+}
+.patch {
+  top: 34.7%;
+  width: 36%;
+  left: 32%;
+  aspect-ratio: 1;
+  background: url(/sprites/arena/patches.png) 0 0/600% 300%;
+}
+.label {
+  top: 61%;
+  font-size: 0.148em;
+  line-height: 0.95;
+}
+.flag[aria-pressed='true'] .fabric {
+  color: #421e31;
+  text-shadow: 0 0.009em #ffef85;
+}
+.flag:hover .fabric,
+.flag:focus-visible .fabric {
+  filter: brightness(1.18);
+}
+.spark {
+  position: absolute;
+  top: 12%;
+  right: 3%;
+  width: 12%;
+  aspect-ratio: 1;
+  clip-path: polygon(
+    42% 0,
+    58% 0,
+    65% 35%,
+    100% 42%,
+    100% 58%,
+    65% 65%,
+    58% 100%,
+    42% 100%,
+    35% 65%,
+    0 58%,
+    0 42%,
+    35% 35%
+  );
+  background: white;
+  animation: glint 2.1s steps(3) infinite;
+}
+.bridge {
+  height: var(--bridge);
+  position: absolute;
+  inset: auto 0 0;
+  background: url(/sprites/arena/catwalk.png) center bottom/auto 100% repeat-x;
+  pointer-events: none;
+}
+.path {
+  position: relative;
+  height: 75%;
+  width: var(--flags-width);
+  margin: auto;
+}
+.counter {
+  font-size: clamp(18px, 1.7vw, 24px);
+  line-height: 1;
+  text-transform: uppercase;
+  word-spacing: 0.14em;
+}
+.gallery[data-paused='true'] :is(.fabric, .spark) {
+  animation-play-state: paused;
+}
+@keyframes sway {
+  from {
+    transform: rotate(-1.4deg);
+  }
+  to {
+    transform: rotate(1.4deg);
+  }
+}
+@keyframes glint {
+  0%,
+  62%,
+  100% {
+    scale: 0;
+  }
+  82% {
+    scale: 1.2;
+  }
+}
+@media (max-width: 760px) {
+  .gallery {
+    --flag: min(29vw, max(89px, calc(24dvh - 67px)));
+    --actor: clamp(60px, 10dvh, 98px);
+    --stride: calc(var(--flag) * 1.12);
+    --flags-width: calc(var(--stride) * 3);
+    --rail: clamp(16px, 2.5dvh, 32px);
+    --bridge: clamp(70px, 12dvh, 120px);
+  }
+  .select button {
+    font-size: clamp(16px, 4.85vw, 23px);
+    padding: 0 clamp(6px, 2.3vw, 18px);
+  }
+  .scene {
+    background-image: url(/sprites/arena/rafters-compact.png);
+  }
+  .row {
+    flex-wrap: wrap;
+    row-gap: calc(var(--rail) + 6px);
+  }
+  .display[data-count='4'] .row {
+    width: calc(var(--stride) * 2);
+  }
+  .display:not([data-count='3']):after {
+    display: block;
+    top: calc(var(--rail) + var(--flag-height) + 6px);
+  }
+
+  .year {
+    font-size: 0.258em;
+  }
+  .label {
+    font-size: 0.152em;
+  }
+}
+@media (max-height: 755px) {
+  .select {
+    padding-block: 2px;
+  }
+}
+@media (max-height: 540px) and (min-width: 575px) {
+  .display .row,
+  .display[data-count='4'] .row {
+    width: var(--flags-width);
+    flex-wrap: nowrap;
+  }
+  .display:not([data-count='3']):after {
+    display: none;
+  }
+  .gallery {
+    --stride: calc(var(--flag) * 1.06);
+    --flags-width: calc(var(--stride) * var(--count));
+    --rail: 16px;
+    --bridge: 56px;
+    --flag: min(15vw, 23.5dvh);
+    --actor: 46px;
+  }
+  .select {
+    padding: 0;
+  }
+}
+@media (max-width: 574px) and (max-height: 580px) {
+  .gallery {
+    --flag: 85px;
+    --rail: 13px;
+    --actor: 48px;
+    --bridge: 52px;
+  }
+  .scene {
+    padding-bottom: var(--bridge);
+  }
+  .row {
+    row-gap: var(--rail);
+  }
+  .display:not([data-count='3']):after {
+    top: calc(var(--rail) + var(--flag-height));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fabric,
+  .spark {
+    animation: none;
+  }
+}
