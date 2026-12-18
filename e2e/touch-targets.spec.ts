@@ -17,6 +17,10 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 
 /** Routes with controls that render without credentials, and what to wait for on each. */
 const ROUTES: readonly { path: string; ready: (page: Page) => Locator }[] = [
+  ...['/locker-room', '/banners', '/projects'].map(path => ({
+    path,
+    ready: (page: Page) => page.getByRole('heading', { level: 1 }),
+  })),
   {
     path: '/training-facility/gym/overview?preview=demo',
     ready: page => page.getByLabel('Start date'),
@@ -94,8 +98,17 @@ test.describe('touch sizing', () => {
     test.skip((page.viewportSize()?.width ?? 0) >= LG_BREAKPOINT, 'Phone layout only')
     await page.goto('/locker-room', { timeout: LOAD_TIMEOUT })
 
-    const link = page.locator('foreignObject').getByRole('link', { name: /home court/i })
-    await expect(link).toBeAttached({ timeout: LOAD_TIMEOUT })
+    // Isolate the SVG exception from the room art. Lockers now use native buttons.
+    await page.evaluate(() => {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      const zone = document.createElementNS(svg.namespaceURI, 'foreignObject')
+      const button = document.createElement('button')
+      button.textContent = 'SVG control'
+      zone.append(button)
+      svg.append(zone)
+      document.body.append(svg)
+    })
+    const link = page.locator('foreignObject button').filter({ hasText: 'SVG control' })
     // Many zones are too short for a 44px control, and `foreignObject` clips overflow.
     const minHeight = await link.evaluate(el => getComputedStyle(el).minHeight)
     expect(['auto', '0px']).toContain(minHeight)
@@ -142,26 +155,26 @@ test.describe('Locker Room title', () => {
     const title = page.getByRole('heading', { name: /locker room - select an item/i })
     await expect(title.locator('span')).toBeVisible({ timeout: LOAD_TIMEOUT })
 
-    await title.evaluate(el => {
-      let parent = el.parentElement
-      while (parent !== null && parent.scrollWidth <= parent.clientWidth) {
-        parent = parent.parentElement
-      }
-      if (parent === null) throw new Error('The scene has no horizontal scroller')
-      parent.scrollLeft = 300
+    const rail = page.getByRole('group', { name: 'Lockers', exact: true })
+    const initial = await title.boundingBox()
+    await expect(page.getByRole('button', { name: 'Dad Jersey' })).toBeInViewport()
+    await rail.evaluate(el => {
+      el.scrollLeft = 0
     })
-
-    await expect
-      .poll(() => title.evaluate(el => el.getBoundingClientRect().left))
-      .toBeGreaterThanOrEqual(0)
+    await expect(page.getByRole('button', { name: 'Hoops Placard' })).toBeInViewport()
+    await expect(title).toBeInViewport()
+    expect((await title.boundingBox())?.x).toBe(initial?.x)
   })
 
-  test('keeps the in-scene title on desktop', async ({ page }) => {
+  test('shows the title and all five open lockers together on desktop', async ({ page }) => {
     test.skip((page.viewportSize()?.width ?? 0) < LG_BREAKPOINT, 'Desktop layout only')
     await page.goto('/locker-room', { timeout: LOAD_TIMEOUT })
 
     const title = page.getByRole('heading', { name: /locker room - select an item/i })
     await expect(title).toHaveCount(1)
-    await expect(title.locator('xpath=ancestor::*[local-name()="svg"]')).toHaveCount(1)
+    await expect(title).toBeInViewport()
+    const bays = page.getByRole('group', { name: 'Lockers', exact: true }).getByRole('region')
+    await expect(bays).toHaveCount(5)
+    for (const bay of await bays.all()) await expect(bay).toBeInViewport({ ratio: 0.99 })
   })
 })
