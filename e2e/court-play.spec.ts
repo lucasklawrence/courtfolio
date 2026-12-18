@@ -169,6 +169,58 @@ test.describe('free roam', () => {
     await expect(zoe(page)).toBeInViewport({ ratio: 0.98 })
   })
 
+  test('rotating a phone moves all four stops and keeps the baskets playable', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'Phone controls')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const court = floor(page)
+    const board = page.locator('#principles-lineup')
+    const desk = page.locator('#scouting-area')
+    const tech = page.locator('#tech-stack-lineup')
+    const binder = page.locator('#projects')
+    for (const portrait of [true, false, true]) {
+      await page.setViewportSize(
+        portrait ? { width: 390, height: 844 } : { width: 844, height: 390 }
+      )
+      await expect(court).toHaveAttribute('data-upright', String(portrait))
+      const bounds = await court.boundingBox()
+      if (!bounds) throw Error('Missing floor')
+      for (const [item, left, upper] of [
+        [board, true, true],
+        [desk, true, false],
+        [tech, false, true],
+        [binder, false, false],
+      ] as const) {
+        const box = await item.boundingBox()
+        if (!box) throw Error('Missing station')
+        const x = (box.x + box.width / 2 - bounds.x) / bounds.width
+        const y = (box.y + box.height / 2 - bounds.y) / bounds.height
+        expect(left ? x : 1 - x).toBeCloseTo(portrait ? 0.13 : 0.32, 1)
+        expect(upper ? y : 1 - y).toBeLessThan(0.5)
+        if (!portrait) {
+          if (upper) expect(box.y + box.height).toBeLessThan(bounds.y + bounds.height * 0.47)
+          else expect(box.y).toBeGreaterThan(bounds.y + bounds.height * 0.74)
+        }
+      }
+      if (!portrait) {
+        expect((await feet(page.getByRole('button', { name: 'Move right' }))).x).toBeLessThan(
+          bounds.x
+        )
+        expect(
+          (await feet(page.getByRole('button', { name: 'Shoot', exact: true }))).x
+        ).toBeGreaterThan(bounds.x + bounds.width)
+      }
+    }
+    const tall = await court.boundingBox()
+    if (!tall) throw Error('Missing portrait floor')
+    await page.touchscreen.tap(tall.x + tall.width * 0.5, tall.y + tall.height * 0.255)
+    await expect(page.getByRole('status', { name: 'Score' })).toHaveText('3 PTS')
+    await tech.tap()
+    await expect(page.getByRole('dialog')).toBeVisible()
+  })
+
   test('a crossover changes hands and a jumper scores once before the ball returns', async ({
     page,
     isMobile,

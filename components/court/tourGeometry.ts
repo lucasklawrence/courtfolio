@@ -1,9 +1,5 @@
-import { STATIONS, WALL_HEIGHT, type CourtPoint, type Station } from './courtMap'
+import { courtLayout, WALL_HEIGHT, type CourtPoint, type Station } from './courtMap'
 import { onFloor, type FloorSize } from './movement'
-
-const rearBaseline = Math.max(...STATIONS.filter(s => s.y < WALL_HEIGHT).map(s => s.y))
-const boardBaseline = Math.min(...STATIONS.filter(s => s.y > WALL_HEIGHT).map(s => s.y))
-const deskBaseline = Math.max(...STATIONS.map(s => s.y))
 
 /**
  * Land below the highlighted sign or just beside it on a crowded court.
@@ -23,35 +19,35 @@ export function tourStop(
     y = station.y * height
   const inward = station.x > 0.5 ? -1 : 1
   const half = landmark.height / 2
-  const wall = Math.max(WALL_HEIGHT * height, rearBaseline * height + half)
-  const openLane = wall + player * 1.12 <= boardBaseline * height - half
-  const beside = landmark.width / 2 + player
+  const { inset, stations } = courtLayout(size)
   let feet: CourtPoint
   if (station.icon === 'logo') {
     feet = { x: 0.5 - (player * 0.23) / width, y: (y - half - player * 0.18) / height }
-  } else if (station.y < WALL_HEIGHT) {
-    // Narrow screens have an open lane in front of each doorway. On wider
-    // screens, step in toward midcourt clear of the desks on each sideline.
-    const offset = openLane
-      ? landmark.width * 0.12
-      : landmark.width / 2 + player * 0.92 + width * 0.026
-    feet = {
-      x: station.x === 0.5 ? 0.5 - (player * 0.23) / width : (x + inward * offset) / width,
-      y: (wall + player * 1.08) / height,
-    }
-  } else if (station.y < deskBaseline) {
-    const gap = Math.max(
-      0,
-      Math.min(player * 0.22, (deskBaseline * height - y) / 2 - half - player / 2)
+  } else if (station.sideline) {
+    // Stand on the court side of the board or counter, with room for Zoë.
+    const rear = station.sideline === 'board'
+    const other = stations.find(stop => stop.sideline && stop.sideline !== station.sideline)!
+    const space = Math.abs(station.y - other.y) * height
+    const clearance = Math.min(
+      player * 0.17,
+      Math.max(height * 0.008 + 1, (space - landmark.height - player) / 4)
     )
-    feet = { x: station.x, y: (y + half + player + gap) / height }
-  } else if (openLane) {
+    // Give the player a visible step between the board and desk on a short phone.
+    const step = inset && !rear ? inward * player * 0.34 : 0
     feet = {
-      x: (x + inward * landmark.width * 0.12) / width,
-      y: (y - half - player * 0.22) / height,
+      x: station.x + step / width,
+      y: (y + (rear ? half + player + clearance : -half - clearance)) / height,
     }
   } else {
-    feet = { x: (x + inward * beside) / width, y: (y + player * 0.46) / height }
+    // On a narrow court the two outer doors open beside the benches.
+    const offset =
+      !inset || station.x === 0.5
+        ? 0
+        : inward * (0.26 * width + player * 0.91 - Math.min(x, width - x))
+    feet = {
+      x: (x + offset) / width,
+      y: (Math.max(WALL_HEIGHT * height, y + half) + player * 1.12) / height,
+    }
   }
   return onFloor(feet, size, player)
 }
@@ -89,7 +85,7 @@ export function placeBubble(
   }
   const box = measure(width - 16)
   const above = y - player - 16 - box.height
-  const below = station.y < WALL_HEIGHT
+  const below = station.y < WALL_HEIGHT || station.sideline === 'board'
   const left = Math.max(8, Math.min(width - box.width - 8, x - box.width / 2))
   return {
     left,

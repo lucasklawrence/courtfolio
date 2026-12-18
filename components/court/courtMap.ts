@@ -21,6 +21,8 @@ export type Station = CourtPoint & {
   destination: `/${string}` | Report
   /** Position in the 4-by-2 landmark sheet. The profile uses the center-court emblem. */
   icon: number | 'logo'
+  /** The four courtside objects switch to paired benches on narrow floors. */
+  sideline?: 'board' | 'desk'
   /** Lucas's explanation during the guided tour. */
   intro: string
 }
@@ -53,8 +55,9 @@ export const STATIONS: Station[] = [
   },
   {
     id: 'principles-lineup',
-    x: 0.185,
-    y: 0.445,
+    x: 0.32,
+    y: 0.2,
+    sideline: 'board',
     label: 'Starting five',
     destination: 'principles',
     icon: 3,
@@ -62,8 +65,9 @@ export const STATIONS: Station[] = [
   },
   {
     id: 'scouting-area',
-    x: 0.16,
-    y: 0.862,
+    x: 0.32,
+    y: 0.895,
+    sideline: 'desk',
     label: 'Front Office',
     destination: '/contact',
     icon: 5,
@@ -71,8 +75,9 @@ export const STATIONS: Station[] = [
   },
   {
     id: 'projects',
-    x: 0.834,
-    y: 0.862,
+    x: 0.68,
+    y: 0.895,
+    sideline: 'desk',
     label: 'Project Binder',
     destination: '/projects',
     icon: 6,
@@ -80,8 +85,9 @@ export const STATIONS: Station[] = [
   },
   {
     id: 'tech-stack-lineup',
-    x: 0.815,
-    y: 0.445,
+    x: 0.68,
+    y: 0.2,
+    sideline: 'board',
     label: 'Tech stack',
     destination: 'stack',
     icon: 4,
@@ -107,4 +113,33 @@ if (isTrainingFacilityEnabled()) {
     icon: 1,
     intro: 'I log my workouts through that tunnel.',
   })
+}
+
+/** Default court with both baskets visible across the width. */
+export const WIDE_COURT = { stations: STATIONS, inset: 0 }
+
+function alongSidelines(board: number, desk: number) {
+  return {
+    stations: STATIONS.map(s =>
+      s.sideline
+        ? {
+            ...s,
+            x: s.x < 0.5 ? 0.132 : 0.868,
+            y: s.sideline === 'board' ? board : desk,
+          }
+        : s
+    ),
+    inset: 0.12,
+  }
+}
+const upright = alongSidelines(0.44, 0.79)
+// Allow for the 48px player and the minimum 44px tap areas in a very short gym.
+const compact = alongSidelines(0.39, 0.83)
+
+/** Keep the scene, the arc and every interaction in one coordinate system.
+ * On square and tall floors, leave a strip of wood beside each sideline for the benches.
+ */
+export function courtLayout(size: { width: number; height: number }) {
+  if (size.width >= size.height * 1.32) return WIDE_COURT
+  return size.height < 300 ? compact : upright
 }

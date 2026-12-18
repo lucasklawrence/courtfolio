@@ -9,7 +9,7 @@ import {
   onFloor,
   type Direction,
 } from './movement'
-import { START, STATIONS, type CourtPoint, type Station } from './courtMap'
+import { START, WIDE_COURT, courtLayout, type CourtPoint, type Station } from './courtMap'
 import type { LucasPose } from './LucasSprite'
 import { CROSSOVER_MS, LUCAS_SHOT } from './ballTiming'
 import { planShot, sampleShot, type Basket } from './shots'
@@ -51,6 +51,7 @@ export function useCourtGame(entering: boolean, paused: boolean) {
   const reduced = useGameMotion()
   const ball = useRef<HTMLDivElement>(null)
   const shadow = useRef<HTMLDivElement>(null)
+  const [layout, setLayout] = useState(WIDE_COURT)
   const [score, setScore] = useState(0)
   const [made, setMade] = useState<ReturnType<typeof planShot> | null>(null)
   const [marker, setMarker] = useState<CourtPoint | null>(null)
@@ -122,7 +123,11 @@ export function useCourtGame(entering: boolean, paused: boolean) {
         lucas.style.transform = `translate3d(${Math.round(point.x * size.width)}px,${Math.round(point.y * size.height)}px,0)`
         zoe.style.transform = `translate3d(${Math.round(cat.x * size.width)}px,${Math.round(cat.y * size.height)}px,0)`
       }
-      update({ nearby: arrival.current ? null : nearestStation(point, size, height, STATIONS) })
+      update({
+        nearby: arrival.current
+          ? null
+          : nearestStation(point, size, height, courtLayout(size).stations),
+      })
     }
 
     function idle(index = 0) {
@@ -274,6 +279,7 @@ export function useCourtGame(entering: boolean, paused: boolean) {
       if (shot && (size.width !== court.clientWidth || size.height !== court.clientHeight)) stop()
       size.width = court.clientWidth
       size.height = court.clientHeight
+      setLayout(courtLayout(size))
       height = sprite.offsetWidth
       if (!arrival.current) position.current = onFloor(position.current, size, height)
       if (target) {
@@ -389,5 +395,6 @@ export function useCourtGame(entering: boolean, paused: boolean) {
     shadow,
     made,
     score,
+    layout,
   }
 }

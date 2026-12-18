@@ -1,5 +1,5 @@
 import type { CourtPoint } from './courtMap'
-import { WALL_HEIGHT } from './courtMap'
+import { courtLayout, WALL_HEIGHT } from './courtMap'
 import { distance, type FloorSize } from './movement'
 import { LUCAS_SHOT } from './ballTiming'
 
@@ -13,7 +13,7 @@ const rim = 27.5 / 480
 /** Get the foot-space locations of both rims in the current orientation. */
 export function rims(size: FloorSize): CourtPoint[] {
   return [rim, 1 - rim].map(u =>
-    size.width < size.height
+    courtLayout(size).inset
       ? { x: 0.5, y: WALL_HEIGHT + wood * u }
       : { x: u, y: WALL_HEIGHT + wood * 0.5 }
   )
@@ -30,9 +30,9 @@ export function aimAt(point: CourtPoint, size: FloorSize): Basket | undefined {
 
 /** Return the value of the shot using the actual painted three-point arc and corners. */
 export function shotValue(feet: CourtPoint, size: FloorSize, end: Basket) {
-  const portrait = size.width < size.height
-  const length = portrait ? (feet.y - WALL_HEIGHT) / wood : feet.x
-  const across = portrait ? 1 - feet.x : (feet.y - WALL_HEIGHT) / wood
+  const { inset } = courtLayout(size)
+  const length = inset ? (feet.y - WALL_HEIGHT) / wood : feet.x
+  const across = inset ? (1 - inset - feet.x) / (1 - 2 * inset) : (feet.y - WALL_HEIGHT) / wood
   const x = (end === 0 ? length : 1 - length) * 480
   const y = (across - 0.5) * 224
   return Math.hypot(Math.max(0, x - 36) / 112, y / 84) > 1 ? 3 : 2
@@ -82,7 +82,7 @@ export function planShot(feet: CourtPoint, size: FloorSize, height: number, aim?
     points: shotValue(feet, size, end),
     scale: Math.min(
       1,
-      ((size.width < size.height ? size.height * wood : size.width) * 0.0125) / radius
+      ((courtLayout(size).inset ? size.height * wood : size.width) * 0.0125) / radius
     ),
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { STATIONS, START, WALL_HEIGHT } from './courtMap'
+import { courtLayout, START, WALL_HEIGHT } from './courtMap'
 import {
   approach,
   companionSpot,
@@ -46,14 +46,16 @@ describe('court movement', () => {
     [540, 276, 52],
     [304, 340, 52],
     [296, 250, 48],
+    [340, 255, 48],
     [374, 620, 56],
   ]) {
     it(`keeps both characters and all stops reachable on ${width}×${height}`, () => {
       const size = { width, height }
-      expect(nearestStation(START, size, player, STATIONS)).toBeNull()
-      for (const stop of STATIONS) {
+      const { stations } = courtLayout(size)
+      expect(nearestStation(START, size, player, stations)).toBeNull()
+      for (const stop of stations) {
         const feet = onFloor(stop, size, player)
-        expect(nearestStation(feet, size, player, STATIONS)).toBe(stop)
+        expect(nearestStation(feet, size, player, stations)).toBe(stop)
       }
       for (const x of [-1, 2]) {
         const feet = onFloor({ x, y: -1 }, size, player)

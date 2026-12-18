@@ -28,7 +28,11 @@ describe('shooting on the painted court', () => {
     expect(shotValue({ ...half, x: 1 - 147 / 480 }, wide, 1)).toBe(2)
     expect(shotValue({ ...half, x: 1 - 147 / 480 }, wide, 0)).toBe(3)
     expect(shotValue({ x: 0.1, y: 0.93 }, tall, 1)).toBe(3)
-    expect(shotValue({ x: 0.15, y: 0.93 }, tall, 1)).toBe(2)
+    // A 12% sideline inset puts the corner at 12% + 76% × 1/8.
+    expect(shotValue({ x: 0.214, y: 0.93 }, tall, 1)).toBe(3)
+    expect(shotValue({ x: 0.216, y: 0.93 }, tall, 1)).toBe(2)
+    expect(shotValue({ x: 0.786, y: 0.28 }, tall, 0)).toBe(3)
+    expect(shotValue({ x: 0.784, y: 0.28 }, tall, 0)).toBe(2)
   })
   it('starts on the drawn ball, reaches the rim and bounces back into the other hand', () => {
     for (const size of [wide, tall])

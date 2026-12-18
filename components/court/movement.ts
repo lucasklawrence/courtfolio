@@ -100,7 +100,15 @@ export function nearestStation(
   let closest: Station | null = null
   let radius = Math.min(Math.min(size.width, size.height) * 0.235, player * 1.16)
   for (const station of stations) {
-    const gap = distance(body, station, size)
+    // Let a player standing just below a board or above a counter reach its near edge.
+    // Keep the horizontal threshold tight so the entrance lane stays neutral.
+    if (station.sideline && Math.abs(body.x - station.x) > 0.14) continue
+    const gap = station.sideline
+      ? Math.hypot(
+          (body.x - station.x) * size.width,
+          Math.max(0, Math.abs((feet.y - station.y) * size.height - player * 0.5) - player * 0.52)
+        )
+      : distance(body, station, size)
     if (gap < radius) {
       closest = station
       radius = gap

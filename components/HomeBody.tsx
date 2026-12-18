@@ -6,7 +6,7 @@ import { ArcadeWord } from './court/ArcadeWord'
 import { LogoSvg } from './common/LogoSvg'
 import { Hardwood } from './court/Hardwood'
 import { arcade } from './court/type'
-import { STATIONS, type Report, type Station } from './court/courtMap'
+import type { Report, Station } from './court/courtMap'
 import { aimAt } from './court/shots'
 import { movementKey } from './court/movement'
 import { useCourtGame } from './court/useCourtGame'
@@ -31,9 +31,10 @@ export function HomeBody({
   const [tour, setTour] = useState<number | null>(null)
   const [quiet, setQuiet] = useState(false)
   const game = useCourtGame(entering, quiet)
-  const { floor, commands, look } = game
+  const { floor, commands, look, layout } = game
+  const { stations, inset } = layout
   const start = useRef<{ x: number; y: number; id: number } | null>(null)
-  const stop = tour === null ? null : STATIONS[tour]
+  const stop = tour === null ? null : stations[tour]
 
   useEffect(() => {
     if (panel) return
@@ -66,7 +67,7 @@ export function HomeBody({
 
   function visit(index: number | null) {
     resume()
-    if (index === null || index >= STATIONS.length) {
+    if (index === null || index >= stations.length) {
       commands.current?.stop()
       setTour(null)
       return
@@ -169,6 +170,7 @@ export function HomeBody({
           aria-describedby="court-help"
           data-arriving={look.arriving}
           data-touring={!!stop}
+          data-upright={inset > 0}
           onKeyDown={onKey}
           onKeyUp={e => commands.current?.release(e.key.toLowerCase())}
           onBlur={e => {
@@ -205,12 +207,13 @@ export function HomeBody({
             else commands.current?.walkTo(point)
           }}
         >
-          <Hardwood />
-          {STATIONS.map(station => (
+          <Hardwood inset={inset} />
+          {stations.map(station => (
             <button
               key={station.id}
               id={station.id}
               data-art={station.icon}
+              data-sideline={station.sideline}
               type="button"
               aria-label={
                 station.destination === '/training-facility'
@@ -256,24 +259,24 @@ export function HomeBody({
       </p>
       <span className="sr-only" role="status" aria-atomic="true">
         {stop && tour !== null
-          ? `${tour + 1}/${STATIONS.length} · ${stop.label}. ${stop.intro}`
+          ? `${tour + 1}/${stations.length} · ${stop.label}. ${stop.intro}`
           : ''}
       </span>
       <output className="sr-only" aria-label="Score">
         {game.score} PTS
       </output>
-      <footer className={styles.dock}>
+      <footer className={styles.dock} data-playing={!stop}>
         {stop && tour !== null ? (
           <div className={styles.tour}>
             <div>
               <strong>
-                {tour + 1}/{STATIONS.length} · {stop.label}
+                {tour + 1}/{stations.length} · {stop.label}
               </strong>
             </div>
             <button onClick={() => visit(null)}>Skip</button>
             <button onClick={interact}>Open</button>
             <button className={styles.primary} onClick={() => visit(tour + 1)}>
-              {tour === STATIONS.length - 1 ? 'Finish' : 'Next →'}
+              {tour === stations.length - 1 ? 'Finish' : 'Next →'}
             </button>
           </div>
         ) : (
