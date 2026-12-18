@@ -40,6 +40,10 @@ const poses = [
   'watch',
   'cut',
   'walkFree',
+  'between',
+  'behind',
+  'cutBetween',
+  'cutBehind',
 ]
 const views = ['right', 'left', 'up', 'down']
 const width = 96 * 8
@@ -449,6 +453,106 @@ function crossover(view, frame, cut) {
   }
 }
 
+// Lead with a split step. The ball crosses in front of the trail shoe, then
+// disappears under the bent lead knee before the outside hand gathers it.
+function betweenLegs(view, frame, cut) {
+  const back = view === 'up'
+  const side = view === 'right' || view === 'left'
+  const [x, y, kneeX, kneeY, toeX, toeY, plantX, bx, by] = [
+    [24, 16, 17, 37, cut ? 12 : 17, 43, 31, 39, 29],
+    [26, 17, 16, 36, 17, 41, 33, 40, 32],
+    [27, 18, 13, 34, 19, 39, 35, 36, 36],
+    [26, 19, 12, 32, 17, 38, 36, 31, 40],
+    [24, 19, 11, 33, 14, 39, 36, 23, 42],
+    [22, 18, 11, 36, 12, 42, 35, 16, 38],
+    [21, 17, 12, 37, 13, 43, cut ? 37 : 32, 10, 33],
+    [23, 16, 15, 37, 17, 43, cut ? 37 : 31, cut ? 7 : 11, 30],
+  ][frame]
+  const [ex, ey, wx, wy, ox, oy, tx, ty] = [
+    [36, 25, 39, 24, 13, 27, 12, 31],
+    [38, 26, 40, 27, 14, 26, 10, 28],
+    [39, 29, 37, 31, 14, 25, 9, 24],
+    [38, 31, 33, 34, 13, 24, 8, 22],
+    [36, 30, 31, 33, 11, 25, 7, 26],
+    [33, 27, 35, 32, 10, 27, 9, 31],
+    [33, 25, 36, 29, 10, 26, 9, 28],
+    [34, 26, cut ? 39 : 33, 30, 12, 25, 9, 25],
+  ][frame]
+  const ball = () => basketball(bx - 6, by - 6, frame)
+  const inside = frame >= 3 && frame <= 5
+  const planted = () =>
+    leg(x + 5, [x + 7, 38], [plantX, cut && frame >= 6 ? 40 : 43], cut && frame >= 6, back)
+  const stepping = () => leg(x - 5, [kneeX, kneeY], [toeX, toeY], true, back)
+  if (back) stepping()
+  else planted()
+  if (inside) ball()
+  if (back) planted()
+  else stepping()
+  stamp(x - 9, y + 14, shorts)
+  arm([x + 8, y + 5], [ex, ey], [wx, wy], frame >= 4)
+  if (frame >= 3) fist(wx, wy)
+  jersey(x, y, back)
+  const look = [3, 3, 2, 1, 0, -2, -3, -4][frame]
+  const head = back
+    ? heads.back
+    : !side
+      ? heads.front
+      : frame < 2
+        ? heads.side
+        : frame < 5 || !cut
+          ? heads.front
+          : turnedHead
+  stamp(x - 8 + look, y - 14, head)
+  arm([x - 9, y + 5], [ox, oy], [tx, ty])
+  if (frame < 6) fist(tx, ty)
+  if (!inside) ball()
+  if (frame <= 2) stamp(wx - 2, wy - 1, ['.kkk.', 'ksssk', 'ssssk', 'kkka.'])
+  if (frame >= 6) stamp(tx - 2, ty - 1, ['.kkk.', 'ksssk', 'ksssa', '.kakk'])
+}
+
+// Open the far shoulder to the camera. The number turns into view during
+// the wrap so the ball stays readable as it passes behind the hips.
+function behindBack(view, frame, cut) {
+  const side = view === 'right' || view === 'left'
+  const pivot = frame >= 2 && frame <= 5
+  const back = view === 'up' || (side && pivot)
+  const [x, y, lean, bx, by, ex, ey, wx, wy, ox, oy, tx, ty] = [
+    [24, 16, 3, 39, 29, 36, 25, 39, 24, 13, 26, 12, 31],
+    [26, 16, 4, 40, 28, 39, 23, 41, 24, 15, 26, 11, 23],
+    [27, 17, 4, 37, 29, 40, 24, 38, 24, 14, 25, 12, 20],
+    [26, 18, 2, 31, 32, 38, 27, 32, 27, 13, 26, 10, 24],
+    [24, 18, -1, 23, 37, 36, 26, 30, 29, 11, 27, 14, 31],
+    [21, 18, -3, 15, 41, 33, 25, 35, 20, 10, 29, 12, 34],
+    [20, 17, -4, 9, 35, 32, 23, 37, 26, 9, 27, 9, 30],
+    [23, 16, cut ? -4 : 0, cut ? 7 : 11, 30, 34, 26, cut ? 39 : 33, 30, 12, 26, 9, 25],
+  ][frame]
+  const ball = () => basketball(bx - 6, by - 6, frame)
+  if (pivot && !back) ball()
+  if (cut) cutStep(x, frame, back)
+  else {
+    const reach = [0, 1, 3, 3, 1, -2, -2, 0][frame]
+    leg(x - 5, [x - 8, 37], [17 + reach, 43], true, back)
+    leg(x + 5, [x + 6, 38], [31 + reach, frame === 5 ? 41 : 43], false, back)
+  }
+  stamp(x - 9, y + 14, shorts)
+  jersey(x, y, back)
+  const head = back
+    ? heads.back
+    : !side
+      ? heads.front
+      : frame < 2 || (!cut && frame === 7)
+        ? heads.side
+        : turnedHead
+  stamp(x - 8 + lean, y - 14, head)
+  arm([x + 8, y + 5], [ex, ey], [wx, wy], frame >= 5)
+  arm([x - 9, y + 5], [ox, oy], [tx, ty], frame <= 2)
+  if (frame >= 4) fist(wx, wy)
+  if (frame <= 5) fist(tx, ty)
+  if (!pivot || back) ball()
+  if (frame < 4) stamp(wx - 2, wy - 1, ['.kkk.', 'ksssk', 'ssssk', 'kkka.'])
+  if (frame >= 6) stamp(tx - 2, ty - 1, ['.kkk.', 'ksssk', 'ksssa', '.kakk'])
+}
+
 // Compress, bring the ball to the shooting pocket, extend, snap the wrist and
 // land. The last ball center (38,6) and first empty frame match LUCAS_SHOT.
 function jumpShot(view, frame, watching) {
@@ -526,6 +630,10 @@ function jumpShot(view, frame, watching) {
 }
 
 function draw(pose, view, frame) {
+  if (pose === 'between' || pose === 'cutBetween')
+    return betweenLegs(view, frame, pose === 'cutBetween')
+  if (pose === 'behind' || pose === 'cutBehind')
+    return behindBack(view, frame, pose === 'cutBehind')
   if (pose === 'crossover' || pose === 'cut') return crossover(view, frame, pose === 'cut')
   if (pose === 'shoot' || pose === 'watch') return jumpShot(view, frame, pose === 'watch')
   const back = view === 'up'
@@ -699,7 +807,7 @@ function draw(pose, view, frame) {
 for (const [action, pose] of poses.entries()) {
   for (const [direction, view] of views.entries()) {
     // Cut faces the destination. Its unmirrored first frame still faces right.
-    mirror = pose === 'cut' ? view === 'right' : view === 'left'
+    mirror = pose.startsWith('cut') ? view === 'right' : view === 'left'
     for (let frame = 0; frame < 8; frame++) {
       origin = ((action * 4 + direction) * 96 * width + frame * 96) * 4
       draw(pose, view, frame)

@@ -2,7 +2,7 @@
 export const CROSSOVER_MS = 640
 
 /** Milliseconds for a change of hand while reversing direction. */
-export const CUT_MS = 320
+export const CUT_MS = 400
 
 /** One rotation of the ball on Lucas's fingertip, in milliseconds. */
 export const SPIN_MS = 560

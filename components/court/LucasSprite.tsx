@@ -1,4 +1,5 @@
 import { CROSSOVER_MS, CUT_MS, LUCAS_SHOT, SPIN_MS } from './ballTiming'
+import { isCut, isCrossover } from './crossovers'
 import styles from './LucasSprite.module.css'
 
 /** Actions available to Lucas on the court and in the tunnel. */
@@ -15,6 +16,10 @@ export type LucasPose =
   | 'watch'
   | 'cut'
   | 'walkFree'
+  | 'between'
+  | 'behind'
+  | 'cutBetween'
+  | 'cutBehind'
 
 type LucasSpriteProps = {
   /** Action to display. Shots hold the landing, while other poses loop. */
@@ -41,6 +46,10 @@ const actions = {
   watch: [9, 1200],
   cut: [10, CUT_MS],
   walkFree: [11, 480],
+  between: [12, CROSSOVER_MS],
+  behind: [13, CROSSOVER_MS],
+  cutBetween: [14, CUT_MS],
+  cutBehind: [15, CUT_MS],
 } as const
 const directions = { right: 0, left: 1, up: 2, down: 3 }
 const rows = Object.keys(actions).length * Object.keys(directions).length
@@ -54,16 +63,18 @@ export function LucasSprite({
 }: LucasSpriteProps) {
   const [action, duration] = actions[pose]
   const row = action * 4 + directions[facing]
+  const cut = isCut(pose)
   return (
     <span
       aria-hidden="true"
       data-pose={pose}
       data-facing={facing}
+      data-handle={cut ? 'cut' : isCrossover(pose) ? 'crossover' : undefined}
       className={className}
       style={{ display: 'block', width: '100%', height: '100%', pointerEvents: 'none' }}
     >
       <span
-        key={pose === 'cut' ? pose + facing : pose}
+        key={cut ? pose + facing : pose}
         className={styles.frames}
         style={{
           backgroundSize: `800% ${rows * 100}%`,
