@@ -12,9 +12,10 @@ type Props = {
 
 /** Feet, shadows and labels share each character's transform and never intercept clicks. */
 export function FreeRoamPlayer({ game, paused }: Props) {
-  const { playerAnchor, catAnchor, player, look, marker, reduced } = game
+  const { playerAnchor, catAnchor, player, look, marker, reduced, shadow, ball, made } = game
   return (
     <div className={styles.actors} aria-hidden="true">
+      <div ref={shadow} className={styles.ballShadow} hidden />
       {marker && (
         <div
           data-testid="walk-target"
@@ -41,6 +42,16 @@ export function FreeRoamPlayer({ game, paused }: Props) {
           />
         </div>
       </div>
+      <div ref={ball} className={styles.ball} data-testid="shot-ball" hidden />
+      {made && (
+        <span
+          data-testid="made-shot"
+          className={styles.made}
+          style={{ left: made.hoop.x * 100 + '%', top: made.hoop.y * 100 + '%' }}
+        >
+          +{made.points}
+        </span>
+      )}
     </div>
   )
 }

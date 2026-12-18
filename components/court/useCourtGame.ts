@@ -11,6 +11,8 @@ import {
 } from './movement'
 import { START, STATIONS, type CourtPoint, type Station } from './courtMap'
 import type { LucasPose } from './LucasSprite'
+import { CROSSOVER_MS, LUCAS_SHOT } from './ballTiming'
+import { planShot, sampleShot, type Basket } from './shots'
 import type { ZoePose } from './ZoeSprite'
 
 type Facing = 'left' | 'right' | 'up' | 'down'
@@ -29,6 +31,7 @@ type Controls = {
   stop: () => void
   walkTo: (point: CourtPoint, guided?: boolean) => void
   perform: (pose: LucasPose) => void
+  shoot: (end?: Basket) => void
   skip: () => void
 }
 
@@ -46,6 +49,10 @@ export function useCourtGame(entering: boolean, paused: boolean) {
   const player = useRef<HTMLDivElement>(null)
   const commands = useRef<Controls | null>(null)
   const reduced = useGameMotion()
+  const ball = useRef<HTMLDivElement>(null)
+  const shadow = useRef<HTMLDivElement>(null)
+  const [score, setScore] = useState(0)
+  const [made, setMade] = useState<ReturnType<typeof planShot> | null>(null)
   const [marker, setMarker] = useState<CourtPoint | null>(null)
   const [look, setLook] = useState<Animation>({
     pose: entering ? 'walk' : 'idle',
@@ -88,6 +95,20 @@ export function useCourtGame(entering: boolean, paused: boolean) {
     let routeStart = 0
     let pressedAt = 0
     let guided = false
+    let crossoverUntil = 0
+    let shot: ReturnType<typeof planShot> | null = null
+    let launch = 0
+    let scored = false
+    const ballSprite = ball.current
+    const ballShadow = shadow.current
+
+    function clearPlay() {
+      if (ballSprite) ballSprite.hidden = true
+      if (ballShadow) ballShadow.hidden = true
+      shot = null
+      crossoverUntil = 0
+      setMade(null)
+    }
 
     function update(changes: Partial<Animation>) {
       if (!(Object.keys(changes) as (keyof Animation)[]).some(k => state[k] !== changes[k])) return
@@ -125,6 +146,7 @@ export function useCourtGame(entering: boolean, paused: boolean) {
     }
 
     function stop() {
+      clearPlay()
       keys.clear()
       clearTarget()
       if (frame !== null) cancelAnimationFrame(frame)
@@ -146,8 +168,49 @@ export function useCourtGame(entering: boolean, paused: boolean) {
       frame = requestAnimationFrame(tick)
     }
 
+    function shoot(end?: Basket) {
+      if (shot) return
+      stop()
+      window.clearTimeout(idleTimer)
+      shot = planShot(position.current, size, height, end)
+      launch = performance.now()
+      scored = false
+      update({ pose: reduced ? 'watch' : 'shoot', facing: shot.side === 1 ? 'right' : 'left' })
+      schedule()
+    }
+
+    function fly(now: number, play: ReturnType<typeof planShot>) {
+      const ms = now - launch
+      if ((reduced || ms >= play.netMs) && !scored) {
+        setScore(total => total + play.points)
+        setMade(play)
+        scored = true
+      }
+      if (ms >= (reduced ? 650 : play.totalMs)) {
+        clearPlay()
+        idle()
+        return
+      }
+      if (!reduced && ms >= LUCAS_SHOT.releaseMs && ballSprite && ballShadow) {
+        const { x, y, angle, ground, scale } = sampleShot(play, ms)
+        const diameter = 2 * play.radius
+        ballSprite.hidden = false
+        ballShadow.hidden = false
+        ballSprite.style.width = ballShadow.style.width = diameter + 'px'
+        ballSprite.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) rotate(${angle}deg) scale(${scale})`
+        ballShadow.style.transform = `translate3d(${x}px,${ground}px,0) translate(-50%,-50%) scale(${scale})`
+        if (ms >= LUCAS_SHOT.durationMs) update({ pose: 'watch' })
+      }
+      frame = requestAnimationFrame(tick)
+    }
+
     function tick(now: number) {
       frame = null
+      if (shot) return fly(now, shot)
+      if (crossoverUntil && now >= crossoverUntil) {
+        crossoverUntil = 0
+        update({ pose: 'idle' })
+      }
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000))
       last = now
       const before = position.current
@@ -175,7 +238,7 @@ export function useCourtGame(entering: boolean, paused: boolean) {
         const facing =
           Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down'
         if (Math.abs(dx) > 0.01) side = dx < 0 ? 1 : -1
-        update({ pose: 'walk', facing })
+        if (!crossoverUntil) update({ pose: 'walk', facing })
       } else if (state.pose === 'walk' && !arrival.current) update({ pose: 'idle' })
       position.current = next
 
@@ -195,13 +258,20 @@ export function useCourtGame(entering: boolean, paused: boolean) {
         update({ catPose: 'sit' })
       }
       paint()
-      if (arrival.current || target || (keys.size && (moving || dt === 0)) || catching) {
+      if (
+        crossoverUntil ||
+        arrival.current ||
+        target ||
+        (keys.size && (moving || dt === 0)) ||
+        catching
+      ) {
         frame = requestAnimationFrame(tick)
       } else idle()
     }
 
     function resize() {
       if (!court || !sprite || !court.clientWidth || !court.clientHeight) return
+      if (shot && (size.width !== court.clientWidth || size.height !== court.clientHeight)) stop()
       size.width = court.clientWidth
       size.height = court.clientHeight
       height = sprite.offsetWidth
@@ -215,6 +285,17 @@ export function useCourtGame(entering: boolean, paused: boolean) {
     }
 
     function perform(pose: LucasPose) {
+      if (pose === 'shoot') return shoot()
+      if (pose === 'crossover') {
+        if (crossoverUntil || shot) return
+        if (arrival.current) stop()
+        const right = state.facing !== 'left'
+        const fromRight = state.pose === 'idle' ? !right : right
+        crossoverUntil = performance.now() + CROSSOVER_MS
+        update({ pose, facing: fromRight ? 'right' : 'left', catPose: 'sit' })
+        schedule()
+        return
+      }
       stop()
       window.clearTimeout(idleTimer)
       const facing = cat.x > position.current.x ? 'right' : 'left'
@@ -232,7 +313,7 @@ export function useCourtGame(entering: boolean, paused: boolean) {
     commands.current = {
       hold(source, direction) {
         if (keys.has(source)) return
-        if (arrival.current) stop()
+        if (arrival.current || shot) stop()
         clearTarget()
         if (!keys.size) pressedAt = performance.now()
         keys.set(source, direction)
@@ -249,9 +330,10 @@ export function useCourtGame(entering: boolean, paused: boolean) {
       },
       stop,
       perform,
+      shoot,
       skip: stop,
       walkTo(point, tour = false) {
-        if (arrival.current) stop()
+        if (arrival.current || shot || crossoverUntil) stop()
         keys.clear()
         guided = tour
         target = onFloor(point, size, height)
@@ -269,6 +351,7 @@ export function useCourtGame(entering: boolean, paused: boolean) {
       state.arriving = false
       position.current = START
     }
+    clearPlay()
     setMarker(null)
     if (arrival.current) position.current = { x: START.x, y: 1.14 }
     resize()
@@ -292,5 +375,19 @@ export function useCourtGame(entering: boolean, paused: boolean) {
     }
   }, [paused, reduced])
 
-  return { floor, player, commands, look, marker, position, playerAnchor, catAnchor, reduced }
+  return {
+    floor,
+    player,
+    commands,
+    look,
+    marker,
+    position,
+    playerAnchor,
+    catAnchor,
+    reduced,
+    ball,
+    shadow,
+    made,
+    score,
+  }
 }

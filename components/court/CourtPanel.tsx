@@ -46,6 +46,8 @@ const reports = {
 const moves: [LucasPose, string][] = [
   ['dribble', 'Dribble'],
   ['spin', 'Spin'],
+  ['crossover', 'Crossover'],
+  ['shoot', 'Shoot'],
   ['work', 'Code'],
   ['trophy', 'Celebrate'],
   ['pet', 'Pet Zoë'],
@@ -107,7 +109,7 @@ export function CourtPanel({
           <>
             <p>
               Walk with WASD or the arrow keys, or tap the floor. Press Enter near a stop to go
-              inside.
+              inside. C crosses over. J shoots. Tap either hoop to aim.
             </p>
             <nav className={styles.links} aria-label="Jump to a room">
               {STATIONS.map(s =>
@@ -133,7 +135,7 @@ export function CourtPanel({
         )}
         {panel === 'moves' && (
           <>
-            <p>Pick a move to try on the court. Walk to get back in the game.</p>
+            <p>Press C to cross over, J to shoot or Space to spin. Tap either basket to aim.</p>
             <div className={styles.moves}>
               {moves.map(([pose, name]) => (
                 <button key={pose} onClick={() => perform(pose)}>

@@ -7,6 +7,7 @@ import { LogoSvg } from './common/LogoSvg'
 import { Hardwood } from './court/Hardwood'
 import { arcade } from './court/type'
 import { STATIONS, type Report, type Station } from './court/courtMap'
+import { aimAt } from './court/shots'
 import { movementKey } from './court/movement'
 import { useCourtGame } from './court/useCourtGame'
 import { FreeRoamPlayer } from './court/FreeRoamPlayer'
@@ -88,6 +89,12 @@ export function HomeBody({
       e.nativeEvent.isComposing
     )
       return
+    const key = e.key.toLowerCase()
+    if (tour === null && (key === 'j' || key === 'c')) {
+      e.preventDefault()
+      if (!e.repeat) perform(key === 'j' ? 'shoot' : 'crossover')
+      return
+    }
     const direction = movementKey(e.key)
     if (direction) {
       e.preventDefault()
@@ -189,10 +196,13 @@ export function HomeBody({
             const bounds = e.currentTarget.getBoundingClientRect()
             setTour(null)
             resume()
-            commands.current?.walkTo({
+            const point = {
               x: (e.clientX - bounds.left) / bounds.width,
               y: (e.clientY - bounds.top) / bounds.height,
-            })
+            }
+            const end = aimAt(point, bounds)
+            if (end !== undefined) commands.current?.shoot(end)
+            else commands.current?.walkTo(point)
           }}
         >
           <Hardwood />
@@ -241,13 +251,17 @@ export function HomeBody({
 
       <p className="sr-only" id="court-help">
         Move with WASD or arrow keys. Click or tap the floor to walk. Press Space to spin the ball.
-        Enter opens a nearby stop or pets Zoë. Tab moves to the room buttons.
+        Press C to cross over. Press J or tap a hoop to shoot. Enter opens a nearby stop or pets
+        Zoë. Tab moves to the room buttons.
       </p>
       <span className="sr-only" role="status" aria-atomic="true">
         {stop && tour !== null
           ? `${tour + 1}/${STATIONS.length} · ${stop.label}. ${stop.intro}`
           : ''}
       </span>
+      <output className="sr-only" aria-label="Score">
+        {game.score} PTS
+      </output>
       <footer className={styles.dock}>
         {stop && tour !== null ? (
           <div className={styles.tour}>
@@ -269,14 +283,29 @@ export function HomeBody({
               <span>
                 <kbd>WASD</kbd> <kbd>←↑↓→</kbd> Move
               </span>
-              <span>Click to walk</span>
+              <span>{game.score ? game.score + ' PTS' : 'Click to walk'}</span>
               <button onClick={() => perform('spin')}>
                 <kbd>Space</kbd> Spin
               </button>
+              <button onMouseDown={e => e.preventDefault()} onClick={() => perform('crossover')}>
+                <kbd>C</kbd> Crossover
+              </button>
+              <button onMouseDown={e => e.preventDefault()} onClick={() => perform('shoot')}>
+                <kbd>J</kbd> Shoot
+              </button>
             </div>
             <div className={styles.touchHelp}>
-              <span>Tap the floor to walk</span>
-              <button onClick={() => perform('spin')}>Spin ball</button>
+              <button onClick={() => perform('spin')}>Spin</button>
+              <button onMouseDown={e => e.preventDefault()} onClick={() => perform('crossover')}>
+                Crossover
+              </button>
+              <button
+                onMouseDown={e => e.preventDefault()}
+                aria-label="Shoot"
+                onClick={() => perform('shoot')}
+              >
+                Shoot {game.score > 0 && <b>· {game.score} PTS</b>}
+              </button>
             </div>
             <div aria-live="polite" className={styles.action}>
               <button className={styles.primary} onClick={interact}>

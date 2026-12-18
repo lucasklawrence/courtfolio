@@ -169,6 +169,68 @@ test.describe('free roam', () => {
     await expect(zoe(page)).toBeInViewport({ ratio: 0.98 })
   })
 
+  test('a crossover changes hands and a jumper scores once before the ball returns', async ({
+    page,
+    isMobile,
+  }) => {
+    await floor(page).focus()
+    const start = await feet(lucas(page))
+    const score = page.getByRole('status', { name: 'Score' })
+    const ball = page.getByTestId('shot-ball')
+    if (isMobile) await page.getByRole('button', { name: 'Crossover', exact: true }).tap()
+    else await page.keyboard.press('c')
+    await expect(lucas(page)).toHaveAttribute('data-pose', 'crossover')
+    await expect(lucas(page)).toHaveAttribute('data-pose', 'idle')
+    await expect(lucas(page)).toHaveAttribute('data-facing', 'left')
+    expect(await feet(lucas(page))).toEqual(start)
+    if (isMobile) await page.getByRole('button', { name: 'Shoot', exact: true }).tap()
+    else await page.keyboard.press('j')
+    await expect(ball).toBeVisible()
+    await page.keyboard.press('j')
+    await expect(page.getByTestId('made-shot')).toHaveText('+3')
+    await expect(score).toHaveText('3 PTS')
+    await expect(ball).toBeHidden()
+    await expect(lucas(page)).toHaveAttribute('data-pose', 'idle')
+    expect(await feet(lucas(page))).toEqual(start)
+    await page.keyboard.press('ArrowLeft')
+    await expect.poll(async () => (await feet(lucas(page))).x).toBeLessThan(start.x)
+  })
+
+  test('a rim tap targets that basket, movement cancels a shot, and reduced motion skips flight', async ({
+    page,
+    isMobile,
+  }) => {
+    const court = floor(page)
+    const box = await court.boundingBox()
+    if (!box) throw Error('Missing floor')
+    const score = page.getByRole('status', { name: 'Score' })
+    const ball = page.getByTestId('shot-ball')
+    const tap = async (u: number, v: number) => {
+      const x = box.x + box.width * u,
+        y = box.y + box.height * v
+      if (isMobile) await page.touchscreen.tap(x, y)
+      else await page.mouse.click(x, y)
+    }
+    const portrait = box.height > box.width
+    await tap(portrait ? 0.5 : 0.057, portrait ? 0.255 : 0.605)
+    await expect(ball).toBeVisible()
+    await page.keyboard.press('ArrowLeft')
+    await expect(ball).toBeHidden()
+    await expect(score).toHaveText('0 PTS')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    // WebKit sends the motion preference change asynchronously.
+    await expect(zoe(page)).toHaveAttribute('data-paused', 'true')
+    const laneY = portrait ? 0.34 : 0.605
+    await tap(portrait ? 0.5 : 0.16, laneY)
+    await expect
+      .poll(async () => Math.abs((await feet(lucas(page))).y - (box.y + box.height * laneY)))
+      .toBeLessThan(3)
+    await tap(portrait ? 0.5 : 0.057, portrait ? 0.255 : 0.605)
+    await expect(score).toHaveText('2 PTS')
+    await expect(ball).toBeHidden()
+    await expect(page.getByTestId('walk-target')).toHaveCount(0)
+  })
+
   test('walking and following use the real floor, then an explicit action opens the room', async ({
     page,
   }) => {
