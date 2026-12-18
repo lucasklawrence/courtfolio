@@ -6,6 +6,7 @@ import { STATIONS, type Report } from './courtMap'
 import { LucasSprite, type LucasPose } from './LucasSprite'
 import { ZoeSprite } from './ZoeSprite'
 import styles from './Court.module.css'
+import panelStyles from './CourtPanel.module.css'
 
 const reports = {
   profile: {
@@ -66,6 +67,9 @@ type Props = {
   quiet: boolean
   toggleQuiet: () => void
   profile: () => void
+  ball: 'air' | 'loose' | 'held'
+  score: number
+  resetScore: () => void
 }
 
 /** A native modal keeps keyboard focus off the court until play resumes. */
@@ -78,8 +82,12 @@ export function CourtPanel({
   quiet,
   toggleQuiet,
   profile,
+  ball,
+  score,
+  resetScore,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const scoreLabel = useRef<HTMLSpanElement>(null)
   useEffect(() => {
     const element = dialog.current
     element?.showModal()
@@ -107,9 +115,26 @@ export function CourtPanel({
         </div>
         {panel === 'menu' && (
           <>
+            <div className={panelStyles.score}>
+              <span ref={scoreLabel} tabIndex={-1}>
+                Score <strong>{score} PTS</strong>
+              </span>
+              {score > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetScore()
+                    scoreLabel.current?.focus()
+                  }}
+                >
+                  Reset score
+                </button>
+              )}
+            </div>
             <p>
-              Walk with WASD or the arrow keys, or tap the floor. Press Enter near a stop to go
-              inside. C crosses over. J shoots. Tap either hoop to aim.
+              Walk with WASD, arrows or a tap. Hold Shift to sprint. Press Enter near a stop to go
+              inside. Hold the left mouse button to aim and release to shoot. Walk over the ball or
+              tap it to pick it up.
             </p>
             <nav className={styles.links} aria-label="Jump to a room">
               {STATIONS.map(s =>
@@ -135,19 +160,32 @@ export function CourtPanel({
         )}
         {panel === 'moves' && (
           <>
-            <p>Press C to cross over, J to shoot or Space to spin. Tap either basket to aim.</p>
+            <p>
+              Reverse direction or press Z to cross over. V spins. Press E to shoot or retrieve the
+              ball. Tap a rim to shoot there. C, Space and J also cross over, spin and shoot.
+            </p>
             <div className={styles.moves}>
               {moves.map(([pose, name]) => (
-                <button key={pose} onClick={() => perform(pose)}>
+                <button
+                  key={pose}
+                  disabled={
+                    ball === 'air' ||
+                    (ball === 'loose' && ['spin', 'dribble', 'crossover'].includes(pose))
+                  }
+                  onClick={() => perform(pose)}
+                >
                   <span className={styles.preview}>
-                    <LucasSprite pose={pose} paused={quiet} />
+                    <LucasSprite
+                      pose={ball === 'loose' && pose === 'idle' ? 'watch' : pose}
+                      paused={quiet}
+                    />
                     {pose === 'pet' && (
                       <span>
                         <ZoeSprite pose="pet" facing="left" paused={quiet} />
                       </span>
                     )}
                   </span>
-                  {name}
+                  {pose === 'shoot' && ball === 'loose' ? 'Get ball' : name}
                 </button>
               ))}
             </div>

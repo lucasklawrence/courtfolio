@@ -221,7 +221,7 @@ test.describe('free roam', () => {
     await expect(page.getByRole('dialog')).toBeVisible()
   })
 
-  test('a crossover changes hands and a jumper scores once before the ball returns', async ({
+  test('a crossover changes hands and a jumper scores once before a tap recovers the ball', async ({
     page,
     isMobile,
   }) => {
@@ -230,7 +230,7 @@ test.describe('free roam', () => {
     const score = page.getByRole('status', { name: 'Score' })
     const ball = page.getByTestId('shot-ball')
     if (isMobile) await page.getByRole('button', { name: 'Crossover', exact: true }).tap()
-    else await page.keyboard.press('c')
+    else await page.keyboard.press('z')
     await expect(lucas(page)).toHaveAttribute('data-pose', 'crossover')
     await expect(lucas(page)).toHaveAttribute('data-pose', 'idle')
     await expect(lucas(page)).toHaveAttribute('data-facing', 'left')
@@ -241,14 +241,19 @@ test.describe('free roam', () => {
     await page.keyboard.press('j')
     await expect(page.getByTestId('made-shot')).toHaveText('+3')
     await expect(score).toHaveText('3 PTS')
+    const pickup = page.getByRole('button', { name: 'Pick up basketball' })
+    await expect(pickup).toBeVisible()
+    await expect(ball).toBeVisible()
+    expect(await feet(lucas(page))).toEqual(start)
+    if (isMobile) await pickup.tap()
+    else await pickup.click()
     await expect(ball).toBeHidden()
     await expect(lucas(page)).toHaveAttribute('data-pose', 'idle')
-    expect(await feet(lucas(page))).toEqual(start)
-    await page.keyboard.press('ArrowLeft')
-    await expect.poll(async () => (await feet(lucas(page))).x).toBeLessThan(start.x)
+    expect(await feet(lucas(page))).not.toEqual(start)
+    await expect(score).toHaveText('3 PTS')
   })
 
-  test('a rim tap targets that basket, movement cancels a shot, and reduced motion skips flight', async ({
+  test('a rim tap scores through movement, Get ball chases and reduced motion skips flight', async ({
     page,
     isMobile,
   }) => {
@@ -266,21 +271,144 @@ test.describe('free roam', () => {
     const portrait = box.height > box.width
     await tap(portrait ? 0.5 : 0.057, portrait ? 0.255 : 0.605)
     await expect(ball).toBeVisible()
-    await page.keyboard.press('ArrowLeft')
+    const start = await feet(lucas(page))
+    await page.keyboard.down('ArrowLeft')
+    await expect(lucas(page)).toHaveAttribute('data-pose', 'walkFree')
+    await expect.poll(async () => (await feet(lucas(page))).x).toBeLessThan(start.x - 8)
+    await page.keyboard.up('ArrowLeft')
+    await expect(ball).toBeVisible()
+    await expect(score).toHaveText('3 PTS')
+    const pickup = page.getByRole('button', { name: 'Pick up basketball' })
+    await expect(pickup).toBeVisible()
+    if (isMobile) await page.getByRole('button', { name: 'Get ball', exact: true }).tap()
+    else await page.keyboard.press('e')
     await expect(ball).toBeHidden()
-    await expect(score).toHaveText('0 PTS')
+    await expect(lucas(page)).toHaveAttribute('data-pose', 'idle')
     await page.emulateMedia({ reducedMotion: 'reduce' })
     // WebKit sends the motion preference change asynchronously.
     await expect(zoe(page)).toHaveAttribute('data-paused', 'true')
-    const laneY = portrait ? 0.34 : 0.605
-    await tap(portrait ? 0.5 : 0.16, laneY)
+    const laneY = portrait ? 0.316 : 0.605
+    await tap(portrait ? 0.5 : 0.13, laneY)
     await expect
       .poll(async () => Math.abs((await feet(lucas(page))).y - (box.y + box.height * laneY)))
       .toBeLessThan(3)
     await tap(portrait ? 0.5 : 0.057, portrait ? 0.255 : 0.605)
-    await expect(score).toHaveText('2 PTS')
-    await expect(ball).toBeHidden()
+    await expect(score).toHaveText('5 PTS')
+    await expect(pickup).toBeVisible()
     await expect(page.getByTestId('walk-target')).toHaveCount(0)
+    await page.reload()
+    await expect(score).toHaveText('5 PTS')
+    await page.getByRole('button', { name: 'Menu', exact: true }).click()
+    await page.getByRole('button', { name: 'Reset score' }).click()
+    await page.reload()
+    await expect(score).toHaveText('0 PTS')
+  })
+
+  test('reversing a run crosses over in both directions without stopping', async ({ page }) => {
+    const actor = lucas(page)
+    await floor(page).focus()
+    await page.keyboard.down('a')
+    await expect(actor).toHaveAttribute('data-pose', 'walk')
+    for (const [from, to, direction] of [
+      ['a', 'd', 'right'],
+      ['d', 'a', 'left'],
+    ]) {
+      const start = await feet(actor)
+      await page.keyboard.up(from)
+      await page.keyboard.down(to)
+      await expect(actor).toHaveAttribute('data-pose', 'cut')
+      await expect(actor).toHaveAttribute('data-facing', direction)
+      await expect(actor).toHaveAttribute('data-pose', 'walk')
+      const end = await feet(actor)
+      expect(direction === 'right' ? end.x - start.x : start.x - end.x).toBeGreaterThan(5)
+    }
+    await page.keyboard.up('a')
+  })
+
+  test('hold the mouse to aim, cancel or switch baskets and release to shoot', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'Mouse controls')
+    const box = await floor(page).boundingBox()
+    if (!box) throw Error('Missing floor')
+    const reticle = page.getByTestId('aim-reticle')
+    const start = await feet(lucas(page))
+    const aim = async (x: number) =>
+      page.mouse.move(box.x + box.width * x, box.y + box.height * 0.605)
+    await aim(0.35)
+    await page.mouse.down()
+    await expect(reticle).toHaveAttribute('data-end', '0')
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    await expect(reticle).toHaveCount(0)
+    await expect(page.getByTestId('shot-ball')).toBeHidden()
+    await page.mouse.down()
+    await expect(reticle).toHaveAttribute('data-end', '0')
+    await aim(0.7)
+    await expect(reticle).toHaveAttribute('data-end', '1')
+    await page.mouse.up()
+    await expect(reticle).toHaveCount(0)
+    const pickup = page.getByRole('button', { name: 'Pick up basketball' })
+    await expect(pickup).toBeVisible()
+    expect((await feet(pickup)).x).toBeGreaterThan(start.x)
+    expect(await feet(lucas(page))).toEqual(start)
+    // Walk through the landing point and finish beyond it.
+    await page.mouse.move(box.x + box.width * 0.86, box.y + box.height * 0.526)
+    await page.mouse.down()
+    await page.mouse.up()
+    await expect(page.getByTestId('shot-ball')).toBeHidden()
+    await expect(page.getByRole('status', { name: 'Score' })).toHaveText('3 PTS')
+  })
+
+  test('rotating during a chase keeps the destination on the loose ball', async ({
+    page,
+    isMobile,
+  }) => {
+    const court = floor(page)
+    const box = await court.boundingBox()
+    if (!box) throw Error('Missing floor')
+    await court.click({
+      position: {
+        x: box.width * (isMobile ? 0.5 : 0.057),
+        y: box.height * (isMobile ? 0.255 : 0.605),
+      },
+    })
+    const pickup = page.getByRole('button', { name: 'Pick up basketball' })
+    await expect(pickup).toBeVisible()
+    await page.getByRole('button', { name: 'Moves', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('button', { name: 'Spin' })).toBeDisabled()
+    await dialog.getByRole('button', { name: 'Get ball' }).click()
+    await expect(lucas(page)).toHaveAttribute('data-pose', 'walkFree')
+    await page.setViewportSize(isMobile ? { width: 844, height: 390 } : { width: 390, height: 844 })
+    await expect(pickup).toHaveCount(0)
+    await expect(page.getByTestId('shot-ball')).toBeHidden()
+    await expect(page.getByRole('status', { name: 'Score' })).toHaveText('3 PTS')
+  })
+
+  test('reversing twice quickly and spinning keeps moving in the held direction', async ({
+    page,
+  }) => {
+    const actor = lucas(page)
+    await floor(page).focus()
+    await page.keyboard.down('a')
+    await expect(actor).toHaveAttribute('data-pose', 'walk')
+    await page.keyboard.up('a')
+    await page.keyboard.down('d')
+    await expect(actor).toHaveAttribute('data-pose', 'cut')
+    await page.keyboard.up('d')
+    await page.keyboard.down('a')
+    await expect(actor).toHaveAttribute('data-facing', 'left')
+    // Run up the long axis so a phone player has room for the full spin.
+    await page.keyboard.up('a')
+    await page.keyboard.down('w')
+    await page.keyboard.press('v')
+    await expect(actor).toHaveAttribute('data-pose', 'spin')
+    const start = await feet(actor)
+    await expect(actor).toHaveAttribute('data-pose', 'walk')
+    expect((await feet(actor)).y).toBeLessThan(start.y)
+    await page.keyboard.up('w')
   })
 
   test('walking and following use the real floor, then an explicit action opens the room', async ({

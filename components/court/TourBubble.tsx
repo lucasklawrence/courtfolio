@@ -52,7 +52,7 @@ export function TourBubble({ station, game, quiet, onNext }: Props) {
       ref={box}
       className={styles.bubble}
       data-testid="tour-dialogue"
-      disabled={look.pose === 'walk'}
+      disabled={look.pose === 'walk' || look.pose === 'walkFree'}
       data-quiet={quiet || reduced}
       onClick={onNext}
     >

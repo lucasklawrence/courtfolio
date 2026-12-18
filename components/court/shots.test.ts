@@ -34,7 +34,7 @@ describe('shooting on the painted court', () => {
     expect(shotValue({ x: 0.786, y: 0.28 }, tall, 0)).toBe(3)
     expect(shotValue({ x: 0.784, y: 0.28 }, tall, 0)).toBe(2)
   })
-  it('starts on the drawn ball, reaches the rim and bounces back into the other hand', () => {
+  it('starts on the drawn ball, reaches the rim and settles at a reachable spot in the lane', () => {
     for (const size of [wide, tall])
       for (const end of [0, 1] as const) {
         const height = size === wide ? 108 : 56
@@ -46,10 +46,13 @@ describe('shooting on the painted court', () => {
         const net = sampleShot(shot, shot.netMs)
         expect(net.x).toBeCloseTo(shot.target.x)
         expect(net.y).toBeCloseTo(shot.target.y)
-        const hand = sampleShot(shot, shot.totalMs)
-        expect(hand.x).toBeCloseTo(shot.hand.x)
-        expect(hand.y).toBeCloseTo(shot.hand.y)
-        expect(hand.scale).toBeCloseTo(1)
+        const settled = sampleShot(shot, shot.totalMs)
+        expect(settled.x).toBeCloseTo(shot.pickup.x * size.width)
+        expect(settled.y + shot.radius).toBeCloseTo(shot.pickup.y * size.height)
+        expect(settled.scale).toBeCloseTo(1)
+        expect(sampleShot(shot, shot.totalMs + 5000)).toEqual(settled)
+        expect(onFloor(shot.pickup, size, height)).toEqual(shot.pickup)
+        expect(aimAt(shot.pickup, size)).toBeUndefined()
         expect(shot.points).toBe(3)
       }
   })

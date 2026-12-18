@@ -58,27 +58,34 @@ export function planShot(feet: CourtPoint, size: FloorSize, height: number, aim?
     x: player.x + side * LUCAS_SHOT.x * height,
     y: player.y + height * LUCAS_SHOT.y,
   }
-  const hand = { x: player.x - side * height * 0.27, y: player.y - height * 0.44 }
+  // Bounce out to the free-throw lane, clear of both the hoop tap target and the logo.
+  const pickup = courtLayout(size).inset
+    ? { x: 0.5, y: WALL_HEIGHT + wood * (end === 0 ? 0.23 : 0.77) }
+    : { x: end === 0 ? 0.22 : 0.78, y: WALL_HEIGHT + wood * 0.5 }
+  const landing = pixel(pickup, size)
   const travel = distance(feet, hoop, size)
   const flightMs = Math.round(Math.min(1060, 460 + Math.sqrt(travel) * 16))
   const apex = Math.max(
     radius + 3,
     Math.min(release.y, target.y) - Math.min(size.height * 0.26, height * 0.7 + travel * 0.16)
   )
-  const catchMs = Math.round(Math.min(760, 400 + travel * 0.35))
+  const bounceMs = 920
   const netMs = LUCAS_SHOT.releaseMs + flightMs
   return {
     release,
     target,
-    hand,
+    origin: feet,
+    end,
+    pickup,
+    landing,
     player,
     hoop,
     side,
     radius,
     apex,
     netMs,
-    catchMs,
-    totalMs: netMs + catchMs,
+    bounceMs,
+    totalMs: netMs + bounceMs,
     points: shotValue(feet, size, end),
     scale: Math.min(
       1,
@@ -95,27 +102,32 @@ function arc(a: Point, b: Point, peak: number, t: number) {
 
 /** Sample the ball and its ground shadow in CSS pixels. Times are measured from the gather. */
 export function sampleShot(shot: ReturnType<typeof planShot>, ms: number) {
-  const { release, target, hand, player, apex, radius, netMs, catchMs, scale } = shot
-  const outward = ms <= netMs
-  const t = outward
-    ? Math.max(0, (ms - LUCAS_SHOT.releaseMs) / (netMs - LUCAS_SHOT.releaseMs))
-    : Math.min(1, (ms - netMs) / catchMs)
-  const ground = outward
-    ? player.y + (target.y - player.y) * t
-    : target.y + (player.y - target.y) * t
-  const bounce = {
-    x: target.x + (hand.x - target.x) * 0.55,
-    y: target.y + (player.y - target.y) * 0.55 - radius * 0.75,
+  const { release, target, player, landing, radius, apex, netMs, bounceMs, scale } = shot
+  const angle = shot.side * Math.min(ms, shot.totalMs) * 0.48
+  if (ms <= netMs) {
+    const t = Math.max(0, (ms - LUCAS_SHOT.releaseMs) / (netMs - LUCAS_SHOT.releaseMs))
+    return {
+      ...arc(release, target, apex, t),
+      ground: player.y + (target.y - player.y) * t,
+      scale: 1 + (scale - 1) * t,
+      angle,
+    }
   }
-  const ball = outward
-    ? arc(release, target, apex, t)
-    : t < 0.55
-      ? arc(target, bounce, Math.min(target.y, bounce.y) - 2.6 * radius, t / 0.55)
-      : arc(bounce, hand, Math.min(hand.y, bounce.y) - 1.5 * radius, (t - 0.55) / 0.45)
-  return {
-    ...ball,
-    ground,
-    scale: outward ? 1 + (scale - 1) * t : scale + (1 - scale) * t,
-    angle: shot.side * ms * 0.48,
-  }
+  // The ball rolls away from the net, losing height on two successive bounces.
+  // The ground track is independent of the player and remains valid after it settles.
+  const t = Math.min(1, (ms - netMs) / bounceMs)
+  const progress = 1 - (1 - t) ** 1.5
+  const ground = target.y + (landing.y - target.y) * progress
+  const diameterScale = scale + (1 - scale) * Math.min(1, t * 2)
+  const x = target.x + (landing.x - target.x) * progress
+  const bounce = (u: number) => 4 * u * (1 - u)
+  const lift =
+    t < 0.36
+      ? (t * t) / (0.36 * 0.36)
+      : t < 0.72
+        ? 1 + 2.3 * bounce((t - 0.36) / 0.36)
+        : t < 0.94
+          ? 1 + 0.85 * bounce((t - 0.72) / 0.22)
+          : 1
+  return { x, y: ground - radius * diameterScale * lift, ground, scale: diameterScale, angle }
 }

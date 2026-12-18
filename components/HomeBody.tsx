@@ -1,13 +1,13 @@
 'use client'
 
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useState, type KeyboardEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArcadeWord } from './court/ArcadeWord'
 import { LogoSvg } from './common/LogoSvg'
 import { Hardwood } from './court/Hardwood'
 import { arcade } from './court/type'
 import type { Report, Station } from './court/courtMap'
-import { aimAt } from './court/shots'
+import { useCourtAim } from './court/useCourtAim'
 import { movementKey } from './court/movement'
 import { useCourtGame } from './court/useCourtGame'
 import { FreeRoamPlayer } from './court/FreeRoamPlayer'
@@ -33,7 +33,6 @@ export function HomeBody({
   const game = useCourtGame(entering, quiet)
   const { floor, commands, look, layout } = game
   const { stations, inset } = layout
-  const start = useRef<{ x: number; y: number; id: number } | null>(null)
   const stop = tour === null ? null : stations[tour]
 
   useEffect(() => {
@@ -65,6 +64,27 @@ export function HomeBody({
     commands.current?.perform(pose)
   }
 
+  const { pointerHandlers, reticle } = useCourtAim({
+    enabled: !game.away && !stop && !panel && !look.arriving,
+    onPoint(point, end) {
+      setTour(null)
+      resume()
+      if (end !== undefined && !game.away) commands.current?.shoot(end)
+      else commands.current?.walkTo(point)
+    },
+    onShoot(end) {
+      resume()
+      commands.current?.shoot(end)
+    },
+  })
+  const loose = game.away && game.away !== 'air' ? game.away : null
+  const shotLabel = loose ? 'Get ball' : game.away ? 'In play' : 'Shoot'
+  function retrieve() {
+    setTour(null)
+    resume()
+    commands.current?.retrieve()
+  }
+
   function visit(index: number | null) {
     resume()
     if (index === null || index >= stations.length) {
@@ -91,9 +111,18 @@ export function HomeBody({
     )
       return
     const key = e.key.toLowerCase()
-    if (tour === null && (key === 'j' || key === 'c')) {
+    if (key === 'shift') commands.current?.sprint(true)
+    const action =
+      key === 'e' || key === 'j'
+        ? 'shoot'
+        : key === 'z' || key === 'c'
+          ? 'crossover'
+          : key === 'v'
+            ? 'spin'
+            : null
+    if (tour === null && action) {
       e.preventDefault()
-      if (!e.repeat) perform(key === 'j' ? 'shoot' : 'crossover')
+      if (!e.repeat) perform(action)
       return
     }
     const direction = movementKey(e.key)
@@ -172,40 +201,14 @@ export function HomeBody({
           data-touring={!!stop}
           data-upright={inset > 0}
           onKeyDown={onKey}
-          onKeyUp={e => commands.current?.release(e.key.toLowerCase())}
+          onKeyUp={e => {
+            if (e.key === 'Shift') commands.current?.sprint(false)
+            commands.current?.release(e.key.toLowerCase())
+          }}
           onBlur={e => {
             if (!stop && e.target === e.currentTarget) commands.current?.stop()
           }}
-          onPointerDown={e => {
-            start.current =
-              e.isPrimary && e.button === 0 && e.target === e.currentTarget
-                ? { x: e.clientX, y: e.clientY, id: e.pointerId }
-                : null
-          }}
-          onPointerCancel={() => {
-            start.current = null
-          }}
-          onPointerUp={e => {
-            const origin = start.current
-            start.current = null
-            if (
-              !origin ||
-              origin.id !== e.pointerId ||
-              e.target !== e.currentTarget ||
-              Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 10
-            )
-              return
-            const bounds = e.currentTarget.getBoundingClientRect()
-            setTour(null)
-            resume()
-            const point = {
-              x: (e.clientX - bounds.left) / bounds.width,
-              y: (e.clientY - bounds.top) / bounds.height,
-            }
-            const end = aimAt(point, bounds)
-            if (end !== undefined) commands.current?.shoot(end)
-            else commands.current?.walkTo(point)
-          }}
+          {...pointerHandlers}
         >
           <Hardwood inset={inset} />
           {stations.map(station => (
@@ -246,6 +249,18 @@ export function HomeBody({
             </button>
           ))}
           <FreeRoamPlayer game={game} paused={!!panel || quiet} />
+          {reticle}
+          {loose && !stop && (
+            <button
+              type="button"
+              className={styles.pickup}
+              aria-label="Pick up basketball"
+              style={{ left: loose.x * 100 + '%', top: loose.y * 100 + '%' }}
+              onClick={retrieve}
+            >
+              <span aria-hidden="true" />
+            </button>
+          )}
           {stop && tour !== null && (
             <TourBubble station={stop} game={game} quiet={quiet} onNext={() => visit(tour + 1)} />
           )}
@@ -253,9 +268,10 @@ export function HomeBody({
       </div>
 
       <p className="sr-only" id="court-help">
-        Move with WASD or arrow keys. Click or tap the floor to walk. Press Space to spin the ball.
-        Press C to cross over. Press J or tap a hoop to shoot. Enter opens a nearby stop or pets
-        Zoë. Tab moves to the room buttons.
+        Move with WASD or arrows. Hold Shift to sprint. Reverse left and right for a crossover, or
+        press Z. Press V to spin. Click to walk. Hold the mouse to aim and release to shoot, press
+        E, or tap a hoop. Walk over the loose ball, tap it or press E to retrieve it. Enter opens a
+        nearby stop or pets Zoë.
       </p>
       <span className="sr-only" role="status" aria-atomic="true">
         {stop && tour !== null
@@ -286,28 +302,55 @@ export function HomeBody({
               <span>
                 <kbd>WASD</kbd> <kbd>←↑↓→</kbd> Move
               </span>
-              <span>{game.score ? game.score + ' PTS' : 'Click to walk'}</span>
-              <button onClick={() => perform('spin')}>
-                <kbd>Space</kbd> Spin
+              <span>
+                {game.score ? (
+                  game.score + ' PTS'
+                ) : (
+                  <span>
+                    Click to walk<small>Hold to aim</small>
+                  </span>
+                )}
+              </span>
+              <button
+                disabled={!!game.away}
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => perform('spin')}
+              >
+                <kbd>V</kbd> Spin
               </button>
-              <button onMouseDown={e => e.preventDefault()} onClick={() => perform('crossover')}>
-                <kbd>C</kbd> Crossover
+              <button
+                disabled={!!game.away}
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => perform('crossover')}
+              >
+                <kbd>Z</kbd> Crossover
               </button>
-              <button onMouseDown={e => e.preventDefault()} onClick={() => perform('shoot')}>
-                <kbd>J</kbd> Shoot
+              <button
+                disabled={game.away === 'air'}
+                onMouseDown={e => e.preventDefault()}
+                onClick={loose ? retrieve : () => perform('shoot')}
+              >
+                <kbd>E</kbd> {shotLabel}
               </button>
             </div>
             <div className={styles.touchHelp}>
-              <button onClick={() => perform('spin')}>Spin</button>
-              <button onMouseDown={e => e.preventDefault()} onClick={() => perform('crossover')}>
+              <button disabled={!!game.away} onClick={() => perform('spin')}>
+                Spin
+              </button>
+              <button
+                disabled={!!game.away}
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => perform('crossover')}
+              >
                 Crossover
               </button>
               <button
                 onMouseDown={e => e.preventDefault()}
-                aria-label="Shoot"
-                onClick={() => perform('shoot')}
+                aria-label={shotLabel}
+                disabled={game.away === 'air'}
+                onClick={loose ? retrieve : () => perform('shoot')}
               >
-                Shoot {game.score > 0 && <b>· {game.score} PTS</b>}
+                {shotLabel} {game.score > 0 && <b>· {game.score} PTS</b>}
               </button>
             </div>
             <div aria-live="polite" className={styles.action}>
@@ -321,6 +364,9 @@ export function HomeBody({
       {panel && (
         <CourtPanel
           panel={panel}
+          ball={loose ? 'loose' : game.away ? 'air' : 'held'}
+          score={game.score}
+          resetScore={game.resetScore}
           replay={replay}
           quiet={quiet}
           close={resume}
