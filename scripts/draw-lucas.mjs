@@ -9,6 +9,7 @@ const colors = {
   l: 'b87842',
   s: 'ffb779',
   a: 'd66b43',
+  e: 'ee955f',
   f: 'ffda99',
   n: '102043',
   b: '1674d5',
@@ -105,7 +106,7 @@ function arm(shoulder, elbow, wrist, far = false) {
       const d = w - (layer === 0 ? 0 : layer === 1 ? 2 : 3)
       const u = x - Math.floor(w / 2) + (layer === 0 ? 0 : layer === 1 ? 1 : 2)
       const v = y - Math.floor(w / 2) + (layer === 0 ? 0 : 1)
-      const c = layer === 0 ? 'k' : layer === 1 ? (far ? 'd' : 'a') : far ? 'a' : 's'
+      const c = layer === 0 ? 'k' : layer === 1 ? 'a' : far ? 'e' : 's'
       if (d < 4) box(u, v, d, d, c)
       else {
         box(u + 1, v, d - 2, d, c)
@@ -122,9 +123,13 @@ function fist(x, y) {
 }
 function relaxed(x, y, sign) {
   const dx = sign * 10
-  const wrist = [x + dx + sign, y + 15]
-  arm([x + dx, y + 5], [x + dx + sign * 2, y + 10], wrist, sign > 0)
-  stamp(wrist[0] - 2, wrist[1] - 1, ['kassk', 'kssak', 'kaask', '.kkk.'])
+  const wrist = [x + dx, y + 16]
+  arm([x + dx, y + 5], [x + dx + sign, y + 11], wrist, sign > 0)
+  stamp(
+    wrist[0] - 2,
+    wrist[1] - 1,
+    sign > 0 ? ['kaeek', 'keeak', 'kaeak', '.kkk.'] : ['kassk', 'kssak', 'kaask', '.kkk.']
+  )
 }
 
 function dribblingArm(x, y, bx, by, frame) {
