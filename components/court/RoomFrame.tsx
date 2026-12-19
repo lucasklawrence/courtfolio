@@ -20,10 +20,13 @@ export function RoomFrame({
   title,
   titleId,
   accessibleTitle,
+  footer,
   children,
 }: {
   /** The active room is excluded from the links in the footer. */
-  current: RoomKey
+  current: RoomKey | 'training'
+  /** Training pages can link to the other workout areas from the footer. */
+  footer?: ReactNode
   /** Short visible room name. */
   title: string
   /** Optional test identifier for the heading. */
@@ -55,15 +58,17 @@ export function RoomFrame({
         </div>
       </header>
       <Paused.Provider value={paused}>{children}</Paused.Provider>
-      <footer className={styles.footer}>
-        {current !== 'projects' && (
-          <span className={styles.keys}>
-            <kbd>← →</kbd> {current === 'rafters' ? 'Banner' : 'Locker'}
-            <kbd>↑ ↓</kbd> {current === 'rafters' ? 'Collection' : 'Gear'}
-          </span>
-        )}
-        <NextStopNav current={current} />
-      </footer>
+      {(current !== 'training' || footer) && (
+        <footer className={styles.footer}>
+          {current !== 'projects' && current !== 'training' && (
+            <span className={styles.keys}>
+              <kbd>← →</kbd> {current === 'rafters' ? 'Banner' : 'Locker'}
+              <kbd>↑ ↓</kbd> {current === 'rafters' ? 'Collection' : 'Gear'}
+            </span>
+          )}
+          {current === 'training' ? footer : <NextStopNav current={current} />}
+        </footer>
+      )}
     </div>
   )
 }

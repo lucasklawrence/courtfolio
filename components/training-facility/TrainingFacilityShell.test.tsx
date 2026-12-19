@@ -3,6 +3,17 @@ import { render, screen } from '@testing-library/react'
 
 import { TrainingFacilityShell } from './TrainingFacilityShell'
 
+// The room relies on Next's font and CSS loaders in the browser. Keep the
+// flag matrix independent of those loaders in jsdom.
+vi.mock('@/components/court/RoomFrame.module.css', () => ({ default: {} }))
+vi.mock('@/components/court/RoomControls.module.css', () => ({ default: {} }))
+vi.mock('@/components/court/LucasSprite.module.css', () => ({ default: {} }))
+vi.mock('@/components/court/ZoeSprite.module.css', () => ({ default: {} }))
+vi.mock('./TrainingHall.module.css', () => ({ default: {} }))
+vi.mock('./PracticeSet.module.css', () => ({ default: {} }))
+vi.mock('@/components/court/type', () => ({ arcade: { variable: 'arcade' } }))
+vi.mock('@/components/court/useGameMotion', () => ({ useGameMotion: () => false }))
+
 afterEach(() => {
   vi.unstubAllEnvs()
 })
@@ -13,11 +24,7 @@ function withFlags({ gym = false, weightRoom = false }: { gym?: boolean; weightR
   vi.stubEnv('NEXT_PUBLIC_ENABLE_TF_WEIGHT_ROOM', weightRoom ? 'true' : 'false')
 }
 
-/**
- * The lobby says "Pick a door.", so every door it offers has to open. Since
- * #345 each wing ships on its own flag, which means a door can point at a route
- * that 404s — these pin that a dark wing is inert rather than a dead link.
- */
+/** Each wing ships independently. Closed wings stay visible in the lobby without dead links. */
 describe('TrainingFacilityShell doors', () => {
   it('links both wings when they are live', () => {
     withFlags({ gym: true, weightRoom: true })
@@ -60,6 +67,34 @@ describe('TrainingFacilityShell doors', () => {
     withFlags({ gym: false, weightRoom: true })
     render(<TrainingFacilityShell />)
     expect(screen.getByText('Still building')).toBeInTheDocument()
-    expect(screen.getAllByText('Route live now').length).toBe(2)
+    expect(screen.getAllByRole('button', { name: /Still building/ })).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'The Combine' })).toBeEnabled()
+    expect(screen.getByRole('link', { name: 'Weight Room' })).toBeEnabled()
+  })
+
+  it('keeps the cardio-only tracker free of strength links and the practice logger', () => {
+    withFlags({ gym: true })
+    vi.stubEnv('NEXT_PUBLIC_ENABLE_TRAINING_FACILITY', 'false')
+    render(<TrainingFacilityShell tracking />)
+    expect(screen.getByRole('link', { name: 'OrangeTheory' })).toHaveAttribute(
+      'href',
+      '/training-facility/gym/otf'
+    )
+    expect(screen.queryByRole('button', { name: 'Try a set' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /Today|Workouts|Lobby|Grind|Trophy/ })
+    ).not.toBeInTheDocument()
+  })
+
+  it('offers the practice log without linking a closed gym or lobby', () => {
+    withFlags({ weightRoom: true })
+    vi.stubEnv('NEXT_PUBLIC_ENABLE_TRAINING_FACILITY', 'false')
+    render(<TrainingFacilityShell tracking />)
+    expect(screen.getByRole('button', { name: 'Try a set' })).toBeEnabled()
+    expect(screen.getByRole('link', { name: 'The Grind' })).toHaveAttribute(
+      'href',
+      '/training-facility/weight-room/history'
+    )
+    expect(screen.queryByRole('link', { name: /OrangeTheory|Gym|Lobby/ })).not.toBeInTheDocument()
   })
 })
