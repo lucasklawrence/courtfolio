@@ -1,21 +1,21 @@
+import {
+  isAdminRequest,
+  getWeightRoomDataServer,
+  getWeightRoomWorkoutsServer,
+  getWorkoutTemplatesServer,
+  TrainingPreviewNotice,
+} from '@/app/training-facility/_preview/reads'
 import type { JSX } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import { BackToCourtButton } from '@/components/common/BackToCourtButton'
-import { FacilityBackLink } from '@/components/training-facility/FacilityBackLink'
+import { TrainingPage } from '@/components/training-facility/TrainingPage'
 import { PreviewModeBadge } from '@/components/training-facility/shared/PreviewModeBadge'
 import { exerciseTrendHref } from '@/components/training-facility/weight-room/ExerciseProgressionPanel'
 import { WORKOUTS_ROUTE } from '@/components/training-facility/weight-room/WorkoutHistoryList'
 import { WorkoutSummaryPanel } from '@/components/training-facility/weight-room/WorkoutSummaryPanel'
 import { WeightRoomSubNav } from '@/components/training-facility/weight-room/WeightRoomSubNav'
-import { isAdminRequest } from '@/lib/auth/admin-session'
 import { prescriptionToTemplate } from '@/lib/schemas/weight-room'
-import {
-  getWeightRoomDataServer,
-  getWeightRoomWorkoutsServer,
-  getWorkoutTemplatesServer,
-} from '@/lib/data/weight-room-server'
 import { buildWorkoutDemoData } from '@/constants/weight-room-demo-fixture'
 import { isWeightRoomEnabled } from '@/lib/feature-flags'
 import { formatDayKey, safePacificDayKey } from '@/lib/training-facility/day-keys'
@@ -125,66 +125,47 @@ export default async function WeightRoomWorkoutSummaryPage({
   const heading = workoutDisplayTitle(workout, template?.name ?? null)
 
   return (
-    <div className="relative min-h-svh overflow-hidden bg-[#120d0a] text-[#f7ead9]">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(248,214,170,0.16),transparent_30%),linear-gradient(180deg,#241811_0%,#120d0a_55%,#0b0806_100%)]"
-      />
+    <TrainingPage
+      title={heading}
+      art="weights"
+      subtitle={startedLabel}
+      navigation={<WeightRoomSubNav active="workouts" isAdmin={isAdmin} />}
+      breadcrumb={
+        <Link href={isPreviewMode ? `${WORKOUTS_ROUTE}?preview=demo` : WORKOUTS_ROUTE}>
+          Workouts
+        </Link>
+      }
+    >
+      <TrainingPreviewNotice />
+      {workout.notes !== undefined ? (
+        <p
+          data-testid="workout-notes"
+          className="mt-3 max-w-xl text-sm leading-7 text-[#e8d5be]/75"
+        >
+          {workout.notes}
+        </p>
+      ) : null}
 
-      <div className="relative z-10 mx-auto flex min-h-svh w-full max-w-5xl flex-col px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <BackToCourtButton />
-          <FacilityBackLink />
+      {isPreviewMode ? (
+        <div className="mt-6">
+          <PreviewModeBadge description="This session is illustrative — not one of Lucas’s real workouts." />
         </div>
+      ) : null}
 
-        <header className="mt-12">
-          <p className="font-mono text-[11px] uppercase tracking-[0.32em] text-amber-300/80">
-            Weight Room ·{' '}
-            {/* Keeps the preview alive on the way back — without the param the
-                list read is empty again and the demo vanishes mid-tour. */}
-            <Link
-              href={isPreviewMode ? `${WORKOUTS_ROUTE}?preview=demo` : WORKOUTS_ROUTE}
-              className="touch-target underline-offset-4 hover:underline"
-            >
-              Workouts
-            </Link>
-          </p>
-          <h1 className="mt-2 text-3xl font-black uppercase tracking-[0.06em] text-[#fff7ec] sm:text-5xl">
-            {heading}
-          </h1>
-          <p className="mt-3 text-sm leading-7 text-[#e8d5be] sm:text-base">{startedLabel}</p>
-          {workout.notes !== undefined ? (
-            <p
-              data-testid="workout-notes"
-              className="mt-3 max-w-xl text-sm leading-7 text-[#e8d5be]/75"
-            >
-              {workout.notes}
-            </p>
-          ) : null}
-          <WeightRoomSubNav active="workouts" className="mt-5" isAdmin={isAdmin} />
-        </header>
-
-        {isPreviewMode ? (
-          <div className="mt-6">
-            <PreviewModeBadge description="This session is illustrative — not one of Lucas’s real workouts." />
-          </div>
-        ) : null}
-
-        <div className="mt-8 pb-16">
-          <WorkoutSummaryPanel
-            summary={summary}
-            adherence={adherence}
-            comparison={comparison}
-            personalBests={personalBests}
-            templateName={template?.name ?? null}
-            exerciseLabels={exerciseLabels}
-            // Each movement in the breakdown links to its own trend (#412). The
-            // preview flag rides along so a demo tour lands on the demo trend
-            // rather than on a 404 for a movement that only exists in fixtures.
-            exerciseHref={slug => exerciseTrendHref(slug, isPreviewMode)}
-          />
-        </div>
+      <div className="mt-8 pb-16">
+        <WorkoutSummaryPanel
+          summary={summary}
+          adherence={adherence}
+          comparison={comparison}
+          personalBests={personalBests}
+          templateName={template?.name ?? null}
+          exerciseLabels={exerciseLabels}
+          // Each movement in the breakdown links to its own trend (#412). The
+          // preview flag rides along so a demo tour lands on the demo trend
+          // rather than on a 404 for a movement that only exists in fixtures.
+          exerciseHref={slug => exerciseTrendHref(slug, isPreviewMode)}
+        />
       </div>
-    </div>
+    </TrainingPage>
   )
 }

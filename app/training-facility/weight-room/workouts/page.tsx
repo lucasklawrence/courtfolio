@@ -1,8 +1,15 @@
+import Link from 'next/link'
+import {
+  isAdminRequest,
+  getWeightRoomDataServer,
+  getWeightRoomWorkoutsServer,
+  getWorkoutTemplatesServer,
+  TrainingPreviewNotice,
+} from '@/app/training-facility/_preview/reads'
 import type { JSX } from 'react'
 import { notFound } from 'next/navigation'
 
-import { BackToCourtButton } from '@/components/common/BackToCourtButton'
-import { FacilityBackLink } from '@/components/training-facility/FacilityBackLink'
+import { TrainingPage } from '@/components/training-facility/TrainingPage'
 import { PreviewModeBadge } from '@/components/training-facility/shared/PreviewModeBadge'
 import { PreviewWithSampleDataButton } from '@/components/training-facility/shared/PreviewWithSampleDataButton'
 import {
@@ -11,13 +18,7 @@ import {
   type TemplateFilterOption,
 } from '@/components/training-facility/weight-room/WorkoutHistoryList'
 import { WeightRoomSubNav } from '@/components/training-facility/weight-room/WeightRoomSubNav'
-import { isAdminRequest } from '@/lib/auth/admin-session'
 import { buildWorkoutDemoData } from '@/constants/weight-room-demo-fixture'
-import {
-  getWeightRoomDataServer,
-  getWeightRoomWorkoutsServer,
-  getWorkoutTemplatesServer,
-} from '@/lib/data/weight-room-server'
 import { isWeightRoomEnabled } from '@/lib/feature-flags'
 import { isPreviewDemoActive } from '@/lib/training-facility/preview-param'
 import {
@@ -62,19 +63,35 @@ export default async function WeightRoomWorkoutsPage({
 }: PageProps): Promise<JSX.Element> {
   if (!isWeightRoomEnabled()) notFound()
 
-  const [workouts, data, templates, isAdmin] = await Promise.all([
-    getWeightRoomWorkoutsServer().catch(() => []),
+  const [workoutsRead, data, templates, isAdmin] = await Promise.all([
+    getWeightRoomWorkoutsServer().catch(() => null),
     getWeightRoomDataServer().catch(() => null),
     getWorkoutTemplatesServer().catch(() => []),
     isAdminRequest().catch(() => false),
   ])
 
+  const workouts = workoutsRead ?? []
   const params = await searchParams
   const previewRequested = isPreviewDemoActive(params.preview)
   const realIsEmpty = workouts.length === 0
   const isPreviewMode = realIsEmpty && previewRequested
-  const showEmptyStateCta = realIsEmpty && !previewRequested
+  const showEmptyStateCta = workoutsRead !== null && realIsEmpty && !previewRequested
 
+  if (workoutsRead === null && !isPreviewMode)
+    return (
+      <TrainingPage
+        art="weights"
+        title="Session log"
+        navigation={<WeightRoomSubNav active="workouts" isAdmin={isAdmin} />}
+      >
+        <p role="alert">
+          Couldn’t load workouts.{' '}
+          <Link className="underline" href={WORKOUTS_ROUTE}>
+            Try again
+          </Link>
+        </p>
+      </TrainingPage>
+    )
   const demo = isPreviewMode ? buildWorkoutDemoData() : null
   const sourceWorkouts = demo?.workouts ?? workouts
   const sourceSets = demo?.sets ?? data?.sets ?? []
@@ -189,69 +206,49 @@ export default async function WeightRoomWorkoutsPage({
   const entries = pageResult.entries
 
   return (
-    <div className="relative min-h-svh overflow-hidden bg-[#120d0a] text-[#f7ead9]">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(248,214,170,0.16),transparent_30%),linear-gradient(180deg,#241811_0%,#120d0a_55%,#0b0806_100%)]"
-      />
+    <TrainingPage
+      title="Session log"
+      art="weights"
+      subtitle="Open a workout to compare the plan with the sets I finished."
+      navigation={<WeightRoomSubNav active="workouts" isAdmin={isAdmin} />}
+    >
+      <TrainingPreviewNotice />
 
-      <div className="relative z-10 mx-auto flex min-h-svh w-full max-w-5xl flex-col px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <BackToCourtButton />
-          <FacilityBackLink />
+      {isPreviewMode ? (
+        <div className="mt-6">
+          <PreviewModeBadge description="These sessions are illustrative — not Lucas’s real training log." />
         </div>
+      ) : null}
 
-        <header className="mt-12">
-          <p className="font-mono text-[11px] uppercase tracking-[0.32em] text-amber-300/80">
-            Weight Room · Workouts
-          </p>
-          <h1 className="mt-2 text-3xl font-black uppercase tracking-[0.06em] text-[#fff7ec] sm:text-5xl">
-            Session log
-          </h1>
-          <p className="mt-3 max-w-xl text-sm leading-7 text-[#e8d5be] sm:text-base">
-            Every recorded gym session, newest first — sets, reps, weight moved, and how long it
-            took. Open one for the full breakdown: what the template prescribed, what actually
-            happened, and how it stacked up against last time.
-          </p>
-          <WeightRoomSubNav active="workouts" className="mt-5" isAdmin={isAdmin} />
-        </header>
-
-        {isPreviewMode ? (
-          <div className="mt-6">
-            <PreviewModeBadge description="These sessions are illustrative — not Lucas’s real training log." />
-          </div>
-        ) : null}
-
-        {showEmptyStateCta ? (
-          <div className="mt-6 max-w-md">
-            <PreviewWithSampleDataButton
-              href={`${WORKOUTS_ROUTE}?preview=demo`}
-              headline="No workouts recorded yet"
-              description="Curious what a session summary looks like? Load a sample workout to see prescribed-vs-actual, tonnage, and the comparison against the last run."
-            />
-          </div>
-        ) : null}
-
-        <div className="mt-8 pb-16">
-          <WorkoutHistoryList
-            entries={entries}
-            filters={filters}
-            selectedTemplateId={selectedTemplateId}
-            hasAnyWorkouts={history.length > 0}
-            isPreviewMode={isPreviewMode}
-            selectedSource={selectedSource}
-            recordedCount={recordedCount}
-            importedCount={importedCount}
-            hasImported={hasImported}
-            years={years}
-            selectedYear={selectedYear}
-            page={pageResult.page}
-            totalPages={pageResult.totalPages}
-            totalEntries={pageResult.totalEntries}
-            startIndex={pageResult.startIndex}
+      {showEmptyStateCta ? (
+        <div className="mt-6 max-w-md">
+          <PreviewWithSampleDataButton
+            href={`${WORKOUTS_ROUTE}?preview=demo`}
+            headline="No workouts recorded yet"
+            description="Curious what a session summary looks like? Load a sample workout to see prescribed-vs-actual, tonnage, and the comparison against the last run."
           />
         </div>
+      ) : null}
+
+      <div className="mt-8 pb-16">
+        <WorkoutHistoryList
+          entries={entries}
+          filters={filters}
+          selectedTemplateId={selectedTemplateId}
+          hasAnyWorkouts={history.length > 0}
+          isPreviewMode={isPreviewMode}
+          selectedSource={selectedSource}
+          recordedCount={recordedCount}
+          importedCount={importedCount}
+          hasImported={hasImported}
+          years={years}
+          selectedYear={selectedYear}
+          page={pageResult.page}
+          totalPages={pageResult.totalPages}
+          totalEntries={pageResult.totalEntries}
+          startIndex={pageResult.startIndex}
+        />
       </div>
-    </div>
+    </TrainingPage>
   )
 }
