@@ -42,6 +42,17 @@ test.describe('training facility — gym and weight room published', () => {
     await page.locator('a[data-art=history]').focus()
     await page.keyboard.press('ArrowRight')
     await expect(page.locator('a[data-selected=true]')).toHaveAccessibleName('OrangeTheory')
+    // Starting on a link must move the selector without dragging or following the URL.
+    const station = await page.locator('a[data-art=history]').boundingBox()
+    if (!station) throw new Error('The Grind has no hit area')
+    const y = station.y + station.height / 2
+    await page.mouse.move(station.x + station.width * 0.8, y)
+    await expect(page.locator('a[data-selected=true]')).toHaveAccessibleName('The Grind')
+    await page.mouse.down()
+    await page.mouse.move(station.x + station.width * 0.2, y, { steps: 6 })
+    await page.mouse.up()
+    await expect(page.locator('a[data-selected=true]')).toHaveAccessibleName('OrangeTheory')
+    await expect(page).toHaveURL(/\/training-facility\/tracking$/)
     const open = page.getByRole('button', { name: 'Try a set' })
     await open.click()
     const demo = page.getByRole('dialog', { name: 'Try a set' })

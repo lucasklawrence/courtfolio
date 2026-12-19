@@ -247,6 +247,7 @@ export function TrainingHall(props: Props) {
                   <Link
                     key={door.art}
                     href={door.href}
+                    draggable={false}
                     prefetch={false}
                     ref={node => {
                       refs.current[i] = node
