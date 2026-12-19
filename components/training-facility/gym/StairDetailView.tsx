@@ -1,6 +1,8 @@
 'use client'
 
 import Link from 'next/link'
+import { SessionDate } from './SessionDate'
+import { useCardioRange } from './useCardioRange'
 import { Fragment, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import type { CardioData, CardioSession } from '@/types/cardio'
 import { PreviewModeBadge } from '@/components/training-facility/shared/PreviewModeBadge'
@@ -9,7 +11,6 @@ import { useCardioPreview, useCardioPreviewHref } from '@/lib/training-facility/
 import {
   DateFilter,
   endOfDay,
-  rangeForPreset,
   startOfDay,
   type DateRange,
 } from '@/components/training-facility/shared/DateFilter'
@@ -17,14 +18,12 @@ import {
   aggregateHrZoneSeconds,
   filterStairSessions,
   formatDuration,
-  parseSessionDate,
   perSessionAvgHr,
 } from '@/lib/training-facility/stair'
 import {
   avgHrGranularityForSpanDays,
   bucketAvgHr,
   rangeSpanDays,
-  sessionDetailHref,
 } from '@/lib/training-facility/cardio-shared'
 import { computePreviousRange } from '@/lib/training-facility/period-comparison'
 import { TrainingPage } from '@/components/training-facility/TrainingPage'
@@ -55,7 +54,6 @@ const TRAINING_LOAD_HEIGHT = 300
 const MIN_CHART_WIDTH = 280
 const DEFAULT_CHART_WIDTH = 560
 const DEFAULT_WIDE_WIDTH = 880
-const EARLIEST_FALLBACK = new Date(2024, 0, 1)
 const FONT_FAMILY = "'Patrick Hand', system-ui, sans-serif"
 
 /**
@@ -207,7 +205,6 @@ export function StairDetailView({ cardio, loadError }: StairDetailViewProps): JS
     () => cardio ?? { imported_at: '', sessions: [], resting_hr_trend: [], vo2max_trend: [] },
     [cardio]
   )
-  const [range, setRange] = useState<DateRange>(() => rangeForPreset('1M', EARLIEST_FALLBACK))
   const [chartWidth, setChartWidth] = useState(DEFAULT_CHART_WIDTH)
   const [wideWidth, setWideWidth] = useState(DEFAULT_WIDE_WIDTH)
   // Max HR drives the runtime TRIMP formula. Defaults until `MaxHrControl`'s
@@ -265,26 +262,7 @@ export function StairDetailView({ cardio, loadError }: StairDetailViewProps): JS
     return () => observer.disconnect()
   }, [])
 
-  // Earliest cardio date in the dataset — drives the `All` preset bound. Falls
-  // back to a fixed date so the picker is functional before any data loads.
-  // Uses `parseSessionDate` so the local-day interpretation matches what
-  // `filterStairSessions` will compare against later.
-  const earliestDate = useMemo(() => {
-    if (!data || data.sessions.length === 0) return EARLIEST_FALLBACK
-    let earliestMs = Infinity
-    for (const s of data.sessions) {
-      const ms = parseSessionDate(s.date).getTime()
-      if (Number.isFinite(ms) && ms < earliestMs) earliestMs = ms
-    }
-    return Number.isFinite(earliestMs) ? new Date(earliestMs) : EARLIEST_FALLBACK
-  }, [data])
-
-  // No re-anchor effect: the `1M` preset is computed from "today" and is
-  // independent of `earliestDate`, so the initial range value is already
-  // correct before data loads. When the user clicks `All`, `DateFilter`
-  // reads the latest `earliestDate` prop and computes the right span on
-  // the spot — no need to overwrite the range from this side, which would
-  // also clobber a filter the user picked while the fetch was in flight.
+  const { range, setRange, earliestDate, defaultPreset } = useCardioRange(data, isPreviewMode)
 
   const stairSessions = useMemo<CardioSession[]>(
     () => (data ? filterStairSessions(data.sessions, range) : []),
@@ -347,7 +325,12 @@ export function StairDetailView({ cardio, loadError }: StairDetailViewProps): JS
       ) : null}
 
       <div className="mt-8">
-        <DateFilter earliestDate={earliestDate} defaultPreset="1M" onChange={setRange} />
+        <DateFilter
+          key={defaultPreset}
+          earliestDate={earliestDate}
+          defaultPreset={defaultPreset}
+          onChange={setRange}
+        />
       </div>
 
       {loadError ? (
@@ -421,7 +404,7 @@ export function StairDetailView({ cardio, loadError }: StairDetailViewProps): JS
             </div>
           </ChartCard>
 
-          <SessionLogTable sessions={stairSessions} range={range} />
+          <SessionLogTable canOpen={!isPreviewMode} sessions={stairSessions} range={range} />
         </>
       )}
     </TrainingPage>
@@ -460,11 +443,12 @@ function ChartCard({ title, helper, wide, headerSlot, children }: ChartCardProps
 }
 
 interface SessionLogTableProps {
+  canOpen: boolean
   sessions: readonly CardioSession[]
   range: DateRange
 }
 
-function SessionLogTable({ sessions, range }: SessionLogTableProps): JSX.Element {
+function SessionLogTable({ sessions, range, canOpen }: SessionLogTableProps): JSX.Element {
   // Show newest first in the table — opposite of charts. Tabular reading
   // convention is "what happened most recently?" at the top.
   const rows = useMemo(() => sessions.slice().reverse(), [sessions])
@@ -530,14 +514,7 @@ function SessionLogTable({ sessions, range }: SessionLogTableProps): JSX.Element
                   <Fragment key={rowKey}>
                     <tr {...rowProps}>
                       <td className="rounded-l-md px-3 py-2 font-mono">
-                        <Link
-                          href={sessionDetailHref(s.date)}
-                          onClick={e => e.stopPropagation()}
-                          onKeyDown={e => e.stopPropagation()}
-                          className="rounded-sm text-[#f7ead9] underline decoration-white/20 underline-offset-4 transition hover:decoration-[#fff7ec] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60"
-                        >
-                          {formatRowDate(s.date)}
-                        </Link>
+                        <SessionDate date={s.date} canOpen={canOpen} />
                       </td>
                       <td className="px-3 py-2 font-mono">{formatDuration(s.duration_seconds)}</td>
                       <td className="px-3 py-2 font-mono">
@@ -562,12 +539,6 @@ function SessionLogTable({ sessions, range }: SessionLogTableProps): JSX.Element
       )}
     </section>
   )
-}
-
-function formatRowDate(raw: string): string {
-  const d = parseSessionDate(raw)
-  if (!Number.isFinite(d.getTime())) return raw
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 function formatRangeBound(d: Date, end: 'start' | 'end'): string {

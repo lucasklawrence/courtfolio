@@ -180,6 +180,9 @@
 .body [class*='bg-[#f5f1e6]'] :is(h2, h3) {
   color: #492645;
 }
+.body [class*='bg-[#f5f1e6]'] :is(a, button, select, input):focus-visible {
+  outline-color: #492645;
+}
 .body [class*='bg-[#f5f1e6]'] p {
   text-wrap: pretty;
 }

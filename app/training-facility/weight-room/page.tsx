@@ -85,11 +85,12 @@ export default async function TrainingFacilityWeightRoomPage({
 }: PageProps): Promise<JSX.Element> {
   if (!isWeightRoomEnabled()) notFound()
 
+  // Resolve the request before the read guard so prerendering cannot look like a database failure.
+  const params = await searchParams
   // `isAdmin` is resolved here rather than by the sub-nav so this page ships
   // no browser Supabase client — see WeightRoomSubNavProps.isAdmin (#345).
   const [read, isAdmin] = await Promise.all([readTodayData(), isAdminRequest().catch(() => false)])
   const realData = read.data
-  const params = await searchParams
   const previewRequested = isPreviewDemoActive(params.preview)
   // A failed read still allows the sample data on request: the badge says it's
   // illustrative, and the preview is the only way to see the wall when the

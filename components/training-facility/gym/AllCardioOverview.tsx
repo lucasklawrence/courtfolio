@@ -1,6 +1,8 @@
 'use client'
 
 import Link from 'next/link'
+import { SessionDate } from './SessionDate'
+import { useCardioRange } from './useCardioRange'
 import { Fragment, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import type { CardioData, CardioSession } from '@/types/cardio'
 import { PreviewModeBadge } from '@/components/training-facility/shared/PreviewModeBadge'
@@ -9,16 +11,10 @@ import { useCardioPreview, useCardioPreviewHref } from '@/lib/training-facility/
 import {
   DateFilter,
   endOfDay,
-  rangeForPreset,
   startOfDay,
   type DateRange,
 } from '@/components/training-facility/shared/DateFilter'
-import {
-  aggregateHrZoneSeconds,
-  formatDuration,
-  parseSessionDate,
-  sessionDetailHref,
-} from '@/lib/training-facility/cardio-shared'
+import { aggregateHrZoneSeconds, formatDuration } from '@/lib/training-facility/cardio-shared'
 import {
   METERS_PER_MILE,
   formatDistanceMiles,
@@ -59,7 +55,6 @@ const WIDE_CHART_HEIGHT = 300
 const MIN_CHART_WIDTH = 280
 const DEFAULT_CHART_WIDTH = 560
 const DEFAULT_WIDE_WIDTH = 880
-const EARLIEST_FALLBACK = new Date(2024, 0, 1)
 const FONT_FAMILY = "'Patrick Hand', system-ui, sans-serif"
 
 /**
@@ -138,7 +133,6 @@ export function AllCardioOverview({
     () => cardio ?? { imported_at: '', sessions: [], resting_hr_trend: [], vo2max_trend: [] },
     [cardio]
   )
-  const [range, setRange] = useState<DateRange>(() => rangeForPreset('1M', EARLIEST_FALLBACK))
   const [chartWidth, setChartWidth] = useState(DEFAULT_CHART_WIDTH)
   const [wideWidth, setWideWidth] = useState(DEFAULT_WIDE_WIDTH)
   // Max HR drives the runtime TRIMP formula. Defaults until `MaxHrControl`'s
@@ -180,15 +174,7 @@ export function AllCardioOverview({
     return () => observer.disconnect()
   }, [])
 
-  const earliestDate = useMemo(() => {
-    if (!data || data.sessions.length === 0) return EARLIEST_FALLBACK
-    let earliestMs = Infinity
-    for (const s of data.sessions) {
-      const ms = parseSessionDate(s.date).getTime()
-      if (Number.isFinite(ms) && ms < earliestMs) earliestMs = ms
-    }
-    return Number.isFinite(earliestMs) ? new Date(earliestMs) : EARLIEST_FALLBACK
-  }, [data])
+  const { range, setRange, earliestDate, defaultPreset } = useCardioRange(data, isPreviewMode)
 
   const sessions = useMemo<CardioSession[]>(
     () => (data ? filterAllCardioSessions(data.sessions, range) : []),
@@ -243,7 +229,12 @@ export function AllCardioOverview({
       ) : null}
 
       <div className="mt-8">
-        <DateFilter earliestDate={earliestDate} defaultPreset="1M" onChange={setRange} />
+        <DateFilter
+          key={defaultPreset}
+          earliestDate={earliestDate}
+          defaultPreset={defaultPreset}
+          onChange={setRange}
+        />
       </div>
 
       {loadError ? (
@@ -336,7 +327,7 @@ export function AllCardioOverview({
             showPrivateMetrics={isAdmin}
           />
 
-          <SessionLogTable sessions={sessions} range={range} />
+          <SessionLogTable canOpen={!isPreviewMode} sessions={sessions} range={range} />
         </>
       )}
     </TrainingPage>
@@ -465,11 +456,12 @@ function ActivityMix({ counts }: ActivityMixProps): JSX.Element {
 }
 
 interface SessionLogTableProps {
+  canOpen: boolean
   sessions: readonly CardioSession[]
   range: DateRange
 }
 
-function SessionLogTable({ sessions, range }: SessionLogTableProps): JSX.Element {
+function SessionLogTable({ sessions, range, canOpen }: SessionLogTableProps): JSX.Element {
   const rows = useMemo(() => sessions.slice().reverse(), [sessions])
   const startLabel = formatRangeBound(range.start, 'start')
   const endLabel = formatRangeBound(range.end, 'end')
@@ -539,14 +531,7 @@ function SessionLogTable({ sessions, range }: SessionLogTableProps): JSX.Element
                   <Fragment key={rowKey}>
                     <tr {...rowProps}>
                       <td className="rounded-l-md px-3 py-2 font-mono">
-                        <Link
-                          href={sessionDetailHref(s.date)}
-                          onClick={e => e.stopPropagation()}
-                          onKeyDown={e => e.stopPropagation()}
-                          className="rounded-sm text-[#f7ead9] underline decoration-white/20 underline-offset-4 transition hover:decoration-[#fff7ec] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60"
-                        >
-                          {formatRowDate(s.date)}
-                        </Link>
+                        <SessionDate date={s.date} canOpen={canOpen} />
                       </td>
                       <td className="px-3 py-2 font-mono">
                         <span className="inline-flex items-center gap-1.5">
@@ -587,12 +572,6 @@ function SessionLogTable({ sessions, range }: SessionLogTableProps): JSX.Element
       )}
     </section>
   )
-}
-
-function formatRowDate(raw: string): string {
-  const d = parseSessionDate(raw)
-  if (!Number.isFinite(d.getTime())) return raw
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 function formatRangeBound(d: Date, end: 'start' | 'end'): string {

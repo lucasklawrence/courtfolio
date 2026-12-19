@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 
 import { CARDIO_DEMO_DATA } from '@/constants/cardio-demo-fixture'
 import type { CardioData } from '@/types/cardio'
@@ -101,6 +101,8 @@ describe('StairDetailView preview wiring (#162)', () => {
     render(<StairDetailView cardio={null} />)
 
     expect(screen.getByText(/preview — sample data/i)).toBeInTheDocument()
+    expect(document.querySelector('td time')).toBeInTheDocument()
+    expect(document.querySelector('a[href*="/gym/session/"]')).toBeNull()
     expect(
       screen.queryByRole('link', { name: /preview with sample data/i })
     ).not.toBeInTheDocument()
@@ -118,6 +120,8 @@ describe('StairDetailView preview wiring (#162)', () => {
   it('hides both preview surfaces when real stair sessions exist (real data wins)', () => {
     searchParamsMock.mockReturnValue(new URLSearchParams('preview=demo'))
     render(<StairDetailView cardio={populatedStair} />)
+    fireEvent.click(screen.getByRole('radio', { name: 'All' }))
+    expect(document.querySelector('a[href*="/gym/session/"]')).toBeInTheDocument()
 
     expect(screen.queryByText(/preview — sample data/i)).not.toBeInTheDocument()
     expect(
