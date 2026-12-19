@@ -119,11 +119,16 @@ export function StrengthHeatmap({
   const gridWidth = cols * cellSize
   const gridHeight = 7 * cellSize
 
-  // Month-label geometry (#370). Both halves matter even though a default
-  // 52-week window trips neither: months land ~4.3 columns apart so nothing
-  // is thinned, and the trailing label sits far from the right edge so
-  // nothing overhangs. A caller narrowing `dateFrom`/`dateTo` hits both.
-  const visibleMonths = thinMonthLabels(monthLabels, { cellSize, totalCols: cols })
+  // The first week of a trailing year can land in late December. Its year
+  // and January's may be only one week apart. Keep both, letting the first
+  // use the empty space above the weekday labels.
+  const yearBoundary = monthLabels[0]?.pinned && monthLabels[1]?.pinned
+  const visibleMonths = yearBoundary
+    ? [monthLabels[0], ...thinMonthLabels(monthLabels.slice(1), { cellSize, totalCols: cols })]
+    : thinMonthLabels(monthLabels, { cellSize, totalCols: cols })
+  const firstOffset = yearBoundary
+    ? Math.max(-DAY_LABEL_WIDTH, Math.min(0, monthLabels[1].col * cellSize - 48))
+    : 0
   const monthOverhang = monthLabelOverhang(
     visibleMonths,
     cellSize,
@@ -167,7 +172,7 @@ export function StrengthHeatmap({
         {visibleMonths.map(m => (
           <text
             key={`month-${m.col}-${m.label}`}
-            x={m.col * cellSize}
+            x={m.col * cellSize + (m === visibleMonths[0] ? firstOffset : 0)}
             y={0}
             fontSize={MONTH_LABEL_FONT_SIZE}
             fill={LABEL_FILL}
