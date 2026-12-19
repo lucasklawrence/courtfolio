@@ -829,3 +829,116 @@ await sharp(pixels, { raw: { width, height, channels: 4 } })
   .extract({ left: 0, top: 0, width: 24, height: 24 })
   .png({ palette: true, colours: 32, dither: 0 })
   .toFile('public/sprites/court-ball.png')
+
+// Training demos reuse two cleared rows after both court exports have finished.
+// Each eight-frame cycle holds the grip, mat, wrists and toes in world space.
+const depth = [0, 1, 4, 7, 8, 7, 4, 1]
+
+// Turn the side portrait toward the mat. Sample once to retain the hard pixels.
+const tuckedHead = Array.from({ length: 20 }, (_, j) =>
+  Array.from({ length: 20 }, (_, i) => {
+    const x = i - 9.5,
+      y = j - 9.5
+    return (
+      heads.side[Math.round(7.5 + y * 0.8 - x * 0.6)]?.[Math.round(7.5 + x * 0.8 + y * 0.6)] ?? '.'
+    )
+  }).join('')
+)
+
+function pushUp(drop) {
+  box(1, 40, 46, 6, 'k')
+  box(2, 41, 44, 4, 'n')
+  box(3, 41, 42, 2, 'b')
+  box(4, 41, 39, 1, 'c')
+  const reach = Math.round(drop * 0.25)
+  const shoulder = 28 + reach
+  const y = 25 + drop
+  const elbow = [27 - Math.round(drop * 0.625), 33 + Math.round(drop / 6)]
+  // The far hand rests on the rear edge of the pad.
+  arm([shoulder + 3, y - 1], [elbow[0] + 4, elbow[1] - 2], [33, 39], true)
+  stamp(31, 38, ['kaekk..', 'kaeeekk', 'kaaaaak', '.kkkkk.'])
+  // Hip and knee stay on the line from the planted toe to the shoulder.
+  const back = x => 37 + Math.round(((y - 37) * (x - 6)) / (shoulder - 6))
+  limb([
+    [6, 37],
+    [11, back(11)],
+    [17, back(17)],
+  ])
+  box(5, 35, 4, 4, 'j')
+  stamp(1, 33, [
+    '.kkkkk.',
+    'kwbcbbk',
+    'kwbccbk',
+    'kwbbbnk',
+    'kwbbnk.',
+    'kwbbbk.',
+    'kwbcck.',
+    'kgbbbk.',
+    'knnnnk.',
+    '.kkkk..',
+  ])
+  for (let x = 11; x < shoulder + 3; x++) {
+    const top = back(x) - 5
+    box(x, top, 1, 11, 'k')
+    if (x < 16 + reach) {
+      box(x, top + 1, 1, 9, 'j')
+      box(x, top + 1, 1, 2, 't')
+      continue
+    }
+    if (x === 16 + reach) continue
+    box(x, top + 1, 1, 9, 'w')
+    box(x, top + 8, 1, 2, 'g')
+    const sash = Math.min(6, x - 16 - reach)
+    box(x, top + sash, 1, 3, 'b')
+    box(x, top + sash, 1, 1, 'c')
+  }
+  stamp(26 + reach, y - 15 + Math.round(drop / 3), tuckedHead)
+  arm([shoulder, y], elbow, [28, 40])
+  stamp(26, 39, ['kssk...', 'kssfkk.', 'ksssssk', 'kaaassk', '.kkkkk.'])
+}
+
+function pullUp(rise) {
+  // The crossbar runs behind the face. At full flexion, the chin clears it.
+  for (const x of [1, 44]) {
+    box(x, 16, 3, 30, 'k')
+    box(x + 1, 17, 1, 28, 't')
+    box(x + 1, 19, 1, 10, 'g')
+  }
+  box(1, 16, 46, 4, 'k')
+  box(2, 17, 44, 1, 'g')
+  box(2, 18, 44, 1, 't')
+  const y = 22 - rise
+  for (const sign of [-1, 1]) {
+    const hand = 24 + sign * 15
+    const elbow = 24 + sign * (12 + Math.round(rise * 0.75))
+    arm([24 + sign * 8, y + 5], [elbow, 22 + Math.round(rise / 4)], [hand, 17])
+    stamp(hand - 3, 14, ['.kkkkk.', 'ksfsfsk', 'ksasask', 'ksssssk', 'kaaaask', '.kkakk.'])
+    // Fold the lower legs back so the shoes peek out behind the knees.
+    const knee = 24 + sign * 5
+    shoe(knee + sign * 3, y + 23, false, true)
+    stamp(knee - 3, y + 17, [
+      '.kkkk.',
+      'kasssk',
+      'kasssk',
+      'kasfsk',
+      'kasssk',
+      'kaaask',
+      '.kaak.',
+      '..kk..',
+    ])
+  }
+  stamp(15, y + 13, shorts)
+  jersey(24, y, false)
+  stamp(16, y - 13, heads.front)
+}
+
+pixels.fill(0, 0, width * 192 * 4)
+for (const [row, rep] of [pushUp, pullUp].entries()) {
+  for (const [frame, amount] of depth.entries()) {
+    origin = (row * 96 * width + frame * 96) * 4
+    rep(amount)
+  }
+}
+await sharp(pixels.subarray(0, width * 192 * 4), { raw: { width, height: 192, channels: 4 } })
+  .png({ palette: true, colours: 32, dither: 0 })
+  .toFile('public/sprites/arena/training-reps.png')
