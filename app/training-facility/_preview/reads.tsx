@@ -1,5 +1,4 @@
 import 'server-only'
-import { lookup } from 'node:dns/promises'
 import { cache } from 'react'
 import { connection } from 'next/server'
 import { isAdminRequest as checkAdmin } from '@/lib/auth/admin-session'
@@ -12,24 +11,37 @@ import { CARDIO_DEMO_DATA } from '@/constants/cardio-demo-fixture'
 import type { OtfData } from '@/types/otf'
 import type { WeightRoomAchievement, WeightRoomExercise } from '@/types/weight-room'
 
-// Paused staging projects lose their DNS record. Only preview renders may
-// substitute a sample, and only for a missing host. Permission failures,
-// empty reads, timeouts and genuine application errors retain their own UI.
-/** Whether this public preview is using samples because its staging host cannot resolve. */
+// Some hosts proxy DNS even for paused Supabase projects. Probe only the
+// configured staging API and never send a key, session or workout record.
+const STAGING_HOST = 'tztrsfefesacnbreerhp.supabase.co'
+
+/** Whether the preview should serve samples because the staging service is offline. */
 export const isTrainingPreviewOffline = cache(async () => {
-  if (process.env.VERCEL_ENV !== 'preview') return false
+  const environment = process.env.VERCEL_ENV
+  if (environment && environment !== 'preview') return false
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  if (!url) return false
+  if (!url || !URL.canParse(url)) return false
+  const { hostname, origin } = new URL(url)
+  // Allow isolated local tests to supply an explicitly unreachable host.
+  if (environment === 'preview' && hostname.endsWith('.invalid')) return true
+  if (hostname !== STAGING_HOST) return false
+
   await connection()
   try {
-    await lookup(new URL(url).hostname)
-    return false
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'ENOTFOUND'
+    const result = await fetch(origin + '/auth/v1/health', {
+      method: 'HEAD',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(850),
+      redirect: 'manual',
+    })
+    // The gateway may require a key. A 401 or 403 still proves it is up.
+    return result.status === 404 || result.status >= 500
+  } catch {
+    return true
   }
 })
 
-/** Explicitly mark sample numbers in standalone previews with no staging host. */
+/** Explicitly mark sample numbers in standalone previews while staging is unreachable. */
 export async function TrainingPreviewNotice() {
   if (!(await isTrainingPreviewOffline())) return null
   return (
