@@ -41,6 +41,8 @@ export interface GymSceneProps {
    * `cardio.json` import.
    */
   cardioData?: CardioData | null
+  /** Forward the empty-state preview request to stations that support it. */
+  preview?: '' | '?preview=demo'
 }
 
 /**
@@ -56,7 +58,7 @@ export interface GymSceneProps {
  * they render their painted placeholder values so the scene still reads
  * as a populated room before any Apple Health import has landed.
  */
-export function GymScene({ cardioData = null }: GymSceneProps = {}) {
+export function GymScene({ cardioData = null, preview = '' }: GymSceneProps = {}) {
   const hr = pickLatestRestingHr(cardioData, HR_SPARKLINE_LIMIT)
   const vo2 = pickLatestVo2max(cardioData, VO2_TREND_LIMIT)
   const weekly = deriveWeeklyCardioTotals(cardioData)
@@ -82,7 +84,7 @@ export function GymScene({ cardioData = null }: GymSceneProps = {}) {
         lane lines.
       */}
       <Link
-        href="/training-facility/gym/track"
+        href={`/training-facility/gym/track${preview}`}
         aria-label="Open the track detail view"
         className="group focus:outline-none"
       >
@@ -115,6 +117,7 @@ export function GymScene({ cardioData = null }: GymSceneProps = {}) {
       <HrMonitor bpm={hr?.bpm} sparkline={hr?.series} />
       <Vo2MaxWhiteboard value={vo2?.value} trend={vo2?.series} />
       <WallScoreboard
+        preview={preview}
         sessions={weekly?.sessions}
         durationLabel={weekly?.durationLabel}
         milesLabel={weekly?.milesLabel}
@@ -127,7 +130,7 @@ export function GymScene({ cardioData = null }: GymSceneProps = {}) {
         (y≈870), wide enough to cover the cast shadow on both ends.
       */}
       <Link
-        href="/training-facility/gym/treadmill"
+        href={`/training-facility/gym/treadmill${preview}`}
         aria-label="Open the treadmill detail view"
         className="group focus:outline-none"
       >
@@ -169,7 +172,7 @@ export function GymScene({ cardioData = null }: GymSceneProps = {}) {
         scene stays clean.
       */}
       <Link
-        href="/training-facility/gym/stair"
+        href={`/training-facility/gym/stair${preview}`}
         aria-label="Open the stair climber detail view"
         className="group focus:outline-none"
       >
@@ -301,7 +304,7 @@ export function GymScene({ cardioData = null }: GymSceneProps = {}) {
         />
       </Link>
 
-      <DoorToCombine />
+      <DoorToCombine preview={preview} />
     </svg>
   )
 }

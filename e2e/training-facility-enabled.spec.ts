@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+import { waitForHydration } from './helpers/admin'
 import { bypassHomeIntro } from './helpers/intro'
 
 /**
@@ -17,7 +18,7 @@ test.describe('training facility — gym and weight room published', () => {
     await bypassHomeIntro(page)
   })
 
-  test('renders the tracking hub with a card per live area', async ({ page }) => {
+  test('renders the tracking hub with a station per live area', async ({ page }) => {
     await page.goto('/training-facility/tracking')
 
     await expect(page.getByRole('heading', { name: /everything i train, logged/i })).toBeVisible()
@@ -31,19 +32,74 @@ test.describe('training facility — gym and weight room published', () => {
     )
   })
 
+  test('the practice log updates both rings and discards all sets on close', async ({ page }) => {
+    const writes: string[] = []
+    page.on('request', request => {
+      if (request.url().includes('/api/') && request.method() !== 'GET') writes.push(request.url())
+    })
+    await page.goto('/training-facility/tracking')
+    await waitForHydration(page, 'a[data-selected=true]')
+    await page.locator('a[data-art=history]').focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(page.locator('a[data-selected=true]')).toHaveAccessibleName('OrangeTheory')
+    const open = page.getByRole('button', { name: 'Try a set' })
+    await open.click()
+    const demo = page.getByRole('dialog', { name: 'Try a set' })
+    await demo.getByTestId('quick-log-pushups-10').click()
+    await expect(demo.getByText('10 / 25', { exact: true })).toBeVisible()
+    await demo.getByRole('button', { name: 'Pull-ups', exact: true }).click()
+    await demo.getByTestId('quick-log-pullups-10').click()
+    await expect(demo.getByRole('status')).toContainText('Goal reached')
+    await demo.getByRole('button', { name: 'Undo' }).click()
+    await expect(demo.getByText('0 / 10', { exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(open).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(demo.getByText('0 / 25', { exact: true })).toBeVisible()
+    await demo.getByRole('button', { name: 'Close practice log' }).click()
+    await expect(open).toBeFocused()
+    await page.getByRole('button', { name: 'Info', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: 'Under the hood' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    expect(writes).toEqual([])
+  })
+
   test('renders the gym scene without a door into the dark combine', async ({ page }) => {
     await page.goto('/training-facility/gym')
-    // Heading is visually hidden in the scene-first layout (#197) but
-    // remains in the DOM for screen readers + this assertion.
-    await expect(page.getByRole('heading', { name: /^the gym$/i })).toBeAttached()
-    // The Combine is dark, so its door must not be painted on the wall.
-    await expect(page.getByRole('link', { name: /into the combine/i })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: /^the gym$/i })).toBeVisible()
+    await expect(page.getByRole('img', { name: /^the gym/i })).toBeVisible()
+    await expect(page.getByRole('link', { name: /home court/i })).toHaveAttribute('href', '/')
+    await expect(page.getByRole('link', { name: /^← tracking$/i })).toHaveAttribute(
+      'href',
+      '/training-facility/tracking'
+    )
+    // This catches the SVG door and the HTML station link, even when visually hidden.
+    await expect(page.locator('a[href^="/training-facility/combine"]')).toHaveCount(0)
+
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.goto('/training-facility/gym?preview=demo')
+    const stations = page.getByRole('navigation', { name: 'Gym stations' })
+    await expect(stations.getByRole('link')).toHaveCount(6)
+    for (const [name, path] of [
+      ['Overview', 'overview?preview=demo'],
+      ['Track', 'track?preview=demo'],
+      ['Treadmill', 'treadmill?preview=demo'],
+      ['Stairs', 'stair?preview=demo'],
+      ['OrangeTheory', 'otf'],
+      ['Zones', 'zones'],
+    ]) {
+      const station = stations.getByRole('link', { name, exact: true })
+      await expect(station).toHaveAttribute('href', `/training-facility/gym/${path}`)
+      if (path.includes('?preview=demo')) {
+        await expect(page.locator(`svg a[href="/training-facility/gym/${path}"]`)).toHaveCount(1)
+      }
+      await station.click({ trial: true })
+      expect((await station.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    }
   })
 
   test('renders the weight room Today View when reached directly', async ({ page }) => {
     await page.goto('/training-facility/weight-room')
-    // Heading is visually hidden in the scene-first layout (#197) but
-    // remains in the DOM for screen readers + this assertion.
     await expect(page.getByRole('heading', { name: /^today$/i })).toBeAttached()
     // Sub-nav presence (#82) — assertions on individual pills proved
     // flaky on CI even with href-only checks (the Today client

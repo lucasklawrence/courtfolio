@@ -396,6 +396,8 @@ export function Vo2MaxWhiteboard({ value, trend }: Vo2MaxWhiteboardProps = {}) {
 
 /** Props for {@link WallScoreboard}. */
 export interface WallScoreboardProps {
+  /** Forward the sample request to the overview when present. */
+  preview?: '' | '?preview=demo'
   /** Sessions logged in the rolling-7-day window. Falls back to a placeholder when omitted. */
   sessions?: number
   /** Total duration in the window, formatted `H:MM`. Falls back to a placeholder when omitted. */
@@ -424,7 +426,12 @@ const WALL_FALLBACK = {
  * All three values default to placeholders so the static scene reads as a
  * populated room when `cardio.json` doesn't exist yet.
  */
-export function WallScoreboard({ sessions, durationLabel, milesLabel }: WallScoreboardProps = {}) {
+export function WallScoreboard({
+  sessions,
+  durationLabel,
+  milesLabel,
+  preview = '',
+}: WallScoreboardProps = {}) {
   const stats: Array<{ label: string; value: string }> = [
     { label: 'sessions', value: String(sessions ?? WALL_FALLBACK.sessions) },
     { label: 'time', value: durationLabel ?? WALL_FALLBACK.durationLabel },
@@ -433,7 +440,7 @@ export function WallScoreboard({ sessions, durationLabel, milesLabel }: WallScor
 
   return (
     <Link
-      href="/training-facility/gym/overview"
+      href={`/training-facility/gym/overview${preview}`}
       aria-label="Open the all-cardio overview / stats wall"
       className="group focus:outline-none"
     >
@@ -725,12 +732,17 @@ export function BenchWithTablet() {
  * now, so it can be published while the Combine is still being designed —
  * and a painted, signposted door into a 404 is worse than a blank wall.
  */
-export function DoorToCombine() {
+export function DoorToCombine({
+  preview = '',
+}: {
+  /** Forward the sample request to the Combine when present. */
+  preview?: '' | '?preview=demo'
+} = {}) {
   if (!isTrainingFacilityEnabled()) return null
 
   return (
     <SceneDoor
-      href="/training-facility/combine"
+      href={`/training-facility/combine${preview}`}
       ariaLabel="Walk through the back door into The Combine"
       signText="→ the combine"
       x={1300}
