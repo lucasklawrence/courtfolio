@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link, { useLinkStatus } from 'next/link'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { RoomFrame } from '@/components/court/RoomFrame'
 import { RoomWalker, useRoomKeys } from '@/components/court/RoomControls'
@@ -59,6 +59,15 @@ function destinations({ tracking, gym, weights }: Props): Door[] {
       open: true,
     },
   ]
+}
+
+function Opening() {
+  const { pending } = useLinkStatus()
+  return pending ? (
+    <span role="status" className={styles.opening} data-pending="true">
+      Loading…
+    </span>
+  ) : null
 }
 
 type Panel = 'practice' | 'info'
@@ -265,6 +274,7 @@ export function TrainingHall(props: Props) {
                     aria-label={door.name}
                   >
                     {art}
+                    <Opening />
                   </Link>
                 ) : (
                   <button
@@ -316,7 +326,10 @@ export function TrainingHall(props: Props) {
             aria-label="Open selected station"
             aria-keyshortcuts="Enter"
           >
-            <kbd>Enter</kbd> Open
+            <span>
+              <kbd>Enter</kbd> Open
+            </span>
+            <Opening />
           </Link>
         </div>
         {panel && <HallDialog panel={panel} close={() => setPanel(null)} />}

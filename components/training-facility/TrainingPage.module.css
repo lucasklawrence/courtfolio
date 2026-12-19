@@ -1,0 +1,303 @@
+.page {
+  --ink: #181227;
+  --cream: #fff1be;
+  --gold: #ffce58;
+  --display: var(--font-arcade), monospace;
+  --accent: #80e7da;
+  --pad: max(16px, (100% - 1060px) / 2);
+  min-height: 100dvh;
+  color: var(--cream);
+  background-color: var(--ink);
+  font-family: var(--font-geist-sans), sans-serif;
+}
+.page[data-station='trophy'] {
+  --accent: var(--gold);
+}
+.page[data-station='otf'] {
+  --accent: #ff985f;
+}
+.page[data-station='history'] {
+  --accent: #85d6ff;
+}
+.page :is(a, button:enabled) {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.page :is(a, button, select, input):focus-visible {
+  outline: 3px solid #fff3bb;
+  outline-offset: 3px;
+}
+.exits {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #1c1830;
+  padding: max(env(safe-area-inset-top), 3px) var(--pad) 3px;
+}
+.exits a,
+.navigation a,
+.back a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cream);
+  font: 400 clamp(20px, 3vw, 25px)/1 var(--display);
+  letter-spacing: normal;
+  text-transform: uppercase;
+}
+.exits a:hover,
+.back a:hover {
+  color: var(--gold);
+}
+.banner {
+  background: #281930 url('/sprites/arena/training-skyline.png') center / auto 100% repeat-x;
+  image-rendering: pixelated;
+  border-block: 3px solid #da7840;
+}
+.marquee {
+  min-height: clamp(95px, 13vw, 156px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px var(--pad);
+  gap: 14px;
+  background: linear-gradient(90deg, #18112b50, transparent);
+}
+.sign {
+  min-width: 0;
+  padding: 7px clamp(10px, 2vw, 24px) 9px;
+  background: #1c162f;
+  box-shadow:
+    0 0 0 4px #130d21,
+    0 6px 0 3px #25152d;
+  border: 3px solid var(--accent);
+  text-transform: uppercase;
+  font: 400 clamp(17px, 2vw, 24px)/1 var(--display);
+  text-shadow: 0 3px #110b20;
+}
+.sign > span {
+  color: var(--accent);
+}
+.sign h1 {
+  font: 400 clamp(31px, 6.9vw, 70px)/0.9 var(--display);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.gear {
+  flex: 0 0 clamp(78px, 23vw, 178px);
+  aspect-ratio: 4 / 3;
+  background: center / contain no-repeat;
+  align-self: flex-end;
+  filter: drop-shadow(0 4px 0 #150d28);
+}
+.inner {
+  padding: 14px var(--pad) max(60px, env(safe-area-inset-bottom));
+}
+.navigation,
+.navigation nav {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.navigation nav {
+  width: 100%;
+}
+.navigation a {
+  flex: 1 1 auto;
+  min-width: 44px;
+  background: #302642;
+  border-radius: 0;
+  border: 2px solid #675371;
+  box-shadow: inset 0 -4px #21182f;
+  padding: 0 7px;
+  font-size: clamp(18px, 5vw, 24px);
+}
+.navigation a:is([aria-current='page'], :hover, :focus-visible) {
+  color: var(--ink);
+  background: var(--gold);
+  border-color: var(--cream);
+  box-shadow: inset 0 -4px #b4502a;
+}
+.back {
+  margin-top: 8px;
+}
+.back a {
+  font-size: 20px;
+  color: var(--accent);
+}
+.caption {
+  max-width: 72ch;
+  font-size: clamp(14px, 1.9vw, 17px);
+  line-height: 1.5;
+  color: #eadacb;
+  margin-top: 16px;
+  text-wrap: pretty;
+}
+.body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-top: 18px;
+  color: #fff3dc;
+}
+.body > *,
+.body :where(section, article, div, dl) > :where(section, article, dl) {
+  min-width: 0;
+}
+.body > :first-child {
+  margin-top: 0;
+}
+.body > :is(section, div)[class*='mt-'] {
+  margin-top: 20px;
+}
+.body > :is(section, div)[class*='mt-']:first-child {
+  margin-top: 0;
+}
+/* Legacy chart panels keep their own data colors and unclipped horizontal scroll. */
+.body :where(section, div, article, dl, aside, li)[class*='rounded-'][class*='border-white/10'] {
+  border-radius: 0;
+  border-color: #554468;
+  border-width: 2px;
+  box-shadow: 0 4px #0e091a;
+}
+.body :is(h2, h3)[class*='tracking-'] {
+  color: var(--accent);
+  font: 400 clamp(21px, 3.4vw, 30px)/1.05 var(--display);
+  text-transform: uppercase;
+  letter-spacing: normal;
+}
+.body [class*='bg-[#f5f1e6]'] {
+  --accent: #492645;
+  border-top-color: #ffae47;
+  background: #fff0cc;
+  min-width: 0;
+}
+.body [class*='bg-[#f5f1e6]'] :is(h2, h3) {
+  color: #492645;
+}
+.body [class*='bg-[#f5f1e6]'] p {
+  text-wrap: pretty;
+}
+.body [role='radiogroup'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.body [role='radio'] {
+  min-width: 44px;
+  padding: 0 10px;
+  color: var(--cream);
+  border: 2px solid #615475;
+  background: #312845;
+  box-shadow: inset 0 -3px #1e182b;
+  font: 400 22px/1 var(--display);
+  letter-spacing: normal;
+}
+.body [role='radio'][aria-checked='true'] {
+  color: var(--ink);
+  background: var(--gold);
+  border-color: #fff0bf;
+  box-shadow: inset 0 -4px #ba5526;
+}
+.body input[type='date'] {
+  border-radius: 0;
+  border: 2px solid #614d6c;
+  min-height: 44px;
+  color-scheme: dark;
+}
+.body :where(button, a)[class*='rounded-full'] {
+  border-radius: 0;
+  min-height: 44px;
+}
+.body a[class*='rounded-full'] {
+  display: inline-flex;
+  align-items: center;
+}
+@media (max-width: 590px) {
+  .page[data-station='gym'] .body section:has(> article > h3),
+  .page[data-station='gym'] .body dl:has(> div > h3) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .page[data-station='gym'] .body section:has(> article > h3) > article,
+  .page[data-station='gym'] .body dl:has(> div > h3) > div {
+    padding: 10px;
+    overflow-wrap: anywhere;
+  }
+  .body article p:has(> span) {
+    flex-wrap: wrap;
+  }
+  .body [class*='bg-[#f5f1e6]'] {
+    padding: 12px;
+  }
+  .body [role='radiogroup'] {
+    width: 100%;
+  }
+  .body [role='radio'] {
+    flex: 1 1 auto;
+  }
+  .navigation nav a {
+    flex-basis: 30%;
+    padding-inline: 0;
+  }
+  .navigation nav:has(a:nth-child(6)) a {
+    flex-basis: 22%;
+  }
+  .body :is(select, input) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .inner {
+    padding-top: 10px;
+  }
+  .caption {
+    margin-top: 12px;
+  }
+  .body {
+    margin-top: 12px;
+  }
+  .marquee {
+    gap: 8px;
+  }
+  .sign {
+    font-size: 17px;
+  }
+}
+@media (max-width: 359px) {
+  .sign h1 {
+    font-size: 27px;
+  }
+  .gear {
+    flex-basis: 64px;
+  }
+}
+/* Keep the five public stations in one row and leave space for daily totals. */
+@media (max-width: 590px) {
+  .page[data-station='history'] .caption {
+    margin-top: 8px;
+    font-size: 13px;
+  }
+  .page[data-station='history'] .marquee {
+    min-height: 78px;
+  }
+  .page .navigation nav:has(a:nth-child(5):last-child) a {
+    flex-basis: auto;
+    min-width: 44px;
+    font-size: clamp(15px, 4.6vw, 20px);
+  }
+}
+@media (min-width: 1024px) and (pointer: fine) {
+  .body button[role='radio'],
+  .body input[type='date'] {
+    min-height: 36px;
+  }
+}

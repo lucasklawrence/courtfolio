@@ -370,3 +370,27 @@
     min-height: 26%;
   }
 }
+.opening {
+  display: block;
+  color: var(--cream);
+  background: #1c1830;
+  font: 400 clamp(18px, 3.4vw, 30px)/1 var(--display);
+  text-transform: uppercase;
+}
+.door .opening {
+  position: absolute;
+  inset: 35% 6% 7%;
+  display: grid;
+  place-items: center;
+  background: #171125e6;
+  border-bottom: 3px solid var(--gold);
+  font-size: clamp(15px, 3cqw, 32px);
+}
+.enter:has(.opening) > span:first-child {
+  display: none;
+}
+.enter .opening {
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}
