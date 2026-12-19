@@ -66,14 +66,14 @@ export function VariantBreakdown({ sets, goal }: VariantBreakdownProps): JSX.Ele
       aria-label={`${exerciseLabel(goal)} variant breakdown`}
       className="mt-5 border-t border-white/10 pt-4"
     >
-      <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.22em] text-[#e8d5be]/60">
+      <p className="mb-3 font-mono text-xs uppercase text-[#d7ccdf]">
         Variant breakdown · all-time
       </p>
 
       <div
         role="img"
         aria-label={`${exerciseLabel(goal)} by variant: ${summary}`}
-        className="flex h-3 w-full overflow-hidden rounded-full bg-black/30"
+        className="flex h-3 w-full overflow-hidden bg-black/30"
       >
         {slices.map((slice, i) => (
           <span
@@ -93,7 +93,7 @@ export function VariantBreakdown({ sets, goal }: VariantBreakdownProps): JSX.Ele
           <li
             key={slice.variant ?? UNSPECIFIED_LABEL}
             data-testid={`variant-breakdown-${goal.exercise}-${slice.variant ?? UNSPECIFIED_LABEL}`}
-            className="flex items-baseline gap-2 font-mono text-[11px]"
+            className="flex min-w-0 flex-wrap items-baseline gap-2 font-mono text-xs"
           >
             <span
               aria-hidden="true"
@@ -103,8 +103,10 @@ export function VariantBreakdown({ sets, goal }: VariantBreakdownProps): JSX.Ele
                 opacity: slice.variant === null ? 1 : opacityForRank(i),
               }}
             />
-            <span className="uppercase tracking-[0.16em] text-[#f7ead9]">{sliceLabel(slice)}</span>
-            <span className="tabular-nums text-[#e8d5be]/60">
+            <span className="uppercase text-[#f7ead9] [overflow-wrap:anywhere]">
+              {sliceLabel(slice)}
+            </span>
+            <span className="tabular-nums text-[#d7ccdf]">
               {slice.reps} · {Math.round(slice.share * 100)}%
             </span>
           </li>

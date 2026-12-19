@@ -1,20 +1,20 @@
+import {
+  isAdminRequest,
+  getWeightRoomDataServer,
+  getWeightRoomExercisesServer,
+  getWeightRoomWorkoutsServer,
+  TrainingPreviewNotice,
+} from '@/app/training-facility/_preview/reads'
 import type { JSX } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import { BackToCourtButton } from '@/components/common/BackToCourtButton'
-import { FacilityBackLink } from '@/components/training-facility/FacilityBackLink'
+import { TrainingPage } from '@/components/training-facility/TrainingPage'
 import { PreviewModeBadge } from '@/components/training-facility/shared/PreviewModeBadge'
 import { ExerciseProgressionPanel } from '@/components/training-facility/weight-room/ExerciseProgressionPanel'
 import { ThenVsNowPanel } from '@/components/training-facility/weight-room/ThenVsNowPanel'
 import { WeightRoomSubNav } from '@/components/training-facility/weight-room/WeightRoomSubNav'
 import { buildWeightRoomDemoData, buildWorkoutDemoData } from '@/constants/weight-room-demo-fixture'
-import { isAdminRequest } from '@/lib/auth/admin-session'
-import {
-  getWeightRoomDataServer,
-  getWeightRoomExercisesServer,
-  getWeightRoomWorkoutsServer,
-} from '@/lib/data/weight-room-server'
 import { isWeightRoomEnabled } from '@/lib/feature-flags'
 import {
   buildEraComparison,
@@ -121,77 +121,52 @@ export default async function WeightRoomExercisePage({
   const goalColor = goal?.color
 
   return (
-    <div className="relative min-h-svh overflow-hidden bg-[#120d0a] text-[#f7ead9]">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(248,214,170,0.16),transparent_30%),linear-gradient(180deg,#241811_0%,#120d0a_55%,#0b0806_100%)]"
-      />
+    <TrainingPage
+      title={displayName}
+      art="weights"
+      subtitle="My top set, estimated max and rep count for each day I trained this movement."
+      navigation={<WeightRoomSubNav active="exercises" isAdmin={isAdmin} />}
+      breadcrumb={
+        <Link href={isPreviewMode ? `${HISTORY_ROUTE}?preview=demo` : HISTORY_ROUTE}>History</Link>
+      }
+    >
+      <TrainingPreviewNotice />
 
-      <div className="relative z-10 mx-auto flex min-h-svh w-full max-w-5xl flex-col px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <BackToCourtButton />
-          <FacilityBackLink />
+      {isPreviewMode ? (
+        <div className="mt-6">
+          <PreviewModeBadge description="This movement’s history is illustrative — not Lucas’s real training log." />
         </div>
+      ) : null}
 
-        <header className="mt-12">
-          <p className="font-mono text-[11px] uppercase tracking-[0.32em] text-amber-300/80">
-            Weight Room ·{' '}
-            {/* Keeps the preview alive on the way back — without the param the
-                read is empty again and the demo vanishes mid-tour. */}
-            <Link
-              href={isPreviewMode ? `${HISTORY_ROUTE}?preview=demo` : HISTORY_ROUTE}
-              className="touch-target underline-offset-4 hover:underline"
-            >
-              History
-            </Link>
+      <div className="mt-8 pb-16">
+        {progression === null ? (
+          <p
+            data-testid="exercise-progression-empty"
+            className="rounded-[1.2rem] border border-white/10 bg-white/5 p-6 text-center text-sm text-[#e8d5be]/70"
+          >
+            No {displayName} sets logged yet. This movement is on the roster; the trend starts at
+            its first recorded set.
           </p>
-          <h1 className="mt-2 text-3xl font-black uppercase tracking-[0.06em] text-[#fff7ec] sm:text-5xl">
-            {displayName}
-          </h1>
-          <p className="mt-3 max-w-xl text-sm leading-7 text-[#e8d5be] sm:text-base">
-            One movement over time — the heaviest set of each training day, what it implies about a
-            one-rep max, and how many reps went into a single set. Loose sets and recorded sessions
-            count the same; the day is the unit.
-          </p>
-          <WeightRoomSubNav active="exercises" className="mt-5" isAdmin={isAdmin} />
-        </header>
-
-        {isPreviewMode ? (
-          <div className="mt-6">
-            <PreviewModeBadge description="This movement’s history is illustrative — not Lucas’s real training log." />
-          </div>
-        ) : null}
-
-        <div className="mt-8 pb-16">
-          {progression === null ? (
-            <p
-              data-testid="exercise-progression-empty"
-              className="rounded-[1.2rem] border border-white/10 bg-white/5 p-6 text-center text-sm text-[#e8d5be]/70"
-            >
-              No {displayName} sets logged yet. This movement is on the roster; the trend starts at
-              its first recorded set.
-            </p>
-          ) : (
-            <div className="flex flex-col gap-8">
-              {eraComparison === null ? null : (
-                <ThenVsNowPanel
-                  comparison={eraComparison}
-                  displayName={displayName}
-                  earlierEraImported={eraIsImported(eraComparison.then, exercise, sets)}
-                  currentEraImported={eraIsImported(eraComparison.now, exercise, sets)}
-                  laterEraIsCurrent={isCurrentEra(eraComparison.now, latestDay)}
-                />
-              )}
-              <ExerciseProgressionPanel
-                progression={progression}
+        ) : (
+          <div className="flex flex-col gap-8">
+            {eraComparison === null ? null : (
+              <ThenVsNowPanel
+                comparison={eraComparison}
                 displayName={displayName}
-                coverage={coverage}
-                {...(goalColor === undefined ? {} : { accentColor: goalColor })}
+                earlierEraImported={eraIsImported(eraComparison.then, exercise, sets)}
+                currentEraImported={eraIsImported(eraComparison.now, exercise, sets)}
+                laterEraIsCurrent={isCurrentEra(eraComparison.now, latestDay)}
               />
-            </div>
-          )}
-        </div>
+            )}
+            <ExerciseProgressionPanel
+              progression={progression}
+              displayName={displayName}
+              coverage={coverage}
+              {...(goalColor === undefined ? {} : { accentColor: goalColor })}
+            />
+          </div>
+        )}
       </div>
-    </div>
+    </TrainingPage>
   )
 }

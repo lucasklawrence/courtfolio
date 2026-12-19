@@ -79,14 +79,9 @@ export function ExerciseFilterChips({
   }
 
   return (
-    <div className="mt-8 flex flex-wrap items-center gap-2" data-testid="exercise-filter">
-      <span
-        id="exercise-filter-label"
-        className="font-mono text-[10px] uppercase tracking-[0.28em] text-amber-300/70"
-      >
-        Show
-      </span>
-      <nav aria-labelledby="exercise-filter-label" className="flex flex-wrap gap-2">
+    <div data-testid="exercise-filter">
+      <span id="exercise-filter-label">Show</span>
+      <nav aria-labelledby="exercise-filter-label" className="flex flex-wrap gap-1.5">
         {exercises.map(({ exercise, displayName, color, isFocus }) => {
           const isOn = selectedSet.has(exercise)
           return (
@@ -98,12 +93,17 @@ export function ExerciseFilterChips({
               data-selected={isOn}
               aria-label={`${isOn ? 'Hide' : 'Show'} ${displayName ?? exercise}`}
               className={`${CHIP_BASE_CLASS} ${
-                isOn ? 'border-transparent text-[#0a0a0a]' : CHIP_INACTIVE_CLASS
+                isOn ? 'border-[#a093bd] bg-[#45385f] text-white' : CHIP_INACTIVE_CLASS
               }`}
-              style={isOn ? { backgroundColor: color } : undefined}
+              style={isOn ? { borderInlineStart: '6px solid ' + color } : undefined}
             >
+              {isOn && (
+                <span aria-hidden="true" className="mr-1 text-base text-[#75e5c7]">
+                  ✓
+                </span>
+              )}
               {displayName ?? exercise}
-              {isFocus ? <span className="ml-1.5 opacity-70">GTG</span> : null}
+              {isFocus ? <span className="ml-1.5 text-sm text-[#d5c9e6]">GTG</span> : null}
             </Link>
           )
         })}
@@ -113,7 +113,7 @@ export function ExerciseFilterChips({
           href={buildHref(null, pathname, carryParams)}
           scroll={false}
           data-testid="exercise-chip-reset"
-          className="touch-target font-mono text-[10px] uppercase tracking-[0.2em] text-white/45 underline underline-offset-4 hover:text-white/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+          className="touch-target inline-flex min-h-11 items-center underline underline-offset-4 hover:text-white"
         >
           show all
         </Link>

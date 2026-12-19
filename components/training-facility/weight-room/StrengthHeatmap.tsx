@@ -81,10 +81,10 @@ const MONTH_LABEL_FONT_SIZE = 11
 const INTENSITY_OPACITY = [0, 0.28, 0.62, 1] as const
 
 /** Background fill for empty (0%) cells — sits on a dark card. */
-const EMPTY_CELL_FILL = 'rgba(247, 234, 217, 0.07)'
+const EMPTY_CELL_FILL = '#383149'
 
 /** Soft cream label color matching the Weight Room dark surface. */
-const LABEL_FILL = 'rgba(247, 234, 217, 0.55)'
+const LABEL_FILL = '#d6c9d6'
 
 /**
  * Calendar heatmap of one exercise's daily rep totals as a percentage
@@ -210,8 +210,6 @@ export function StrengthHeatmap({
                 y={rowIdx * cellSize}
                 width={cellInner}
                 height={cellInner}
-                rx={2}
-                ry={2}
                 fill={isEmpty ? EMPTY_CELL_FILL : goal.color}
                 fillOpacity={isEmpty ? 1 : INTENSITY_OPACITY[level]}
               >
@@ -253,8 +251,6 @@ export function StrengthHeatmap({
               y={-9}
               width={cellInner}
               height={cellInner}
-              rx={2}
-              ry={2}
               fill={empty ? EMPTY_CELL_FILL : goal.color}
               fillOpacity={empty ? 1 : opacity}
             />
