@@ -12,7 +12,7 @@ import {
 } from '@/lib/training-facility/cardio-shared'
 import { ACTIVITY_VISUALS } from '@/lib/training-facility/all-cardio'
 import { METERS_PER_MILE } from '@/lib/training-facility/running'
-import { BackToCourtButton } from '@/components/common/BackToCourtButton'
+import { TrainingPage } from '@/components/training-facility/TrainingPage'
 import { RoughLine } from '@/components/training-facility/shared/charts/RoughLine'
 import { chartPalette } from '@/components/training-facility/shared/charts/palette'
 import { defaultMargin } from '@/components/training-facility/shared/charts/types'
@@ -90,87 +90,61 @@ export function SessionDetailView({ session, samples }: SessionDetailViewProps):
   const maxHrLabel = typeof session.max_hr === 'number' ? `${Math.round(session.max_hr)} BPM` : '—'
 
   return (
-    <div className="relative min-h-svh overflow-hidden bg-[#120d0a] text-[#f7ead9]">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.08),transparent_28%),linear-gradient(180deg,#241811_0%,#120d0a_52%,#0b0806_100%)]"
-      />
+    <TrainingPage
+      title={visual.label}
+      art="gym"
+      subtitle={dateLabel}
+      navigation={<Link href="/training-facility/gym/overview">← All cardio</Link>}
+    >
+      <dl className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Duration" value={durationLabel} />
+        <Stat label="Distance" value={distanceLabel} />
+        <Stat label="Avg HR" value={avgHrLabel} />
+        <Stat label="Max HR" value={maxHrLabel} />
+      </dl>
 
-      <div className="relative z-10 mx-auto flex min-h-svh w-full max-w-5xl flex-col px-6 py-8 sm:px-8 lg:px-12">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <BackToCourtButton />
-          <Link
-            href="/training-facility/gym/overview"
-            className="touch-target rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-white/80 transition hover:bg-white/10"
-          >
-            ← All cardio
-          </Link>
-        </div>
-
-        <header className="mt-12">
-          <div className="text-xs font-semibold uppercase tracking-[0.38em] text-white/60">
-            Session detail
-          </div>
-          <h1 className="mt-3 flex flex-wrap items-baseline gap-3 text-3xl font-black uppercase tracking-[0.06em] text-[#fff7ec] sm:text-4xl">
-            <span
-              aria-hidden="true"
-              className="inline-block h-3 w-3 rounded-full"
-              style={{ backgroundColor: visual.color }}
-            />
-            {visual.label} — {dateLabel}
-          </h1>
-        </header>
-
-        <dl className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Stat label="Duration" value={durationLabel} />
-          <Stat label="Distance" value={distanceLabel} />
-          <Stat label="Avg HR" value={avgHrLabel} />
-          <Stat label="Max HR" value={maxHrLabel} />
-        </dl>
-
-        <ChartCard
-          title="Heart-rate curve"
-          helper="One sample every ~5s during the workout. Time runs left → right; gaps in the line mean the watch dropped readings."
-        >
-          <div ref={curveSizerRef}>
-            {curve.length === 0 ? (
-              <EmptyHrCurve width={curveWidth} />
-            ) : (
-              <RoughLine
-                data={curve}
-                x={d => d.tSeconds}
-                y={d => d.bpm}
-                width={curveWidth}
-                height={CURVE_HEIGHT}
-                margin={defaultMargin}
-                fontFamily={FONT_FAMILY}
-                axisColor={chartPalette.inkBlack}
-                showDots={false}
-                stroke={chartPalette.rimOrange}
-                xLabel="Time"
-                yLabel="BPM"
-                xTickFormat={formatCurveTime}
-                ariaLabel={`Heart-rate curve for ${visual.label} session on ${dateLabel}`}
-              />
-            )}
-          </div>
-        </ChartCard>
-
-        <ChartCard
-          title="Time in zone"
-          helper="Same Z1–Z5 breakdown as the dashboard — scoped to this single session."
-        >
-          <div ref={zoneSizerRef}>
-            <HrZoneBars
-              buckets={buckets}
-              width={zoneWidth}
-              height={ZONE_HEIGHT}
+      <ChartCard
+        title="Heart-rate curve"
+        helper="One sample every ~5s during the workout. Time runs left → right; gaps in the line mean the watch dropped readings."
+      >
+        <div ref={curveSizerRef}>
+          {curve.length === 0 ? (
+            <EmptyHrCurve width={curveWidth} />
+          ) : (
+            <RoughLine
+              data={curve}
+              x={d => d.tSeconds}
+              y={d => d.bpm}
+              width={curveWidth}
+              height={CURVE_HEIGHT}
+              margin={defaultMargin}
               fontFamily={FONT_FAMILY}
+              axisColor={chartPalette.inkBlack}
+              showDots={false}
+              stroke={chartPalette.rimOrange}
+              xLabel="Time"
+              yLabel="BPM"
+              xTickFormat={formatCurveTime}
+              ariaLabel={`Heart-rate curve for ${visual.label} session on ${dateLabel}`}
             />
-          </div>
-        </ChartCard>
-      </div>
-    </div>
+          )}
+        </div>
+      </ChartCard>
+
+      <ChartCard
+        title="Time in zone"
+        helper="Same Z1–Z5 breakdown as the dashboard — scoped to this single session."
+      >
+        <div ref={zoneSizerRef}>
+          <HrZoneBars
+            buckets={buckets}
+            width={zoneWidth}
+            height={ZONE_HEIGHT}
+            fontFamily={FONT_FAMILY}
+          />
+        </div>
+      </ChartCard>
+    </TrainingPage>
   )
 }
 

@@ -1,3 +1,4 @@
+import { getCardioDataServer, TrainingPreviewNotice } from '@/app/training-facility/_preview/reads'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
@@ -8,7 +9,6 @@ import { GymScene } from '@/components/training-facility/scenes/GymScene'
 import { PreviewModeBadge } from '@/components/training-facility/shared/PreviewModeBadge'
 import { PreviewWithSampleDataButton } from '@/components/training-facility/shared/PreviewWithSampleDataButton'
 import { CARDIO_DEMO_DATA } from '@/constants/cardio-demo-fixture'
-import { getCardioDataServer } from '@/lib/data/cardio-server'
 import { isGymEnabled, isTrainingFacilityEnabled } from '@/lib/feature-flags'
 // Server component — must import the predicate from the non-`'use client'`
 // module. The same predicate is re-exported from `use-cardio-preview.ts`
@@ -65,8 +65,8 @@ export default async function TrainingFacilityGymPage({ searchParams }: PageProp
           <FacilityBackLink />
         </div>
       </header>
-
       <div className={styles.floor}>
+        <TrainingPreviewNotice />
         {isPreviewMode && (
           <div className={styles.notice}>
             <PreviewModeBadge description="The gym wall shows sample cardio numbers." />

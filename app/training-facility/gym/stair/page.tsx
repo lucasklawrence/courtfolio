@@ -1,8 +1,8 @@
+import { getCardioDataServer, TrainingPreviewNotice } from '@/app/training-facility/_preview/reads'
 import { Suspense, type JSX } from 'react'
 import { notFound } from 'next/navigation'
 
 import { StairDetailView } from '@/components/training-facility/gym/StairDetailView'
-import { getCardioDataServer } from '@/lib/data/cardio-server'
 import { firstRejectionMessage, settledOr } from '@/lib/data/settled'
 import { isGymEnabled } from '@/lib/feature-flags'
 
@@ -32,11 +32,14 @@ export default async function TrainingFacilityGymStairPage(): Promise<JSX.Elemen
   const [cardioResult] = await Promise.allSettled([getCardioDataServer()])
 
   return (
-    <Suspense fallback={null}>
-      <StairDetailView
-        cardio={settledOr(cardioResult, null)}
-        loadError={firstRejectionMessage(cardioResult)}
-      />
-    </Suspense>
+    <>
+      <TrainingPreviewNotice />
+      <Suspense fallback={null}>
+        <StairDetailView
+          cardio={settledOr(cardioResult, null)}
+          loadError={firstRejectionMessage(cardioResult)}
+        />
+      </Suspense>
+    </>
   )
 }

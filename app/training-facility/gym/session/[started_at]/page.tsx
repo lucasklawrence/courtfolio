@@ -1,7 +1,7 @@
+import { getCardioSession, TrainingPreviewNotice } from '@/app/training-facility/_preview/reads'
 import { notFound } from 'next/navigation'
 
 import { isGymEnabled } from '@/lib/feature-flags'
-import { getCardioSession } from '@/lib/data/cardio-server'
 import { SessionDetailView } from '@/components/training-facility/gym/SessionDetailView'
 
 /**
@@ -43,5 +43,10 @@ export default async function TrainingFacilityGymSessionPage({
   const detail = await getCardioSession(startedAt).catch(() => null)
   if (!detail) notFound()
 
-  return <SessionDetailView session={detail.session} samples={detail.samples} />
+  return (
+    <>
+      <TrainingPreviewNotice />
+      <SessionDetailView session={detail.session} samples={detail.samples} />
+    </>
+  )
 }

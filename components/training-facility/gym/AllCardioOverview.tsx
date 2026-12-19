@@ -34,7 +34,7 @@ import {
 } from '@/lib/training-facility/all-cardio'
 import { trainingLoadInRange, type TrainingLoadPoint } from '@/lib/training-facility/training-load'
 import { computeStreaks, type StreakResult } from '@/lib/training-facility/streaks'
-import { BackToCourtButton } from '@/components/common/BackToCourtButton'
+import { TrainingPage } from '@/components/training-facility/TrainingPage'
 import { HrZoneBars } from './HrZoneBars'
 import { ActivityLegend, AvgHrBarsByActivity } from './AvgHrBarsByActivity'
 import { SessionZoneStrip } from './SessionZoneStrip'
@@ -221,152 +221,125 @@ export function AllCardioOverview({
   )
 
   return (
-    <div className="relative min-h-svh overflow-hidden bg-[#120d0a] text-[#f7ead9]">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.08),transparent_28%),linear-gradient(180deg,#241811_0%,#120d0a_52%,#0b0806_100%)]"
-      />
+    <TrainingPage
+      title="All cardio"
+      art="gym"
+      subtitle="My runs, walks and stair sessions in one log."
+      navigation={<Link href="/training-facility/gym">← The Gym</Link>}
+    >
+      {isPreviewMode ? (
+        <div className="mt-6">
+          <PreviewModeBadge description="These cardio numbers are illustrative — not Lucas’s real Apple Health import." />
+        </div>
+      ) : null}
+      {showEmptyStateCta ? (
+        <div className="mt-6">
+          <PreviewWithSampleDataButton
+            href={previewHref}
+            headline="No cardio sessions logged yet"
+            description="Curious what the page looks like with data? Load a sample set to populate every chart and the activity-mix breakdown."
+          />
+        </div>
+      ) : null}
 
-      <div className="relative z-10 mx-auto flex min-h-svh w-full max-w-5xl flex-col px-6 py-8 sm:px-8 lg:px-12">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <BackToCourtButton />
-          <Link
-            href="/training-facility/gym"
-            className="touch-target rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-white/80 transition hover:bg-white/10"
+      <div className="mt-8">
+        <DateFilter earliestDate={earliestDate} defaultPreset="1M" onChange={setRange} />
+      </div>
+
+      {loadError ? (
+        <ErrorPanel message={loadError} />
+      ) : !data ? (
+        <LoadingPanel />
+      ) : (
+        <>
+          <div className="mt-8">
+            <StreakCounter streak={allTimeStreak} filteredStreak={filteredStreak} />
+          </div>
+
+          <SummaryRow summary={summary} />
+
+          <ChartCard
+            title="Workout frequency"
+            helper="One cell per day in the active range — color saturates as the day's session count rises. Select a day for the exact count and activities."
+            wide
           >
-            ← The Gym
-          </Link>
-        </div>
-
-        <header className="mt-12">
-          <div className="text-xs font-semibold uppercase tracking-[0.38em] text-white/60">
-            Coach&rsquo;s clipboard
-          </div>
-          <h1 className="mt-3 text-4xl font-black uppercase tracking-[0.08em] text-[#fff7ec] sm:text-5xl">
-            All cardio — the stats wall
-          </h1>
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-[#e8d5be] sm:text-base">
-            Stair, run, walk — every cardio session in the window aggregated. Time in zone is summed
-            across activities; per-session avg HR is color-coded so the activity mix is legible at a
-            glance; training load is whole-athlete (ATL / CTL / TSB don&rsquo;t care which equipment
-            you used).
-          </p>
-        </header>
-
-        {isPreviewMode ? (
-          <div className="mt-6">
-            <PreviewModeBadge description="These cardio numbers are illustrative — not Lucas’s real Apple Health import." />
-          </div>
-        ) : null}
-        {showEmptyStateCta ? (
-          <div className="mt-6">
-            <PreviewWithSampleDataButton
-              href={previewHref}
-              headline="No cardio sessions logged yet"
-              description="Curious what the page looks like with data? Load a sample set to populate every chart and the activity-mix breakdown."
+            <WorkoutHeatmap
+              sessions={data.sessions}
+              dateFrom={range.start}
+              dateTo={range.end}
+              fontFamily={FONT_FAMILY}
             />
-          </div>
-        ) : null}
+          </ChartCard>
 
-        <div className="mt-8">
-          <DateFilter earliestDate={earliestDate} defaultPreset="1M" onChange={setRange} />
-        </div>
-
-        {loadError ? (
-          <ErrorPanel message={loadError} />
-        ) : !data ? (
-          <LoadingPanel />
-        ) : (
-          <>
-            <div className="mt-8">
-              <StreakCounter streak={allTimeStreak} filteredStreak={filteredStreak} />
-            </div>
-
-            <SummaryRow summary={summary} />
-
+          <div className="mt-8 grid gap-6 lg:grid-cols-2">
             <ChartCard
-              title="Workout frequency"
-              helper="One cell per day in the active range — color saturates as the day's session count rises. Select a day for the exact count and activities."
-              wide
+              title="Time in zone"
+              helper="Total minutes per HR zone, summed across stair, run, and walk."
             >
-              <WorkoutHeatmap
-                sessions={data.sessions}
-                dateFrom={range.start}
-                dateTo={range.end}
-                fontFamily={FONT_FAMILY}
-              />
-            </ChartCard>
-
-            <div className="mt-8 grid gap-6 lg:grid-cols-2">
-              <ChartCard
-                title="Time in zone"
-                helper="Total minutes per HR zone, summed across stair, run, and walk."
-              >
-                <div ref={cardSizerRef}>
-                  <HrZoneBars
-                    buckets={buckets}
-                    width={chartWidth}
-                    height={CHART_HEIGHT}
-                    fontFamily={FONT_FAMILY}
-                  />
-                </div>
-              </ChartCard>
-
-              <ChartCard
-                title="Avg HR per session"
-                helper="One bar per session — color is the activity. Legend below."
-                footer={<ActivityLegend className="mt-3" />}
-              >
-                <AvgHrBarsByActivity
-                  points={avgHrByActivity}
+              <div ref={cardSizerRef}>
+                <HrZoneBars
+                  buckets={buckets}
                   width={chartWidth}
                   height={CHART_HEIGHT}
                   fontFamily={FONT_FAMILY}
                 />
-              </ChartCard>
-            </div>
-
-            <ChartCard
-              title="Training load"
-              helper="ATL (acute, 7d) vs. CTL (chronic, 28d) and TSB = CTL − ATL. Whole-athlete metric — every cardio modality contributes."
-              wide
-              headerSlot={<MaxHrControl onChange={setMaxHr} />}
-            >
-              <div ref={wideSizerRef}>
-                <TrainingLoadChart
-                  points={trainingLoad}
-                  width={wideWidth}
-                  height={WIDE_CHART_HEIGHT}
-                  margin={defaultMargin}
-                  fontFamily={FONT_FAMILY}
-                  axisColor={chartPalette.inkSoft}
-                  emptyMessage="No training load in selected range"
-                />
               </div>
             </ChartCard>
 
-            <ActivityMix counts={activityCounts} />
+            <ChartCard
+              title="Avg HR per session"
+              helper="One bar per session — color is the activity. Legend below."
+              footer={<ActivityLegend className="mt-3" />}
+            >
+              <AvgHrBarsByActivity
+                points={avgHrByActivity}
+                width={chartWidth}
+                height={CHART_HEIGHT}
+                fontFamily={FONT_FAMILY}
+              />
+            </ChartCard>
+          </div>
 
-            {/* `chartWidth` is sourced from `cardSizerRef` (the HR-zone bars
+          <ChartCard
+            title="Training load"
+            helper="ATL (acute, 7d) vs. CTL (chronic, 28d) and TSB = CTL − ATL. Whole-athlete metric — every cardio modality contributes."
+            wide
+            headerSlot={<MaxHrControl onChange={setMaxHr} />}
+          >
+            <div ref={wideSizerRef}>
+              <TrainingLoadChart
+                points={trainingLoad}
+                width={wideWidth}
+                height={WIDE_CHART_HEIGHT}
+                margin={defaultMargin}
+                fontFamily={FONT_FAMILY}
+                axisColor={chartPalette.inkSoft}
+                emptyMessage="No training load in selected range"
+              />
+            </div>
+          </ChartCard>
+
+          <ActivityMix counts={activityCounts} />
+
+          {/* `chartWidth` is sourced from `cardSizerRef` (the HR-zone bars
                 card) on the assumption that both this section and the
                 two-column section above use `lg:grid-cols-2 gap-6`. If a
                 future layout change desyncs those grids the lifestyle
                 charts will silently render at the wrong width — keep the
                 two grid configs in lockstep, or hand the lifestyle section
                 its own `ResizeObserver`. */}
-            <LifestyleMetricsSection
-              data={data}
-              range={range}
-              chartWidth={chartWidth}
-              fontFamily={FONT_FAMILY}
-              showPrivateMetrics={isAdmin}
-            />
+          <LifestyleMetricsSection
+            data={data}
+            range={range}
+            chartWidth={chartWidth}
+            fontFamily={FONT_FAMILY}
+            showPrivateMetrics={isAdmin}
+          />
 
-            <SessionLogTable sessions={sessions} range={range} />
-          </>
-        )}
-      </div>
-    </div>
+          <SessionLogTable sessions={sessions} range={range} />
+        </>
+      )}
+    </TrainingPage>
   )
 }
 

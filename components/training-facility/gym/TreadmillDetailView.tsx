@@ -34,7 +34,7 @@ import {
   paceTrendPoints,
   type PaceTrendPoint,
 } from '@/lib/training-facility/running'
-import { BackToCourtButton } from '@/components/common/BackToCourtButton'
+import { TrainingPage } from '@/components/training-facility/TrainingPage'
 import { HrZoneBars } from './HrZoneBars'
 import { AvgHrBars } from './AvgHrBars'
 import { SessionZoneStrip } from './SessionZoneStrip'
@@ -220,196 +220,170 @@ export function TreadmillDetailView({
   }, [paceTrend, range])
 
   return (
-    <div className="relative min-h-svh overflow-hidden bg-[#120d0a] text-[#f7ead9]">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.08),transparent_28%),linear-gradient(180deg,#241811_0%,#120d0a_52%,#0b0806_100%)]"
-      />
-
-      <div className="relative z-10 mx-auto flex min-h-svh w-full max-w-5xl flex-col px-6 py-8 sm:px-8 lg:px-12">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <BackToCourtButton />
-          <Link
-            href="/training-facility/gym"
-            className="touch-target rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-white/80 transition hover:bg-white/10"
-          >
-            ← The Gym
-          </Link>
+    <TrainingPage
+      title="Treadmill"
+      art="gym"
+      subtitle="Compare running pace with heart rate over the same stretch of training."
+      navigation={<Link href="/training-facility/gym">← The Gym</Link>}
+    >
+      {isPreviewMode ? (
+        <div className="mt-6">
+          <PreviewModeBadge description="These cardio numbers are illustrative — not Lucas’s real Apple Health import." />
         </div>
+      ) : null}
+      {showEmptyStateCta ? (
+        <div className="mt-6">
+          <PreviewWithSampleDataButton
+            href={previewHref}
+            headline="No treadmill sessions logged yet"
+            description="Curious what the page looks like with data? Load a sample set to populate the pace trend, cardiac-efficiency curve, and personal bests."
+          />
+        </div>
+      ) : null}
 
-        <header className="mt-12">
-          <div className="text-xs font-semibold uppercase tracking-[0.38em] text-white/60">
-            Treadmill
-          </div>
-          <h1 className="mt-3 text-4xl font-black uppercase tracking-[0.08em] text-[#fff7ec] sm:text-5xl">
-            Pace, effort, and the engine that drives both
-          </h1>
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-[#e8d5be] sm:text-base">
-            Heart-rate zones, pace trend (overlaid with bodyweight per §4), cardiac efficiency, and
-            pace-at-HR — all scoped to the date range. Lower-left on the scatter is the goal: fast
-            at low effort.
-          </p>
-        </header>
+      <div className="mt-8">
+        <DateFilter earliestDate={earliestDate} defaultPreset="1M" onChange={setRange} />
+      </div>
 
-        {isPreviewMode ? (
-          <div className="mt-6">
-            <PreviewModeBadge description="These cardio numbers are illustrative — not Lucas’s real Apple Health import." />
-          </div>
-        ) : null}
-        {showEmptyStateCta ? (
-          <div className="mt-6">
-            <PreviewWithSampleDataButton
-              href={previewHref}
-              headline="No treadmill sessions logged yet"
-              description="Curious what the page looks like with data? Load a sample set to populate the pace trend, cardiac-efficiency curve, and personal bests."
+      {loadError ? (
+        <ErrorPanel message={loadError} />
+      ) : !data ? (
+        <LoadingPanel />
+      ) : (
+        <>
+          {bests && (
+            <PersonalBests
+              activity="running"
+              bests={bests}
+              filteredSessions={runningSessions}
+              restingHrTrend={data.resting_hr_trend}
+              vo2maxTrend={data.vo2max_trend}
+              range={range}
             />
-          </div>
-        ) : null}
+          )}
 
-        <div className="mt-8">
-          <DateFilter earliestDate={earliestDate} defaultPreset="1M" onChange={setRange} />
-        </div>
-
-        {loadError ? (
-          <ErrorPanel message={loadError} />
-        ) : !data ? (
-          <LoadingPanel />
-        ) : (
-          <>
-            {bests && (
-              <PersonalBests
-                activity="running"
-                bests={bests}
-                filteredSessions={runningSessions}
-                restingHrTrend={data.resting_hr_trend}
-                vo2maxTrend={data.vo2max_trend}
-                range={range}
-              />
-            )}
-
-            <div className="mt-8 grid gap-6 lg:grid-cols-2">
-              <ChartCard
-                title="Time in zone"
-                helper="Total minutes per HR zone across the filtered window."
-              >
-                <div ref={cardSizerRef}>
-                  <HrZoneBars
-                    buckets={buckets}
-                    width={chartWidth}
-                    height={CHART_HEIGHT}
-                    fontFamily={FONT_FAMILY}
-                  />
-                </div>
-              </ChartCard>
-
-              <ChartCard
-                title="Avg HR per session"
-                helper="One bar per session, bucketed to weekly/monthly means on wider ranges. Y-axis padded to the visible range so trends pop."
-              >
-                <AvgHrBars
-                  points={avgHrPoints}
+          <div className="mt-8 grid gap-6 lg:grid-cols-2">
+            <ChartCard
+              title="Time in zone"
+              helper="Total minutes per HR zone across the filtered window."
+            >
+              <div ref={cardSizerRef}>
+                <HrZoneBars
+                  buckets={buckets}
                   width={chartWidth}
                   height={CHART_HEIGHT}
                   fontFamily={FONT_FAMILY}
                 />
-              </ChartCard>
-            </div>
+              </div>
+            </ChartCard>
 
             <ChartCard
-              title="Pace trend"
-              helper="Pace per mile over time. Toggle the bodyweight overlay (§4) to see whether you're getting faster or just lighter."
-              wide
+              title="Avg HR per session"
+              helper="One bar per session, bucketed to weekly/monthly means on wider ranges. Y-axis padded to the visible range so trends pop."
             >
-              <div ref={paceSizerRef}>
-                <BodyweightOverlay
-                  benchmarks={benchmarks}
-                  dateExtent={paceDateExtent}
+              <AvgHrBars
+                points={avgHrPoints}
+                width={chartWidth}
+                height={CHART_HEIGHT}
+                fontFamily={FONT_FAMILY}
+              />
+            </ChartCard>
+          </div>
+
+          <ChartCard
+            title="Pace trend"
+            helper="Pace per mile over time. Toggle the bodyweight overlay (§4) to see whether you're getting faster or just lighter."
+            wide
+          >
+            <div ref={paceSizerRef}>
+              <BodyweightOverlay
+                benchmarks={benchmarks}
+                dateExtent={paceDateExtent}
+                width={paceWidth}
+                height={PACE_CHART_HEIGHT}
+                margin={defaultMargin}
+                fontFamily={FONT_FAMILY}
+                axisColor={chartPalette.inkSoft}
+              >
+                <RoughLine<PaceTrendPoint>
+                  data={paceTrend}
+                  x={p => p.date}
+                  y={p => p.paceSecondsPerMile}
                   width={paceWidth}
                   height={PACE_CHART_HEIGHT}
                   margin={defaultMargin}
                   fontFamily={FONT_FAMILY}
-                  axisColor={chartPalette.inkSoft}
-                >
-                  <RoughLine<PaceTrendPoint>
-                    data={paceTrend}
-                    x={p => p.date}
-                    y={p => p.paceSecondsPerMile}
-                    width={paceWidth}
-                    height={PACE_CHART_HEIGHT}
-                    margin={defaultMargin}
-                    fontFamily={FONT_FAMILY}
-                    yLabel="Pace (min/mi)"
-                    yTickFormat={formatTickPace}
-                    ariaLabel="Pace per mile over time"
-                    emptyMessage="No pace data in range"
-                  />
-                </BodyweightOverlay>
-              </div>
-            </ChartCard>
-
-            <div className="mt-6 grid gap-6 lg:grid-cols-2">
-              <ChartCard
-                title="Cardiac efficiency"
-                helper="Meters covered per heartbeat — higher is more efficient."
-              >
-                <RoughLine
-                  data={efficiencyTrend}
-                  x={p => p.date}
-                  y={p => p.metersPerHeartbeat}
-                  width={chartWidth}
-                  height={CHART_HEIGHT}
-                  fontFamily={FONT_FAMILY}
-                  yLabel="m / heartbeat"
-                  yTickFormat={v => v.toFixed(2)}
-                  ariaLabel="Cardiac efficiency over time"
-                  emptyMessage="No efficiency data in range"
-                />
-              </ChartCard>
-
-              <ChartCard
-                title="Pace at heart rate"
-                helper="Each dot is one session. Lower-left = fast at low effort."
-              >
-                <RoughScatter
-                  data={paceVsHr}
-                  x={p => p.avgHr}
-                  y={p => p.paceSecondsPerMile}
-                  width={chartWidth}
-                  height={CHART_HEIGHT}
-                  fontFamily={FONT_FAMILY}
-                  xLabel="Avg HR (BPM)"
                   yLabel="Pace (min/mi)"
                   yTickFormat={formatTickPace}
-                  ariaLabel="Pace vs. heart rate scatter"
-                  emptyMessage="No pace + HR pairs in range"
+                  ariaLabel="Pace per mile over time"
+                  emptyMessage="No pace data in range"
                 />
-              </ChartCard>
+              </BodyweightOverlay>
             </div>
+          </ChartCard>
 
+          <div className="mt-6 grid gap-6 lg:grid-cols-2">
             <ChartCard
-              title="Training load"
-              helper="ATL (acute, 7d) vs. CTL (chronic, 28d) and TSB = CTL − ATL. Aggregates all cardio activities; bands shade the freshness zones."
-              wide
-              headerSlot={<MaxHrControl onChange={setMaxHr} />}
+              title="Cardiac efficiency"
+              helper="Meters covered per heartbeat — higher is more efficient."
             >
-              <div>
-                <TrainingLoadChart
-                  points={trainingLoad}
-                  width={paceWidth}
-                  height={PACE_CHART_HEIGHT}
-                  margin={defaultMargin}
-                  fontFamily={FONT_FAMILY}
-                  axisColor={chartPalette.inkSoft}
-                  emptyMessage="No training load in selected range"
-                />
-              </div>
+              <RoughLine
+                data={efficiencyTrend}
+                x={p => p.date}
+                y={p => p.metersPerHeartbeat}
+                width={chartWidth}
+                height={CHART_HEIGHT}
+                fontFamily={FONT_FAMILY}
+                yLabel="m / heartbeat"
+                yTickFormat={v => v.toFixed(2)}
+                ariaLabel="Cardiac efficiency over time"
+                emptyMessage="No efficiency data in range"
+              />
             </ChartCard>
 
-            <SessionLogTable sessions={runningSessions} range={range} />
-          </>
-        )}
-      </div>
-    </div>
+            <ChartCard
+              title="Pace at heart rate"
+              helper="Each dot is one session. Lower-left = fast at low effort."
+            >
+              <RoughScatter
+                data={paceVsHr}
+                x={p => p.avgHr}
+                y={p => p.paceSecondsPerMile}
+                width={chartWidth}
+                height={CHART_HEIGHT}
+                fontFamily={FONT_FAMILY}
+                xLabel="Avg HR (BPM)"
+                yLabel="Pace (min/mi)"
+                yTickFormat={formatTickPace}
+                ariaLabel="Pace vs. heart rate scatter"
+                emptyMessage="No pace + HR pairs in range"
+              />
+            </ChartCard>
+          </div>
+
+          <ChartCard
+            title="Training load"
+            helper="ATL (acute, 7d) vs. CTL (chronic, 28d) and TSB = CTL − ATL. Aggregates all cardio activities; bands shade the freshness zones."
+            wide
+            headerSlot={<MaxHrControl onChange={setMaxHr} />}
+          >
+            <div>
+              <TrainingLoadChart
+                points={trainingLoad}
+                width={paceWidth}
+                height={PACE_CHART_HEIGHT}
+                margin={defaultMargin}
+                fontFamily={FONT_FAMILY}
+                axisColor={chartPalette.inkSoft}
+                emptyMessage="No training load in selected range"
+              />
+            </div>
+          </ChartCard>
+
+          <SessionLogTable sessions={runningSessions} range={range} />
+        </>
+      )}
+    </TrainingPage>
   )
 }
 

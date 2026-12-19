@@ -50,8 +50,13 @@ const PREVIEW_DEMO = 'demo'
  * 404). The Trading Card hides itself entirely on empty/loading so the
  * placeholders aren't duplicated.
  */
-export function CombineDataIsland(): JSX.Element {
-  const [entries, setEntries] = useState<Benchmark[] | undefined>(undefined)
+export function CombineDataIsland({
+  sampleOnly = false,
+}: {
+  /** Only display synthetic benchmarks while a preview deployment is offline. */
+  sampleOnly?: boolean
+} = {}): JSX.Element {
+  const [entries, setEntries] = useState<Benchmark[] | undefined>(sampleOnly ? [] : undefined)
   const [editingEntry, setEditingEntry] = useState<Benchmark | undefined>(undefined)
   // Monotonic request id. Both the mount-time fetch and the
   // post-write refetch increment this before issuing their request and
@@ -63,6 +68,7 @@ export function CombineDataIsland(): JSX.Element {
   const requestIdRef = useRef(0)
 
   useEffect(() => {
+    if (sampleOnly) return
     const id = ++requestIdRef.current
     getMovementBenchmarks()
       .then(data => {
@@ -77,7 +83,7 @@ export function CombineDataIsland(): JSX.Element {
       // post-save fetch that hasn't resolved yet.
       requestIdRef.current += 1
     }
-  }, [])
+  }, [sampleOnly])
 
   const refetch = useCallback(async (): Promise<void> => {
     // Supabase JS issues a fresh PostgREST request on every `select()`
@@ -146,8 +152,8 @@ export function CombineDataIsland(): JSX.Element {
   const searchParams = useSearchParams()
   const previewParam = searchParams?.get('preview')
   const realIsEmpty = entries !== undefined && entries.length === 0
-  const isPreviewMode = realIsEmpty && previewParam === PREVIEW_DEMO
-  const showEmptyStateCta = realIsEmpty && previewParam !== PREVIEW_DEMO
+  const isPreviewMode = sampleOnly || (realIsEmpty && previewParam === PREVIEW_DEMO)
+  const showEmptyStateCta = realIsEmpty && !isPreviewMode
 
   // The entries threaded into the surfaces. Plain ternary — both
   // branches return refs that are already stable across renders
@@ -160,7 +166,7 @@ export function CombineDataIsland(): JSX.Element {
 
   return (
     <div className="flex flex-col gap-10">
-      {isPreviewMode ? <PreviewModeBadge /> : null}
+      {isPreviewMode && !sampleOnly ? <PreviewModeBadge /> : null}
       {showEmptyStateCta ? (
         <PreviewWithSampleDataButton href="/training-facility/combine?preview=demo" />
       ) : null}

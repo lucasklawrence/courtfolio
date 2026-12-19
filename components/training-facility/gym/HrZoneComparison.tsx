@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useMemo, type JSX } from 'react'
 
-import { BackToCourtButton } from '@/components/common/BackToCourtButton'
+import { TrainingPage } from '@/components/training-facility/TrainingPage'
 import {
   averageOf,
   bandForBpm,
@@ -76,78 +76,50 @@ export function HrZoneComparison({ cardio, otf, loadError }: HrZoneComparisonPro
   const hasData = comparison.apple.total > 0 || comparison.otf.total > 0
 
   return (
-    <div className="relative min-h-svh overflow-hidden bg-[#120d0a] text-[#f7ead9]">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(249,115,22,0.12),transparent_30%),linear-gradient(180deg,#241811_0%,#120d0a_52%,#0b0806_100%)]"
-      />
+    <TrainingPage
+      title="Apple Watch vs OrangeTheory"
+      art="otf"
+      subtitle="Both systems use the same peak here. Compare where each one draws its five zones."
+      navigation={<Link href="/training-facility/gym/otf">← OrangeTheory</Link>}
+    >
+      {loadError ? (
+        <ErrorPanel message={loadError} />
+      ) : (
+        <>
+          <MaxHrCallout
+            maxHr={comparison.maxHr}
+            source={comparison.maxHrSource}
+            observedPeak={comparison.observedPeak}
+            avgPeak={avgPeak}
+            avgHr={avgHr}
+          />
 
-      <div className="relative z-10 mx-auto flex min-h-svh w-full max-w-5xl flex-col px-6 py-8 sm:px-8 lg:px-12">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <BackToCourtButton />
-          <Link
-            href="/training-facility/gym/otf"
-            className="touch-target rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-white/80 transition hover:bg-white/10"
-          >
-            ← OrangeTheory
-          </Link>
-        </div>
+          {!hasData ? (
+            <EmptyState />
+          ) : (
+            <div className="mt-8 grid gap-6 lg:grid-cols-2">
+              <SystemCard
+                system={comparison.apple}
+                helper="Even 10%-of-maxHR bands. We store raw HR samples and bucket them ourselves — this is the all-day model."
+                avgHr={avgHr}
+                avgPeak={avgPeak}
+              />
+              <SystemCard
+                system={comparison.otf}
+                helper="OTbeat's own uneven bands, arriving pre-bucketed as minutes. Orange + red minutes are splat points — the studio-effort model."
+                avgHr={avgHr}
+                avgPeak={avgPeak}
+              />
+            </div>
+          )}
 
-        <header className="mt-12">
-          <div className="text-xs font-semibold uppercase tracking-[0.38em] text-[#f97316]">
-            Heart-rate zones
-          </div>
-          <h1 className="mt-3 text-4xl font-black uppercase tracking-[0.08em] text-[#fff7ec] sm:text-5xl">
-            Apple Watch vs OrangeTheory
-          </h1>
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-[#e8d5be] sm:text-base">
-            Two different 5-zone systems feed this dashboard — different band cut-points and
-            different max-HR assumptions. Here they are on one shared, data-derived max HR, so
-            &ldquo;what are my zones&rdquo; and &ldquo;what does my time actually look like&rdquo;
-            are answerable at a glance. They&rsquo;re shown side by side, not mapped onto each
-            other.
-          </p>
-        </header>
-
-        {loadError ? (
-          <ErrorPanel message={loadError} />
-        ) : (
-          <>
-            <MaxHrCallout
-              maxHr={comparison.maxHr}
-              source={comparison.maxHrSource}
-              observedPeak={comparison.observedPeak}
-              avgPeak={avgPeak}
-              avgHr={avgHr}
-            />
-
-            {!hasData ? (
-              <EmptyState />
-            ) : (
-              <div className="mt-8 grid gap-6 lg:grid-cols-2">
-                <SystemCard
-                  system={comparison.apple}
-                  helper="Even 10%-of-maxHR bands. We store raw HR samples and bucket them ourselves — this is the all-day model."
-                  avgHr={avgHr}
-                  avgPeak={avgPeak}
-                />
-                <SystemCard
-                  system={comparison.otf}
-                  helper="OTbeat's own uneven bands, arriving pre-bucketed as minutes. Orange + red minutes are splat points — the studio-effort model."
-                  avgHr={avgHr}
-                  avgPeak={avgPeak}
-                />
-              </div>
-            )}
-
-            <RecommendationNote
-              source={comparison.maxHrSource}
-              observedPeak={comparison.observedPeak}
-            />
-          </>
-        )}
-      </div>
-    </div>
+          <RecommendationNote
+            source={comparison.maxHrSource}
+            observedPeak={comparison.observedPeak}
+          />
+        </>
+      )}
+    </TrainingPage>
   )
 }
 

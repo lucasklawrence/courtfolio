@@ -1,9 +1,12 @@
+import {
+  getCardioDataServer,
+  getOtfDataServer,
+  TrainingPreviewNotice,
+} from '@/app/training-facility/_preview/reads'
 import type { JSX } from 'react'
 import { notFound } from 'next/navigation'
 
 import { HrZoneComparison } from '@/components/training-facility/gym/HrZoneComparison'
-import { getCardioDataServer } from '@/lib/data/cardio-server'
-import { getOtfDataServer } from '@/lib/data/otf-server'
 import { firstRejectionMessage, settledOr } from '@/lib/data/settled'
 import { isGymEnabled } from '@/lib/feature-flags'
 
@@ -33,10 +36,13 @@ export default async function TrainingFacilityGymZonesPage(): Promise<JSX.Elemen
   ])
 
   return (
-    <HrZoneComparison
-      cardio={settledOr(cardioResult, null)}
-      otf={settledOr(otfResult, null)}
-      loadError={firstRejectionMessage(cardioResult, otfResult)}
-    />
+    <>
+      <TrainingPreviewNotice />
+      <HrZoneComparison
+        cardio={settledOr(cardioResult, null)}
+        otf={settledOr(otfResult, null)}
+        loadError={firstRejectionMessage(cardioResult, otfResult)}
+      />
+    </>
   )
 }
