@@ -1,0 +1,178 @@
+.sprite {
+  display: block;
+  overflow: visible;
+}
+
+.head {
+  animation: breathe 3.2s step-end infinite;
+}
+.ear {
+  animation: twitch 5.2s step-end infinite;
+}
+.tail {
+  animation: flick 3.6s step-end infinite;
+}
+.open {
+  animation: blink 4.6s step-end infinite;
+}
+.closed {
+  animation: shut 4.6s step-end infinite;
+  opacity: 0;
+}
+.heart {
+  animation: float 1.2s step-end infinite;
+}
+.gallop {
+  animation: bound 480ms step-end infinite;
+}
+.gallop .head {
+  animation: none;
+}
+.gallop .tail {
+  animation-duration: 480ms;
+}
+.stride {
+  animation: stride 480ms step-end infinite;
+}
+.stride:nth-child(2) {
+  animation-name: land;
+  opacity: 0;
+}
+.stride:nth-child(3) {
+  animation-name: tuck;
+  opacity: 0;
+}
+.sprite[data-pose='pet'] .head {
+  animation-duration: 600ms;
+}
+.sprite[data-pose='sleep'] .head {
+  animation-duration: 4.5s;
+}
+.sprite[data-pose='sleep'] .tail {
+  animation-duration: 7s;
+}
+.sprite[data-paused='true'] g {
+  animation-play-state: paused;
+}
+
+@keyframes breathe {
+  55% {
+    transform: translateY(1px);
+  }
+  87% {
+    transform: none;
+  }
+}
+@keyframes twitch {
+  68%,
+  76% {
+    transform: translate(-1px, 1px);
+  }
+  72%,
+  79% {
+    transform: none;
+  }
+}
+@keyframes flick {
+  48% {
+    transform: translateY(-1px);
+  }
+  58% {
+    transform: translateY(-2px);
+  }
+  67% {
+    transform: translateY(-1px);
+  }
+  79% {
+    transform: none;
+  }
+}
+@keyframes blink {
+  0%,
+  43%,
+  52%,
+  100% {
+    opacity: 1;
+  }
+  40%,
+  49% {
+    opacity: 0;
+  }
+}
+@keyframes shut {
+  0%,
+  43%,
+  52%,
+  100% {
+    opacity: 0;
+  }
+  40%,
+  49% {
+    opacity: 1;
+  }
+}
+@keyframes float {
+  0% {
+    transform: translateY(4px);
+  }
+  22% {
+    transform: translateY(3px);
+  }
+  44% {
+    transform: translateY(2px);
+  }
+  66% {
+    transform: translateY(1px);
+  }
+  88% {
+    transform: none;
+  }
+}
+@keyframes bound {
+  0% {
+    transform: translateY(-1px);
+  }
+  25%,
+  75% {
+    transform: translateY(1px);
+  }
+  50% {
+    transform: translateY(2px);
+  }
+}
+@keyframes stride {
+  0% {
+    opacity: 1;
+  }
+  25% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes land {
+  0%,
+  50% {
+    opacity: 0;
+  }
+  25%,
+  75% {
+    opacity: 1;
+  }
+}
+@keyframes tuck {
+  0%,
+  75% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sprite g {
+    animation: none !important;
+  }
+}
