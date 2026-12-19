@@ -4,10 +4,6 @@ import { scaleBand, scaleLinear } from 'd3-scale'
 import { Axis, EmptyChart, type AxisTick } from '@/components/training-facility/shared/charts/axes'
 import { chartPalette } from '@/components/training-facility/shared/charts/palette'
 import {
-  drawableToPaths,
-  getGenerator,
-} from '@/components/training-facility/shared/charts/rough-svg'
-import {
   resolveMargin,
   type ChartCommonProps,
 } from '@/components/training-facility/shared/charts/types'
@@ -26,10 +22,8 @@ export interface OtfZoneBarsProps extends ChartCommonProps {
  * (gray/blue/green/orange/red), each tinted with the zone's brand color,
  * heights driven by total minutes in that zone across the filtered window.
  *
- * Sibling of `HrZoneBars` (the cardio Z1–Z5 chart). The shared `RoughBar`
- * primitive only takes one `fill`, so this inlines a renderer that asks
- * rough.js for one rectangle per bucket using `bucket.color`. OTF data is
- * already in minutes, so the y-axis needs no seconds→minutes switch.
+ * Each bar uses the same solid zone color as the minute totals above the
+ * plot. OTF data is already in minutes, so the axis needs no conversion.
  */
 export function OtfZoneBars({
   buckets,
@@ -37,7 +31,7 @@ export function OtfZoneBars({
   height,
   margin,
   padding = 0.25,
-  roughness = 1.4,
+  roughness = 0,
   seed = 4,
   fontFamily = 'inherit',
   axisColor = chartPalette.inkBlack,
@@ -72,8 +66,6 @@ export function OtfZoneBars({
 
   const yMax = Math.max(0, ...buckets.map(b => b.minutes))
   const yScale = scaleLinear().domain([0, yMax]).nice().range([innerH, 0])
-
-  const gen = getGenerator()
 
   const xTicks: AxisTick[] = buckets.map(b => ({
     value: b.shortLabel,
@@ -124,7 +116,7 @@ export function OtfZoneBars({
           roughness={roughness}
           seed={seed + 200}
         />
-        {buckets.map((b, i) => {
+        {buckets.map(b => {
           const bx = xScale(b.shortLabel) ?? 0
           const bw = xScale.bandwidth()
           // Zero buckets collapse entirely (no 1px baseline) — an OTF class
@@ -133,27 +125,20 @@ export function OtfZoneBars({
           const bh = b.minutes > 0 ? Math.max(innerH - yScale(b.minutes), 1) : 0
           if (bh === 0) return null
           const by = innerH - bh
-          const rect = gen.rectangle(bx, by, bw, bh, {
-            fill: b.color,
-            fillStyle: 'hachure',
-            fillWeight: 2,
-            hachureGap: 5,
-            stroke: chartPalette.inkBlack,
-            strokeWidth: 1.5,
-            roughness,
-            seed: seed + 1000 + i,
-          })
-          return drawableToPaths(rect).map((p, j) => (
-            <path
-              key={`otfzone-${b.key}-${j}`}
-              d={p.d}
-              stroke={p.stroke}
-              strokeWidth={p.strokeWidth}
-              fill={p.fill ?? 'none'}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          ))
+          return (
+            <rect
+              key={b.key}
+              x={bx}
+              y={by}
+              width={bw}
+              height={bh}
+              fill={b.color}
+              stroke={axisColor}
+              shapeRendering="crispEdges"
+            >
+              <title>{`${b.shortLabel} · ${b.minutes} min`}</title>
+            </rect>
+          )
         })}
       </g>
     </svg>

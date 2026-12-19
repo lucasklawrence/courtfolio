@@ -28,9 +28,10 @@ vi.mock('./OtfZoneBars', () => ({
 }))
 vi.mock('./OtfSparklineSummary', () => ({ OtfSparklineSummary: () => null }))
 vi.mock('@/components/training-facility/shared/charts/RoughLine', () => ({ RoughLine: () => null }))
+const refresh = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({
   usePathname: () => '/training-facility/gym/otf',
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn(), refresh }),
   useSearchParams: () => new URLSearchParams(),
 }))
 
@@ -216,6 +217,29 @@ describe('OtfDetailView', () => {
   it('shows the error panel when the load throws', () => {
     renderView({ loadError: 'boom' })
     expect(screen.getByRole('alert')).toHaveTextContent(/boom/)
+  })
+
+  it('offers a retry after a failed read without presenting zero miles as a result', () => {
+    renderView({ loadError: '<b>Unavailable</b>' })
+    expect(screen.queryByTestId('otf-mileage-section')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Milestones' })).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('<b>Unavailable</b>')
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(refresh).toHaveBeenCalledOnce()
+  })
+
+  it('keeps admin milestone settings reachable when the session read fails', () => {
+    renderView({ loadError: 'Unavailable', isAdmin: true })
+    expect(screen.getByRole('link', { name: 'Milestones' })).toHaveAttribute(
+      'href',
+      '/training-facility/gym/otf/settings'
+    )
+  })
+
+  it('states zone totals without needing to scroll the chart', () => {
+    renderView({ otf: DATA })
+    const orange = screen.getByText('Orange').parentElement!
+    expect(orange).toHaveTextContent('14m')
   })
 })
 

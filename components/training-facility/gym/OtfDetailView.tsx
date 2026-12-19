@@ -1,9 +1,19 @@
 'use client'
 
 import Link from 'next/link'
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
+import { useRouter } from 'next/navigation'
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+  type JSX,
+} from 'react'
 
-import { BackToCourtButton } from '@/components/common/BackToCourtButton'
+import { TrainingPage } from '@/components/training-facility/TrainingPage'
 import { RoughLine } from '@/components/training-facility/shared/charts/RoughLine'
 import { defaultMargin } from '@/components/training-facility/shared/charts/types'
 import {
@@ -34,6 +44,7 @@ import {
 } from '@/lib/training-facility/otf'
 import type { OtfData, OtfMileageAward, OtfRower, OtfSession, OtfTreadmill } from '@/types/otf'
 
+import styles from './OtfDetailView.module.css'
 import { OtfMileageSection } from './OtfMileageSection'
 import { OtfSparklineSummary, type OtfSparklineRow } from './OtfSparklineSummary'
 import { OtfZoneBars } from './OtfZoneBars'
@@ -53,11 +64,8 @@ const CHART_HEIGHT = 280
  * heatmap, which has always sized itself from its data and scrolled.
  *
  * Two-column (`lg` and up) the arithmetic is tight and a floor is actively
- * harmful: `max-w-5xl` (1024) less `lg:px-12` (96) is 928, less the grid's
- * `gap-6` (24) halves to 452 per column, less `ChartCard`'s `p-5` (40) leaves
- * **412px**. Any floor above that clips the right edge of every desktop chart
- * behind a scrollbar. So desktop keeps a floor low enough to never bind, and
- * the chart simply fills its column.
+ * harmful. At the breakpoint, the card's inner width is often less than
+ * 480px, so the desktop chart fills its measured column instead.
  */
 const MOBILE_MIN_CHART_WIDTH = 480
 const DESKTOP_MIN_CHART_WIDTH = 280
@@ -77,7 +85,7 @@ const TWO_COLUMN_QUERY = '(min-width: 64rem)'
 
 const DEFAULT_CHART_WIDTH = 560
 const EARLIEST_FALLBACK = new Date(2026, 0, 1)
-const FONT_FAMILY = "'Patrick Hand', system-ui, sans-serif"
+const FONT_FAMILY = 'var(--font-geist-sans), system-ui, sans-serif'
 
 /** Empty dataset used while loading resolves to "no sessions yet" instead of spinning forever. */
 const EMPTY_OTF: OtfData = { imported_at: '', sessions: [] }
@@ -338,64 +346,45 @@ export function OtfDetailView({
   const hasAnySessions = !!data && data.sessions.length > 0
 
   return (
-    <div className="relative min-h-svh overflow-hidden bg-[#120d0a] text-[#f7ead9]">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(249,115,22,0.12),transparent_30%),linear-gradient(180deg,#241811_0%,#120d0a_52%,#0b0806_100%)]"
-      />
-
-      <div className="relative z-10 mx-auto flex min-h-svh w-full max-w-5xl flex-col px-6 py-8 sm:px-8 lg:px-12">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <BackToCourtButton />
-          <div className="flex flex-wrap items-center gap-3">
-            <Link
-              href="/training-facility/gym/zones"
-              className="touch-target rounded-full border border-[#f97316]/40 bg-[#f97316]/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-[#f9a870] transition hover:bg-[#f97316]/20"
-            >
-              Zones vs Apple →
-            </Link>
-            <Link
-              href="/training-facility/gym"
-              className="touch-target rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-white/80 transition hover:bg-white/10"
-            >
-              ← The Gym
-            </Link>
-          </div>
-        </div>
-
-        <header className="mt-12">
-          <div className="text-xs font-semibold uppercase tracking-[0.38em] text-[#f97316]">
-            OrangeTheory
-          </div>
-          <h1 className="mt-3 text-4xl font-black uppercase tracking-[0.08em] text-[#fff7ec] sm:text-5xl">
-            Splat points, zones, and the row-tread grind
-          </h1>
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-[#e8d5be] sm:text-base">
-            Every studio class, straight from the OTbeat summary emails — time in each HR zone,
-            splat and calorie trends, and the treadmill + rower splits underneath each session.
-            Scoped to the date range.
-          </p>
-        </header>
-
-        {data ? (
-          <OtfMileageSection sessions={data.sessions} awards={mileageAwards} isAdmin={isAdmin} />
-        ) : null}
-
-        <div className="mt-8">
-          <DateFilter
-            key={earliest.getTime()}
-            earliestDate={earliest}
-            defaultPreset="ALL"
-            onChange={handleRangeChange}
-          />
-        </div>
-
-        {showClassTypeFilter && (
-          <ClassTypeFilter
-            options={availableClassTypes}
-            value={effectiveClassType}
-            onChange={setClassType}
-          />
+    <TrainingPage
+      title="OrangeTheory"
+      art="otf"
+      subtitle="My class stats from OTbeat, down to the treadmill and rower splits."
+      navigation={
+        <>
+          <Link href="/training-facility/gym">← The Gym</Link>
+          <Link href="/training-facility/gym/zones">Zones vs Apple →</Link>
+          {loadError && isAdmin && (
+            <Link href="/training-facility/gym/otf/settings">Milestones</Link>
+          )}
+        </>
+      }
+    >
+      <div className={styles.dashboard}>
+        {!loadError && data && (
+          <>
+            <OtfMileageSection sessions={data.sessions} awards={mileageAwards} isAdmin={isAdmin} />
+            <section className={styles.stats} aria-label="Filtered class stats">
+              <div className={styles.filters}>
+                <h2>Class stats</h2>
+                <DateFilter
+                  key={earliest.getTime()}
+                  earliestDate={earliest}
+                  defaultPreset="ALL"
+                  onChange={handleRangeChange}
+                  className={styles.range}
+                />
+                {showClassTypeFilter && (
+                  <ClassTypeFilter
+                    options={availableClassTypes}
+                    value={effectiveClassType}
+                    onChange={setClassType}
+                  />
+                )}
+              </div>
+              {hasAnySessions && <HighlightStrip highlights={highlights} />}
+            </section>
+          </>
         )}
 
         {loadError ? (
@@ -406,12 +395,22 @@ export function OtfDetailView({
           <EmptyState />
         ) : (
           <>
-            <HighlightStrip highlights={highlights} />
-
             <div className="mt-8 grid gap-6 lg:grid-cols-2">
               <ChartCard
                 title="Minutes in zone"
-                helper="Total minutes per OTbeat HR zone across the filtered window."
+                helper="Time in each heart rate zone across the selected classes."
+                summary={
+                  buckets.some(b => b.minutes > 0) ? (
+                    <dl className={styles.zones}>
+                      {buckets.map(b => (
+                        <div key={b.key} style={{ borderColor: b.color }}>
+                          <dt>{b.shortLabel}</dt>
+                          <dd>{b.minutes.toLocaleString('en-US')}m</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : null
+                }
               >
                 <div ref={measureChart}>
                   <OtfZoneBars
@@ -425,7 +424,7 @@ export function OtfDetailView({
 
               <ChartCard
                 title="Splat points per class"
-                helper="Minutes in the orange + red zones. One point per class."
+                helper="Each minute in the orange or red zone earns one splat point."
               >
                 <OtfTrendChart
                   data={splatTrend}
@@ -466,7 +465,7 @@ export function OtfDetailView({
             <div className="mt-4">
               <ChartCard
                 title="At a glance"
-                helper="Each metric's own trend across the range, first → latest. Sparklines share the date axis; each keeps its own scale (compare direction, not magnitudes)."
+                helper="First class to latest. Each line uses the same dates and its own scale."
               >
                 <OtfSparklineSummary rows={treadRows} ariaLabelPrefix="Treadmill" />
               </ChartCard>
@@ -527,7 +526,7 @@ export function OtfDetailView({
             <div className="mt-4">
               <ChartCard
                 title="At a glance"
-                helper="Each metric's own trend across the range, first → latest. Sparklines share the date axis; each keeps its own scale (compare direction, not magnitudes)."
+                helper="First class to latest. Each line uses the same dates and its own scale."
               >
                 <OtfSparklineSummary rows={rowerRows} ariaLabelPrefix="Rower" />
               </ChartCard>
@@ -570,7 +569,7 @@ export function OtfDetailView({
           </>
         )}
       </div>
-    </div>
+    </TrainingPage>
   )
 }
 
@@ -588,33 +587,14 @@ function ClassTypeFilter({
   value: string | null
   onChange: (next: string | null) => void
 }): JSX.Element {
-  const pill = (active: boolean): string =>
-    `rounded-full border px-3.5 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] transition ${
-      active
-        ? 'border-[#f97316]/60 bg-[#f97316]/20 text-[#f9a870]'
-        : 'border-white/15 bg-white/5 text-white/70 hover:bg-white/10'
-    }`
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-2">
-      <span className="mr-1 font-mono text-[0.65rem] uppercase tracking-[0.2em] text-white/45">
-        Class type
-      </span>
-      <button
-        type="button"
-        aria-pressed={value === null}
-        onClick={() => onChange(null)}
-        className={pill(value === null)}
-      >
+    <div className={styles.types} role="group" aria-label="Class type">
+      <span>Class type</span>
+      <button type="button" aria-pressed={value === null} onClick={() => onChange(null)}>
         All
       </button>
       {options.map(opt => (
-        <button
-          key={opt}
-          type="button"
-          aria-pressed={value === opt}
-          onClick={() => onChange(opt)}
-          className={pill(value === opt)}
-        >
+        <button key={opt} type="button" aria-pressed={value === opt} onClick={() => onChange(opt)}>
           {otfClassTypeLabel(opt)}
         </button>
       ))}
@@ -652,6 +632,9 @@ function OtfTrendChart({
       height={CHART_HEIGHT}
       margin={defaultMargin}
       fontFamily={FONT_FAMILY}
+      roughness={0}
+      stroke="#b7411e"
+      xTickCount={width < 460 ? 3 : 5}
       yLabel={yLabel}
       yTickFormat={yTickFormat ?? (v => `${Math.round(v)}`)}
       overlay={overlay}
@@ -663,11 +646,7 @@ function OtfTrendChart({
 
 /** Small orange divider label for the machine-specific chart groups. */
 function SectionLabel({ children }: { children: string }): JSX.Element {
-  return (
-    <h2 className="mt-10 font-mono text-sm font-bold uppercase tracking-[0.28em] text-[#f97316]">
-      {children}
-    </h2>
-  )
+  return <h2 className={styles.divider}>{children}</h2>
 }
 
 /** Headline stat tiles for the active range. */
@@ -685,16 +664,11 @@ function HighlightStrip({
     { label: 'Best calories', value: highlights.bestCalories.toLocaleString('en-US') },
   ]
   return (
-    <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    <dl className={styles.scores}>
       {tiles.map(t => (
-        <div
-          key={t.label}
-          className="rounded-2xl border border-white/10 bg-black/25 px-4 py-3 text-center"
-        >
-          <dt className="font-mono text-[0.65rem] uppercase tracking-[0.18em] text-white/55">
-            {t.label}
-          </dt>
-          <dd className="mt-1 text-2xl font-black text-[#f97316]">{t.value}</dd>
+        <div key={t.label}>
+          <dt>{t.label}</dt>
+          <dd>{t.value}</dd>
         </div>
       ))}
     </dl>
@@ -704,19 +678,17 @@ function HighlightStrip({
 interface ChartCardProps {
   title: string
   helper: string
+  summary?: JSX.Element | null
   children: JSX.Element
 }
 
-/** Cream chart card chrome — mirrors the inline `ChartCard` in the cardio detail views. */
-function ChartCard({ title, helper, children }: ChartCardProps): JSX.Element {
+/** Keep exact zone totals visible even while the chart scrolls on a phone. */
+function ChartCard({ title, helper, summary, children }: ChartCardProps): JSX.Element {
   return (
-    <section className="rounded-[1.6rem] border border-white/10 bg-[#f5f1e6] p-5 text-[#0a0a0a] shadow-[0_18px_46px_rgba(0,0,0,0.34)]">
-      <header className="mb-2 flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="font-mono text-xs font-bold uppercase tracking-[0.24em] text-[#0a0a0a]">
-          {title}
-        </h2>
-      </header>
-      <p className="mb-4 text-xs leading-5 text-[#404040]">{helper}</p>
+    <section className={styles.chart}>
+      <h2>{title}</h2>
+      <p>{helper}</p>
+      {summary}
       <div className="overflow-x-auto">{children}</div>
     </section>
   )
@@ -746,18 +718,16 @@ function SessionLogTable({ sessions, range }: SessionLogTableProps): JSX.Element
   )
 
   return (
-    <section className="mt-8 rounded-[1.6rem] border border-white/10 bg-black/25 p-5">
+    <section className={styles.log}>
       <header className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="font-mono text-xs font-bold uppercase tracking-[0.24em] text-white/80">
-          Classes
-        </h2>
-        <p className="text-xs text-white/55">
+        <h2>Classes</h2>
+        <p className="text-sm text-white/80">
           {sessions.length === 0 ? 'No classes in range' : `${activeCount} in range`}
           {excludedCount > 0 && (
             <span className="ml-1 text-[#f9a870]/80">· {excludedCount} excluded</span>
           )}
-          {untypedCount > 0 && <span className="ml-1 text-white/45">· {untypedCount} untyped</span>}
-          <span className="ml-2 text-white/35">
+          {untypedCount > 0 && <span className="ml-1">· {untypedCount} untyped</span>}
+          <span className="ml-2 inline-block text-white/70">
             ({formatBound(range.start)} → {formatBound(range.end)})
           </span>
         </p>
@@ -767,9 +737,11 @@ function SessionLogTable({ sessions, range }: SessionLogTableProps): JSX.Element
           No OrangeTheory classes in the selected range.
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
+          {/* Position the last column's screen-reader label relative to this
+              scroller so it can't widen the page when the table overflows. */}
           <table className="w-full min-w-[720px] border-separate border-spacing-y-1 text-left text-sm">
-            <thead className="text-xs uppercase tracking-[0.18em] text-white/55">
+            <thead className="text-xs uppercase tracking-[0.12em] text-white/80">
               <tr>
                 <th scope="col" className="px-3 py-2 font-semibold">
                   Date
@@ -809,7 +781,7 @@ function SessionLogTable({ sessions, range }: SessionLogTableProps): JSX.Element
                 return (
                   <Fragment key={rowKey}>
                     <tr
-                      className={`touch-row rounded-md align-middle ${excluded ? 'bg-white/[0.02] opacity-55' : 'bg-white/5'} ${
+                      className={`touch-row align-middle ${excluded ? 'text-white/70' : 'bg-white/5'} ${
                         expandable
                           ? 'cursor-pointer transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60'
                           : ''
@@ -829,7 +801,7 @@ function SessionLogTable({ sessions, range }: SessionLogTableProps): JSX.Element
                           }
                         : {})}
                     >
-                      <td className="rounded-l-md px-3 py-2 font-mono">
+                      <td className="px-3 py-2 font-mono">
                         <span className="inline-flex flex-wrap items-center gap-2">
                           <span
                             className={excluded ? 'line-through decoration-white/40' : undefined}
@@ -839,7 +811,7 @@ function SessionLogTable({ sessions, range }: SessionLogTableProps): JSX.Element
                           {excluded && (
                             <span
                               title={s.excluded_reason ?? undefined}
-                              className="rounded-full border border-[#f9a870]/40 bg-[#f9a870]/10 px-2 py-0.5 text-[0.6rem] font-semibold uppercase tracking-[0.14em] text-[#f9a870]"
+                              className="border border-[#f9a870]/50 px-2 py-0.5 text-xs uppercase text-[#f9a870]"
                             >
                               Excluded
                             </span>
@@ -857,13 +829,13 @@ function SessionLogTable({ sessions, range }: SessionLogTableProps): JSX.Element
                       <td className="px-3 py-2 font-mono">{numCell(s.calories)}</td>
                       <td className="px-3 py-2 font-mono">{numCell(s.avg_hr)}</td>
                       <td className="px-3 py-2 font-mono">{numCell(s.peak_hr)}</td>
-                      <td className="rounded-r-md px-3 py-2 text-right font-mono text-white/45">
+                      <td className="px-3 py-2 text-right font-mono text-white/80">
                         {expandable ? (isExpanded ? '▾' : '▸') : ''}
                       </td>
                     </tr>
                     {isExpanded && expandable && (
                       <tr>
-                        <td colSpan={8} className="px-3 pb-3">
+                        <td colSpan={7} className="px-3 pb-3">
                           <ExpandedSession session={s} />
                         </td>
                       </tr>
@@ -887,12 +859,12 @@ function ExpandedSession({ session }: { session: OtfSession }): JSX.Element {
   return (
     <div className="space-y-3">
       {session.excluded && (
-        <p className="rounded-lg border border-[#f9a870]/30 bg-[#f9a870]/10 px-3 py-2 text-xs leading-5 text-[#f9c79b]">
+        <p className="border border-[#f9a870]/30 bg-[#f9a870]/10 px-3 py-2 text-sm leading-5 text-[#f9c79b]">
           <span className="font-semibold uppercase tracking-[0.14em]">Excluded from charts</span>
           {session.excluded_reason ? ` — ${session.excluded_reason}` : ''}
         </p>
       )}
-      <div className="grid gap-4 rounded-xl bg-black/30 p-4 text-xs sm:grid-cols-3">
+      <div className="grid gap-4 bg-black/30 p-4 text-sm sm:grid-cols-3">
         <div>
           <p className="mb-2 font-mono uppercase tracking-[0.18em] text-white/55">Zones</p>
           {zones ? (
@@ -997,7 +969,7 @@ function ClassTypeCell({ session }: { session: OtfSession }): JSX.Element {
   return (
     <span
       title={title}
-      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[0.65rem] font-medium text-white/75"
+      className="inline-flex items-center gap-1 whitespace-nowrap border border-white/20 bg-white/5 px-2 py-0.5 text-xs font-medium text-white/85"
     >
       {type}
       {source && (
@@ -1023,11 +995,7 @@ function formatBound(d: Date): string {
 
 function LoadingPanel(): JSX.Element {
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="mt-10 rounded-[1.6rem] border border-white/10 bg-black/25 p-8 text-center text-sm text-white/65"
-    >
+    <div role="status" aria-live="polite" className={styles.message}>
       Loading OrangeTheory data…
     </div>
   )
@@ -1035,25 +1003,31 @@ function LoadingPanel(): JSX.Element {
 
 function EmptyState(): JSX.Element {
   return (
-    <div className="mt-10 rounded-[1.6rem] border border-white/10 bg-black/25 p-8 text-center text-sm leading-6 text-white/65">
-      <p className="font-semibold uppercase tracking-[0.18em] text-white/80">
-        No OrangeTheory classes yet
-      </p>
-      <p className="mt-2 text-white/55">
-        Sessions land here automatically each week as the OTbeat summary emails are ingested.
-      </p>
+    <div className={styles.message}>
+      <p>No OrangeTheory classes yet</p>
+      <p>My weekly OTbeat summaries will appear here after the first import.</p>
     </div>
   )
 }
 
 function ErrorPanel({ message }: { message: string }): JSX.Element {
+  const router = useRouter()
+  const [retrying, startTransition] = useTransition()
   return (
-    <div
-      role="alert"
-      className="mt-10 rounded-[1.6rem] border border-red-400/30 bg-red-950/40 p-6 text-sm leading-6 text-red-100"
-    >
-      <p className="font-semibold uppercase tracking-[0.18em]">Could not load OrangeTheory data</p>
-      <p className="mt-2 text-red-100/80">{message}</p>
+    <div role="alert" className={styles.message} aria-busy={retrying}>
+      <p>Could not load OrangeTheory data</p>
+      <p>Class stats are temporarily unavailable. Try again or head back to the Gym.</p>
+      <button
+        type="button"
+        disabled={retrying}
+        onClick={() => startTransition(() => router.refresh())}
+      >
+        {retrying ? 'Retrying…' : 'Retry'}
+      </button>
+      <details>
+        <summary>Error details</summary>
+        <p>{message}</p>
+      </details>
     </div>
   )
 }
