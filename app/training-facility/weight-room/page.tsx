@@ -1,3 +1,8 @@
+import {
+  isAdminRequest,
+  getWeightRoomDataServer,
+  TrainingPreviewNotice,
+} from '@/app/training-facility/_preview/reads'
 import type { JSX } from 'react'
 import { notFound } from 'next/navigation'
 
@@ -11,9 +16,7 @@ import { PreviewWithSampleDataButton } from '@/components/training-facility/shar
 import { TodayProgressPanel } from '@/components/training-facility/weight-room/TodayProgressPanel'
 import { TodayRollover } from '@/components/training-facility/weight-room/TodayRollover'
 import { WeightRoomSubNav } from '@/components/training-facility/weight-room/WeightRoomSubNav'
-import { isAdminRequest } from '@/lib/auth/admin-session'
 import { buildWeightRoomDemoData } from '@/constants/weight-room-demo-fixture'
-import { getWeightRoomDataServer } from '@/lib/data/weight-room-server'
 import { isWeightRoomEnabled } from '@/lib/feature-flags'
 import { isPreviewDemoActive } from '@/lib/training-facility/preview-param'
 import { buildTodayBoard } from '@/lib/training-facility/today-board'
@@ -117,6 +120,7 @@ export default async function TrainingFacilityWeightRoomPage({
             navigation and notices to its right on desktop, above it on mobile. */}
         <div className="px-4 py-3 lg:absolute lg:right-6 lg:top-4 lg:z-10 lg:w-[calc(50%-2rem)] lg:max-w-2xl lg:p-0">
           <WeightRoomSubNav active="today" isAdmin={isAdmin} className={styles.sections} />
+          <TrainingPreviewNotice />
 
           {isPreviewMode ? (
             <div className={styles.notice}>
