@@ -77,17 +77,40 @@ test.describe('training facility — gym and weight room published', () => {
 
   test('renders the gym scene without a door into the dark combine', async ({ page }) => {
     await page.goto('/training-facility/gym')
-    // Heading is visually hidden in the scene-first layout (#197) but
-    // remains in the DOM for screen readers + this assertion.
-    await expect(page.getByRole('heading', { name: /^the gym$/i })).toBeAttached()
-    // The Combine is dark, so its door must not be painted on the wall.
-    await expect(page.getByRole('link', { name: /into the combine/i })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: /^the gym$/i })).toBeVisible()
+    await expect(page.getByRole('group', { name: /^the gym/i })).toBeVisible()
+    await expect(page.getByRole('link', { name: /home court/i })).toHaveAttribute('href', '/')
+    await expect(page.getByRole('link', { name: /^← tracking$/i })).toHaveAttribute(
+      'href',
+      '/training-facility/tracking'
+    )
+    // This catches the SVG door and the HTML station link, even when visually hidden.
+    await expect(page.locator('a[href^="/training-facility/combine"]')).toHaveCount(0)
+
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.goto('/training-facility/gym?preview=demo')
+    const stations = page.getByRole('navigation', { name: 'Gym stations' })
+    await expect(stations.getByRole('link')).toHaveCount(6)
+    for (const [name, path] of [
+      ['Overview', 'overview?preview=demo'],
+      ['Track', 'track?preview=demo'],
+      ['Treadmill', 'treadmill?preview=demo'],
+      ['Stairs', 'stair?preview=demo'],
+      ['OrangeTheory', 'otf'],
+      ['Zones', 'zones'],
+    ]) {
+      const station = stations.getByRole('link', { name, exact: true })
+      await expect(station).toHaveAttribute('href', `/training-facility/gym/${path}`)
+      if (path.includes('?preview=demo')) {
+        await expect(page.locator(`svg a[href="/training-facility/gym/${path}"]`)).toHaveCount(1)
+      }
+      await station.click({ trial: true })
+      expect((await station.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    }
   })
 
   test('renders the weight room Today View when reached directly', async ({ page }) => {
     await page.goto('/training-facility/weight-room')
-    // Heading is visually hidden in the scene-first layout (#197) but
-    // remains in the DOM for screen readers + this assertion.
     await expect(page.getByRole('heading', { name: /^today$/i })).toBeAttached()
     // Sub-nav presence (#82) — assertions on individual pills proved
     // flaky on CI even with href-only checks (the Today client

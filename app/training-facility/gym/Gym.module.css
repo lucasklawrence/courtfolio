@@ -1,0 +1,119 @@
+.tracking a {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: normal;
+}
+
+.floor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  align-content: center;
+  gap: 16px;
+  padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+}
+
+.scene {
+  width: min(100%, max(32rem, (100svh - 10.25rem) * 16 / 9));
+  aspect-ratio: 16 / 9;
+}
+
+.stations {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: min(100% - 24px, 72rem);
+  font: 400 clamp(20px, 5.5vw, 25px) / 1 var(--display);
+  text-transform: uppercase;
+}
+
+.stations a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(48px, 7svh, 60px);
+  background: #302642;
+  border: 2px solid #705571;
+  box-shadow: inset 0 -4px #21182f;
+}
+
+.stations a:is(:hover, :focus-visible, :active) {
+  color: var(--ink);
+  background: var(--gold);
+  border-color: var(--cream);
+  box-shadow: inset 0 -4px #d17a37;
+}
+
+.stations a:nth-child(7) {
+  grid-column: 1 / -1;
+}
+
+.notice {
+  grid-column: 1 / -1;
+  width: min(100% - 24px, 48rem);
+}
+
+.notice :is(a, button) {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+}
+
+@media (max-width: 32rem) and (min-height: 46rem) {
+  .stations {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (min-width: 38rem) {
+  .stations {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .stations {
+    display: flex;
+    justify-content: center;
+  }
+  .stations a {
+    flex: 1 auto;
+  }
+}
+
+/* On a sideways phone, keep the menu within reach beside the illustration. */
+@media (min-width: 32rem) and (max-height: 32rem) {
+  .floor {
+    grid-template-columns: minmax(0, 1fr) 10rem;
+    gap: 8px;
+    padding: 6px max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+  }
+  .scene {
+    width: min(100%, (100svh - 4rem) * 16 / 9);
+  }
+  .stations {
+    grid-template-columns: 1fr;
+    flex-direction: column;
+    width: 100%;
+    gap: 4px;
+    font-size: 21px;
+  }
+  .stations a {
+    min-height: 44px;
+  }
+}
+
+@media (min-width: 32rem) and (max-height: 22rem) {
+  .floor {
+    grid-template-columns: minmax(0, 1fr) 16rem;
+  }
+  .stations {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: 19px;
+  }
+}

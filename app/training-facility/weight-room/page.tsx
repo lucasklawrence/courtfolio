@@ -1,7 +1,14 @@
+import {
+  isAdminRequest,
+  getWeightRoomDataServer,
+  TrainingPreviewNotice,
+} from '@/app/training-facility/_preview/reads'
 import type { JSX } from 'react'
 import { notFound } from 'next/navigation'
 
-import { BackToCourtButton } from '@/components/common/BackToCourtButton'
+import Link from 'next/link'
+import frame from '@/components/court/RoomFrame.module.css'
+import { arcade } from '@/components/court/type'
 import { FacilityBackLink } from '@/components/training-facility/FacilityBackLink'
 import { WeightRoomScene } from '@/components/training-facility/scenes/WeightRoomScene'
 import { PreviewModeBadge } from '@/components/training-facility/shared/PreviewModeBadge'
@@ -9,14 +16,13 @@ import { PreviewWithSampleDataButton } from '@/components/training-facility/shar
 import { TodayProgressPanel } from '@/components/training-facility/weight-room/TodayProgressPanel'
 import { TodayRollover } from '@/components/training-facility/weight-room/TodayRollover'
 import { WeightRoomSubNav } from '@/components/training-facility/weight-room/WeightRoomSubNav'
-import { isAdminRequest } from '@/lib/auth/admin-session'
 import { buildWeightRoomDemoData } from '@/constants/weight-room-demo-fixture'
-import { getWeightRoomDataServer } from '@/lib/data/weight-room-server'
 import { isWeightRoomEnabled } from '@/lib/feature-flags'
 import { isPreviewDemoActive } from '@/lib/training-facility/preview-param'
 import { buildTodayBoard } from '@/lib/training-facility/today-board'
 import { PACIFIC_CLOCK } from '@/lib/training-facility/clock'
 import type { WeightRoomData } from '@/types/weight-room'
+import styles from './Today.module.css'
 
 /** The Today page's dataset read, keeping a failure apart from an empty log. */
 interface TodayRead {
@@ -60,8 +66,7 @@ interface PageProps {
  *
  * Admin owners log sets on the separate
  * `/training-facility/weight-room/log` route. The sub-nav surfaces the
- * Log + Settings pills only to admin viewers — non-admins see Today /
- * History pills only.
+ * Log and Settings links only to admin viewers.
  *
  * Empty-state preview (`?preview=demo`): when the real read returns no
  * sets AND the URL has the param, the page substitutes
@@ -80,11 +85,12 @@ export default async function TrainingFacilityWeightRoomPage({
 }: PageProps): Promise<JSX.Element> {
   if (!isWeightRoomEnabled()) notFound()
 
+  // Resolve the request before the read guard so prerendering cannot look like a database failure.
+  const params = await searchParams
   // `isAdmin` is resolved here rather than by the sub-nav so this page ships
   // no browser Supabase client — see WeightRoomSubNavProps.isAdmin (#345).
   const [read, isAdmin] = await Promise.all([readTodayData(), isAdminRequest().catch(() => false)])
   const realData = read.data
-  const params = await searchParams
   const previewRequested = isPreviewDemoActive(params.preview)
   // A failed read still allows the sample data on request: the badge says it's
   // illustrative, and the preview is the only way to see the wall when the
@@ -101,48 +107,30 @@ export default async function TrainingFacilityWeightRoomPage({
   const board = buildTodayBoard(data, now)
 
   return (
-    <div className="relative min-h-svh w-full bg-[#120d0a] text-[#f7ead9] lg:h-svh lg:overflow-hidden">
-      {/* Visually-hidden h1 — accessibility heading + e2e anchor so the
-          page still has a named identity for screen readers / Playwright
-          even though the scene-first layout has no visible title. */}
-      <h1 className="sr-only">Today</h1>
-
-      {/* Chrome. Below `lg` it flows above the scene as ordinary content. From
-          `lg` it floats over the full-bleed scene: `pointer-events: none` on the
-          wrapper so empty space passes clicks through, with individual chrome
-          elements re-enabling pointer events on themselves.
-
-          The sub-nav and the notices sit on the right. The wall board hangs left
-          of centre (x 340–660 of the 1600-wide scene), so centred chrome landed
-          on the board and its "today" heading at common desktop sizes, while the
-          right side of the wall stays clear from 1024 to 1920 wide. */}
-      <div className="lg:pointer-events-none lg:absolute lg:inset-0 lg:z-10">
-        <div className="flex flex-wrap items-center justify-between gap-3 p-4 lg:pointer-events-auto lg:absolute lg:inset-x-0 lg:top-0 lg:p-8">
-          <BackToCourtButton />
+    <div className={`${arcade.variable} ${frame.room} lg:h-dvh lg:overflow-hidden`}>
+      <header className={frame.header}>
+        <Link href="/">‹ Home Court</Link>
+        <h1>Today</h1>
+        <div className={`${frame.action} ${styles.tracking}`}>
           <FacilityBackLink />
         </div>
+      </header>
 
-        {/* One right-hand column from `lg`, so the notices always sit below the
-            sub-nav however many rows it wraps to. Capped at half the viewport,
-            which keeps it right of the board; the admin nav (seven pills) wraps
-            rather than reaching across. */}
-        <div className="lg:pointer-events-auto lg:absolute lg:right-8 lg:top-24 lg:flex lg:max-w-[50vw] lg:flex-col lg:items-end lg:gap-4">
-          <div className="px-4 lg:px-0">
-            <WeightRoomSubNav active="today" isAdmin={isAdmin} className="lg:justify-end" />
-          </div>
+      <div className="relative">
+        {/* The board occupies the left half of the scene. Keep the existing
+            navigation and notices to its right on desktop, above it on mobile. */}
+        <div className="px-4 py-3 lg:absolute lg:right-6 lg:top-4 lg:z-10 lg:w-[calc(50%-2rem)] lg:max-w-2xl lg:p-0">
+          <WeightRoomSubNav active="today" isAdmin={isAdmin} className={styles.sections} />
+          <TrainingPreviewNotice />
 
           {isPreviewMode ? (
-            <div className="mx-4 mt-4 max-w-sm lg:mx-0 lg:mt-0 lg:w-96">
+            <div className={styles.notice}>
               <PreviewModeBadge description="These rings are illustrative — not Lucas’s real strength logs." />
             </div>
           ) : null}
 
           {showLoadError ? (
-            <div
-              role="status"
-              data-testid="today-load-error"
-              className="mx-4 mt-4 max-w-sm lg:mx-0 lg:mt-0 lg:w-96"
-            >
+            <div role="status" data-testid="today-load-error" className={styles.notice}>
               <PreviewWithSampleDataButton
                 href="/training-facility/weight-room?preview=demo"
                 headline="Couldn’t load the strength log"
@@ -152,7 +140,7 @@ export default async function TrainingFacilityWeightRoomPage({
           ) : null}
 
           {showEmptyStateCta ? (
-            <div className="mx-4 mt-4 max-w-sm lg:mx-0 lg:mt-0 lg:w-96">
+            <div className={styles.notice}>
               <PreviewWithSampleDataButton
                 href="/training-facility/weight-room?preview=demo"
                 headline="No strength work logged yet"
@@ -161,14 +149,10 @@ export default async function TrainingFacilityWeightRoomPage({
             </div>
           ) : null}
         </div>
-      </div>
 
-      {/* The scene. Below `lg` it sits in the page flow at its own 16:9 shape, so
-          it fills the width rather than letterboxing inside a tall viewport. From
-          `lg` it fills the viewport, and the SVG's
-          `preserveAspectRatio="xMidYMid meet"` letterboxes it as needed. */}
-      <div className="mt-4 aspect-video w-full lg:absolute lg:inset-0 lg:mt-0 lg:flex lg:aspect-auto lg:items-center lg:justify-center">
-        <WeightRoomScene board={board} />
+        <div className="aspect-video w-full lg:absolute lg:inset-0 lg:aspect-auto">
+          <WeightRoomScene board={board} />
+        </div>
       </div>
 
       {/* The wall's text is unreadable below `lg`, so state the same board as page
@@ -177,7 +161,7 @@ export default async function TrainingFacilityWeightRoomPage({
           and no sets, the empty-state call to action above says all there is; after
           a failed read, the notice above does, rather than an empty board. */}
       {!showLoadError && (board.length > 0 || !showEmptyStateCta) ? (
-        <TodayProgressPanel board={board} className="mx-4 my-6 lg:sr-only" />
+        <TodayProgressPanel board={board} className={`${styles.board} mx-4 my-6 lg:sr-only`} />
       ) : null}
 
       <TodayRollover renderedDayKey={PACIFIC_CLOCK.today(now)} />

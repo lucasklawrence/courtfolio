@@ -79,8 +79,7 @@ interface PolylineBox {
  * timed enough that point-index spacing reads better than time-of-day
  * spacing).
  *
- * Returns `null` when fewer than 2 points are supplied — the caller falls
- * back to the painted polyline so the wall still has a chart on it.
+ * Returns `null` when fewer than 2 points are supplied.
  */
 function projectSeriesPolyline(
   series: readonly CardioTimePoint[],
@@ -109,31 +108,20 @@ function projectSeriesPolyline(
 
 /** Props for {@link HrMonitor}. */
 export interface HrMonitorProps {
-  /** Live BPM value to display + drive the pulse rate. Falls back to a placeholder for a "looks alive" empty state. */
+  /** Live BPM value to display + drive the pulse rate. */
   bpm?: number
-  /** Latest sparkline series (oldest → newest). Falls back to the painted polyline when fewer than 2 points exist. */
+  /** Latest sparkline series (oldest → newest). */
   sparkline?: readonly CardioTimePoint[]
 }
 
 const HR_SPARKLINE_BOX: PolylineBox = { x: 150, y: 200, width: 160, height: 22 }
-const HR_FALLBACK_BPM = 62
-// Original painted sparkline path — kept verbatim as the empty-state
-// fallback so the gym wall reads as a populated room before the first
-// `cardio.json` import.
-const HR_FALLBACK_PATH =
-  'M 150 220 L 170 212 L 190 218 L 210 205 L 230 214 L 250 200 L 270 210 L 290 200 L 310 206'
 
 /**
  * Wall-mounted heart-rate readout (PRD §7.4): small framed display showing
  * the latest resting BPM with a sparkline trend below. The heart glyph
  * pulses at the displayed BPM via {@link PulsingHeart}.
- *
- * Both `bpm` and `sparkline` are optional — caller can pass nothing and the
- * fixture still renders a "painted" version with the original placeholder
- * value, matching the empty state of `getCardioData()` returning `null`.
  */
 export function HrMonitor({ bpm, sparkline }: HrMonitorProps = {}) {
-  const displayBpm = bpm ?? HR_FALLBACK_BPM
   const projected = sparkline ? projectSeriesPolyline(sparkline, HR_SPARKLINE_BOX) : null
 
   return (
@@ -175,7 +163,7 @@ export function HrMonitor({ bpm, sparkline }: HrMonitorProps = {}) {
         fontFamily={HANDWRITING_FONT}
         fontSize={22}
       >
-        <PulsingHeart bpm={displayBpm} /> resting hr
+        {bpm !== undefined && <PulsingHeart bpm={bpm} />} resting hr
       </text>
       <text
         x={230}
@@ -186,9 +174,9 @@ export function HrMonitor({ bpm, sparkline }: HrMonitorProps = {}) {
         fontSize={48}
         fontWeight={700}
       >
-        {displayBpm}
+        {bpm ?? '—'}
       </text>
-      {projected ? (
+      {projected && (
         <polyline
           points={projected.points}
           fill="none"
@@ -196,15 +184,6 @@ export function HrMonitor({ bpm, sparkline }: HrMonitorProps = {}) {
           strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"
-        />
-      ) : (
-        <RoughPath
-          d={HR_FALLBACK_PATH}
-          fill="none"
-          stroke={SCENE_PALETTE.rim}
-          strokeWidth={2}
-          roughness={1.2}
-          seed={122}
         />
       )}
       <text
@@ -223,37 +202,21 @@ export function HrMonitor({ bpm, sparkline }: HrMonitorProps = {}) {
 
 /** Props for {@link Vo2MaxWhiteboard}. */
 export interface Vo2MaxWhiteboardProps {
-  /** Latest VO2max value (ml/kg/min). Falls back to the painted placeholder. */
+  /** Latest VO2max value (ml/kg/min). */
   value?: number
-  /** Latest trend series (oldest → newest). Falls back to the painted polyline + dots when fewer than 2 points exist. */
+  /** Latest trend series (oldest → newest). */
   trend?: readonly CardioTimePoint[]
 }
 
 const VO2_TREND_BOX: PolylineBox = { x: 420, y: 200, width: 300, height: 60 }
-const VO2_FALLBACK_VALUE = 47.8
-// Original painted trend coordinates — fallback when `trend` is missing.
-const VO2_FALLBACK_COORDS: Array<[number, number]> = [
-  [420, 250],
-  [470, 238],
-  [520, 242],
-  [570, 224],
-  [620, 218],
-  [670, 206],
-  [720, 200],
-]
 
 /**
  * Hand-drawn whiteboard tracking the rolling VO2max trend (PRD §7.4).
  * The chart is a roughjs polyline drawn as if sketched in marker.
- *
- * Both `value` and `trend` are optional — empty / missing data falls back
- * to the painted trend so the whiteboard isn't blank for first-time
- * visitors before they import any cardio data.
  */
 export function Vo2MaxWhiteboard({ value, trend }: Vo2MaxWhiteboardProps = {}) {
-  const displayValue = value ?? VO2_FALLBACK_VALUE
   const projected = trend ? projectSeriesPolyline(trend, VO2_TREND_BOX) : null
-  const coords = projected?.coords ?? VO2_FALLBACK_COORDS
+  const coords = projected?.coords ?? []
 
   return (
     <g>
@@ -315,11 +278,11 @@ export function Vo2MaxWhiteboard({ value, trend }: Vo2MaxWhiteboardProps = {}) {
         fontSize={32}
         fontWeight={700}
       >
-        {displayValue.toFixed(1)}
+        {value?.toFixed(1) ?? '—'}
       </text>
 
       {/* Hand-drawn trend chart */}
-      {projected ? (
+      {projected && (
         <polyline
           points={projected.points}
           fill="none"
@@ -327,16 +290,6 @@ export function Vo2MaxWhiteboard({ value, trend }: Vo2MaxWhiteboardProps = {}) {
           strokeWidth={3}
           strokeLinecap="round"
           strokeLinejoin="round"
-        />
-      ) : (
-        <RoughPath
-          d="M 420 250 L 470 238 L 520 242 L 570 224 L 620 218 L 670 206 L 720 200"
-          fill="none"
-          stroke={SCENE_PALETTE.rim}
-          strokeWidth={3}
-          roughness={1.5}
-          bowing={1}
-          seed={143}
         />
       )}
       {/* Data point dots */}
@@ -396,19 +349,15 @@ export function Vo2MaxWhiteboard({ value, trend }: Vo2MaxWhiteboardProps = {}) {
 
 /** Props for {@link WallScoreboard}. */
 export interface WallScoreboardProps {
-  /** Sessions logged in the rolling-7-day window. Falls back to a placeholder when omitted. */
+  /** Forward the sample request to the overview when present. */
+  preview?: '' | '?preview=demo'
+  /** Sessions logged in the rolling-7-day window. */
   sessions?: number
-  /** Total duration in the window, formatted `H:MM`. Falls back to a placeholder when omitted. */
+  /** Total duration in the window, formatted `H:MM`. */
   durationLabel?: string
-  /** Total distance in the window, formatted to one decimal mile (e.g. `11.6`). Falls back to a placeholder when omitted. */
+  /** Total distance in the window, formatted to one decimal mile (e.g. `11.6`). */
   milesLabel?: string
 }
-
-const WALL_FALLBACK = {
-  sessions: 5,
-  durationLabel: '4:12',
-  milesLabel: '11.6',
-} as const
 
 /**
  * Wall scoreboard (PRD §7.4) showing this rolling-7-day window's totals
@@ -420,20 +369,22 @@ const WALL_FALLBACK = {
  * Wrapped in a `<Link>` to the All Cardio overview (PRD §7.4 stats-wall
  * view): the totals it advertises *are* the page underneath, so tapping
  * the scoreboard opens the full breakdown.
- *
- * All three values default to placeholders so the static scene reads as a
- * populated room when `cardio.json` doesn't exist yet.
  */
-export function WallScoreboard({ sessions, durationLabel, milesLabel }: WallScoreboardProps = {}) {
+export function WallScoreboard({
+  sessions,
+  durationLabel,
+  milesLabel,
+  preview = '',
+}: WallScoreboardProps = {}) {
   const stats: Array<{ label: string; value: string }> = [
-    { label: 'sessions', value: String(sessions ?? WALL_FALLBACK.sessions) },
-    { label: 'time', value: durationLabel ?? WALL_FALLBACK.durationLabel },
-    { label: 'miles', value: milesLabel ?? WALL_FALLBACK.milesLabel },
+    { label: 'sessions', value: String(sessions ?? '—') },
+    { label: 'time', value: durationLabel ?? '—' },
+    { label: 'miles', value: milesLabel ?? '—' },
   ]
 
   return (
     <Link
-      href="/training-facility/gym/overview"
+      href={`/training-facility/gym/overview${preview}`}
       aria-label="Open the all-cardio overview / stats wall"
       className="group focus:outline-none"
     >
@@ -725,12 +676,17 @@ export function BenchWithTablet() {
  * now, so it can be published while the Combine is still being designed —
  * and a painted, signposted door into a 404 is worse than a blank wall.
  */
-export function DoorToCombine() {
+export function DoorToCombine({
+  preview = '',
+}: {
+  /** Forward the sample request to the Combine when present. */
+  preview?: '' | '?preview=demo'
+} = {}) {
   if (!isTrainingFacilityEnabled()) return null
 
   return (
     <SceneDoor
-      href="/training-facility/combine"
+      href={`/training-facility/combine${preview}`}
       ariaLabel="Walk through the back door into The Combine"
       signText="→ the combine"
       x={1300}

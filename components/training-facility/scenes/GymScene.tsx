@@ -35,12 +35,11 @@ const SIGN_FONT = "'Patrick Hand', system-ui, sans-serif"
 export interface GymSceneProps {
   /**
    * Cardio dataset used to hydrate the wall fixtures (HR monitor,
-   * VO2max whiteboard, wall scoreboard). Pass `null` (or omit) to render
-   * the fixtures with their painted placeholder values — the empty
-   * state of `getCardioData()` returning `null` before the first
-   * `cardio.json` import.
+   * VO2max whiteboard, wall scoreboard). Missing readings display as dashes.
    */
   cardioData?: CardioData | null
+  /** Forward the empty-state preview request to stations that support it. */
+  preview?: '' | '?preview=demo'
 }
 
 /**
@@ -51,12 +50,8 @@ export interface GymSceneProps {
  * a back door that leads to The Combine. Inhabited touches — sweat towel
  * draped over the treadmill rail, a water bottle by the bench, a basketball
  * tucked beside the stair climber — give the room warmth without crowding.
- *
- * Wall fixtures hydrate from `cardioData` when provided. Without data
- * they render their painted placeholder values so the scene still reads
- * as a populated room before any Apple Health import has landed.
  */
-export function GymScene({ cardioData = null }: GymSceneProps = {}) {
+export function GymScene({ cardioData = null, preview = '' }: GymSceneProps = {}) {
   const hr = pickLatestRestingHr(cardioData, HR_SPARKLINE_LIMIT)
   const vo2 = pickLatestVo2max(cardioData, VO2_TREND_LIMIT)
   const weekly = deriveWeeklyCardioTotals(cardioData)
@@ -66,7 +61,7 @@ export function GymScene({ cardioData = null }: GymSceneProps = {}) {
       xmlns="http://www.w3.org/2000/svg"
       preserveAspectRatio="xMidYMid meet"
       className="h-full w-full select-none"
-      role="img"
+      role="group"
       aria-label="The Gym — side-on view of stair climber, treadmill, indoor track, wall fixtures, bench, and a door leading to the Combine."
     >
       <SceneDefs />
@@ -82,7 +77,7 @@ export function GymScene({ cardioData = null }: GymSceneProps = {}) {
         lane lines.
       */}
       <Link
-        href="/training-facility/gym/track"
+        href={`/training-facility/gym/track${preview}`}
         aria-label="Open the track detail view"
         className="group focus:outline-none"
       >
@@ -115,6 +110,7 @@ export function GymScene({ cardioData = null }: GymSceneProps = {}) {
       <HrMonitor bpm={hr?.bpm} sparkline={hr?.series} />
       <Vo2MaxWhiteboard value={vo2?.value} trend={vo2?.series} />
       <WallScoreboard
+        preview={preview}
         sessions={weekly?.sessions}
         durationLabel={weekly?.durationLabel}
         milesLabel={weekly?.milesLabel}
@@ -127,7 +123,7 @@ export function GymScene({ cardioData = null }: GymSceneProps = {}) {
         (y≈870), wide enough to cover the cast shadow on both ends.
       */}
       <Link
-        href="/training-facility/gym/treadmill"
+        href={`/training-facility/gym/treadmill${preview}`}
         aria-label="Open the treadmill detail view"
         className="group focus:outline-none"
       >
@@ -169,7 +165,7 @@ export function GymScene({ cardioData = null }: GymSceneProps = {}) {
         scene stays clean.
       */}
       <Link
-        href="/training-facility/gym/stair"
+        href={`/training-facility/gym/stair${preview}`}
         aria-label="Open the stair climber detail view"
         className="group focus:outline-none"
       >
@@ -301,7 +297,7 @@ export function GymScene({ cardioData = null }: GymSceneProps = {}) {
         />
       </Link>
 
-      <DoorToCombine />
+      <DoorToCombine preview={preview} />
     </svg>
   )
 }
