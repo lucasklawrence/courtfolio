@@ -10,8 +10,6 @@ import {
 import { formatDistanceMiles, formatPaceCellFromSecPerKm } from '@/lib/training-facility/running'
 import { formatDuration, parseSessionDate } from '@/lib/training-facility/cardio-shared'
 
-const HANDWRITING_FONT = "'Patrick Hand', system-ui, sans-serif"
-
 /** Props for {@link PersonalBests}. */
 export interface PersonalBestsProps {
   /** Activity for the host detail view — drives which per-activity PBs to surface. */
@@ -154,13 +152,13 @@ export function PersonalBests({
   return (
     <section
       aria-label="Personal bests"
-      className={`mt-8 rounded-[1.6rem] border border-white/10 bg-black/25 p-5 ${className}`}
+      className={`mt-8 rounded-[1.6rem] border border-white/10 bg-[#211b33] p-3 sm:p-5 ${className}`}
     >
       <header className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="font-mono text-xs font-bold uppercase tracking-[0.24em] text-white/80">
           Personal bests
         </h2>
-        <p className="text-xs text-white/45">All-time</p>
+        <p className="text-xs text-white/80">All-time</p>
       </header>
       {/*
         Hairline separators between tiles — the parent ul has `gap-px` and a
@@ -168,24 +166,27 @@ export function PersonalBests({
         sits on the dark page background. Same pattern as the Combine
         scoreboard's per-cell separators.
       */}
-      <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-md bg-white/10 sm:grid-cols-3 lg:grid-cols-5">
+      <ul className="grid grid-cols-2 gap-px overflow-hidden bg-[#4b4162] sm:grid-cols-3 lg:grid-cols-5">
         {tiles.map(tile => (
           <li
             key={tile.key}
-            className={`relative flex flex-col bg-[#120d0a] p-4 ${
+            className={`relative flex min-w-0 flex-col bg-[#181227] p-2 sm:p-3 ${
               tile.badge ? 'ring-1 ring-inset ring-orange-500/50' : ''
             }`}
           >
-            <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-white/55">
+            <span
+              style={{ fontFamily: 'var(--display)' }}
+              className="text-[19px] uppercase leading-none text-[#9de6d9]"
+            >
               {tile.label}
             </span>
             <span
-              className="mt-2 text-2xl font-bold tabular-nums text-amber-100"
-              style={{ fontFamily: HANDWRITING_FONT }}
+              className="mt-2 text-2xl leading-none tabular-nums text-amber-100 sm:text-3xl"
+              style={{ fontFamily: 'var(--display)' }}
             >
               {tile.value}
             </span>
-            <span className="mt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-white/45">
+            <span className="mt-1 font-mono text-[11px] uppercase text-white/80">
               {formatPbDate(tile.date)}
             </span>
             {tile.delta && (
@@ -196,7 +197,7 @@ export function PersonalBests({
             {tile.badge && (
               <span
                 aria-label="Personal best set in current range"
-                className="absolute right-3 top-3 rounded-full border border-orange-400/50 bg-orange-500/15 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-orange-200"
+                className="mt-2 self-start border border-amber-300/60 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-amber-200"
               >
                 PB
               </span>

@@ -1,6 +1,8 @@
 'use client'
 
 import Link from 'next/link'
+import { SessionDate } from './SessionDate'
+import { useCardioRange } from './useCardioRange'
 import { Fragment, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import type { CardioData, CardioSession } from '@/types/cardio'
 import type { Benchmark } from '@/types/movement'
@@ -10,7 +12,6 @@ import { useCardioPreview, useCardioPreviewHref } from '@/lib/training-facility/
 import {
   DateFilter,
   endOfDay,
-  rangeForPreset,
   startOfDay,
   type DateRange,
 } from '@/components/training-facility/shared/DateFilter'
@@ -19,10 +20,8 @@ import {
   avgHrGranularityForSpanDays,
   bucketAvgHr,
   formatDuration,
-  parseSessionDate,
   perSessionAvgHr,
   rangeSpanDays,
-  sessionDetailHref,
 } from '@/lib/training-facility/cardio-shared'
 import {
   cardiacEfficiencyPoints,
@@ -34,7 +33,7 @@ import {
   paceTrendPoints,
   type PaceTrendPoint,
 } from '@/lib/training-facility/running'
-import { BackToCourtButton } from '@/components/common/BackToCourtButton'
+import { TrainingPage } from '@/components/training-facility/TrainingPage'
 import { HrZoneBars } from './HrZoneBars'
 import { AvgHrBars } from './AvgHrBars'
 import { SessionZoneStrip } from './SessionZoneStrip'
@@ -61,7 +60,6 @@ const PACE_CHART_HEIGHT = 300
 const MIN_CHART_WIDTH = 280
 const DEFAULT_CHART_WIDTH = 560
 const DEFAULT_PACE_WIDTH = 880
-const EARLIEST_FALLBACK = new Date(2024, 0, 1)
 const FONT_FAMILY = "'Patrick Hand', system-ui, sans-serif"
 
 /** Props for {@link TreadmillDetailView}. */
@@ -112,7 +110,6 @@ export function TreadmillDetailView({
     () => cardio ?? { imported_at: '', sessions: [], resting_hr_trend: [], vo2max_trend: [] },
     [cardio]
   )
-  const [range, setRange] = useState<DateRange>(() => rangeForPreset('1M', EARLIEST_FALLBACK))
   const [chartWidth, setChartWidth] = useState(DEFAULT_CHART_WIDTH)
   const [paceWidth, setPaceWidth] = useState(DEFAULT_PACE_WIDTH)
   // Max HR drives the runtime TRIMP formula. Starts at the default and is
@@ -159,15 +156,7 @@ export function TreadmillDetailView({
     return () => observer.disconnect()
   }, [])
 
-  const earliestDate = useMemo(() => {
-    if (!data || data.sessions.length === 0) return EARLIEST_FALLBACK
-    let earliestMs = Infinity
-    for (const s of data.sessions) {
-      const ms = parseSessionDate(s.date).getTime()
-      if (Number.isFinite(ms) && ms < earliestMs) earliestMs = ms
-    }
-    return Number.isFinite(earliestMs) ? new Date(earliestMs) : EARLIEST_FALLBACK
-  }, [data])
+  const { range, setRange, earliestDate, defaultPreset } = useCardioRange(data, isPreviewMode)
 
   const runningSessions = useMemo<CardioSession[]>(
     () => (data ? filterRunningSessions(data.sessions, range) : []),
@@ -220,196 +209,175 @@ export function TreadmillDetailView({
   }, [paceTrend, range])
 
   return (
-    <div className="relative min-h-svh overflow-hidden bg-[#120d0a] text-[#f7ead9]">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.08),transparent_28%),linear-gradient(180deg,#241811_0%,#120d0a_52%,#0b0806_100%)]"
-      />
-
-      <div className="relative z-10 mx-auto flex min-h-svh w-full max-w-5xl flex-col px-6 py-8 sm:px-8 lg:px-12">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <BackToCourtButton />
-          <Link
-            href="/training-facility/gym"
-            className="touch-target rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-white/80 transition hover:bg-white/10"
-          >
-            ← The Gym
-          </Link>
+    <TrainingPage
+      title="Treadmill"
+      art="gym"
+      subtitle="Compare running pace with heart rate over the same stretch of training."
+      navigation={<Link href="/training-facility/gym">← The Gym</Link>}
+    >
+      {isPreviewMode ? (
+        <div className="mt-6">
+          <PreviewModeBadge description="These cardio numbers are illustrative — not Lucas’s real Apple Health import." />
         </div>
+      ) : null}
+      {showEmptyStateCta ? (
+        <div className="mt-6">
+          <PreviewWithSampleDataButton
+            href={previewHref}
+            headline="No treadmill sessions logged yet"
+            description="Curious what the page looks like with data? Load a sample set to populate the pace trend, cardiac-efficiency curve, and personal bests."
+          />
+        </div>
+      ) : null}
 
-        <header className="mt-12">
-          <div className="text-xs font-semibold uppercase tracking-[0.38em] text-white/60">
-            Treadmill
-          </div>
-          <h1 className="mt-3 text-4xl font-black uppercase tracking-[0.08em] text-[#fff7ec] sm:text-5xl">
-            Pace, effort, and the engine that drives both
-          </h1>
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-[#e8d5be] sm:text-base">
-            Heart-rate zones, pace trend (overlaid with bodyweight per §4), cardiac efficiency, and
-            pace-at-HR — all scoped to the date range. Lower-left on the scatter is the goal: fast
-            at low effort.
-          </p>
-        </header>
+      <div className="mt-8">
+        <DateFilter
+          key={defaultPreset}
+          earliestDate={earliestDate}
+          defaultPreset={defaultPreset}
+          onChange={setRange}
+        />
+      </div>
 
-        {isPreviewMode ? (
-          <div className="mt-6">
-            <PreviewModeBadge description="These cardio numbers are illustrative — not Lucas’s real Apple Health import." />
-          </div>
-        ) : null}
-        {showEmptyStateCta ? (
-          <div className="mt-6">
-            <PreviewWithSampleDataButton
-              href={previewHref}
-              headline="No treadmill sessions logged yet"
-              description="Curious what the page looks like with data? Load a sample set to populate the pace trend, cardiac-efficiency curve, and personal bests."
+      {loadError ? (
+        <ErrorPanel message={loadError} />
+      ) : !data ? (
+        <LoadingPanel />
+      ) : (
+        <>
+          {bests && (
+            <PersonalBests
+              activity="running"
+              bests={bests}
+              filteredSessions={runningSessions}
+              restingHrTrend={data.resting_hr_trend}
+              vo2maxTrend={data.vo2max_trend}
+              range={range}
             />
-          </div>
-        ) : null}
+          )}
 
-        <div className="mt-8">
-          <DateFilter earliestDate={earliestDate} defaultPreset="1M" onChange={setRange} />
-        </div>
-
-        {loadError ? (
-          <ErrorPanel message={loadError} />
-        ) : !data ? (
-          <LoadingPanel />
-        ) : (
-          <>
-            {bests && (
-              <PersonalBests
-                activity="running"
-                bests={bests}
-                filteredSessions={runningSessions}
-                restingHrTrend={data.resting_hr_trend}
-                vo2maxTrend={data.vo2max_trend}
-                range={range}
-              />
-            )}
-
-            <div className="mt-8 grid gap-6 lg:grid-cols-2">
-              <ChartCard
-                title="Time in zone"
-                helper="Total minutes per HR zone across the filtered window."
-              >
-                <div ref={cardSizerRef}>
-                  <HrZoneBars
-                    buckets={buckets}
-                    width={chartWidth}
-                    height={CHART_HEIGHT}
-                    fontFamily={FONT_FAMILY}
-                  />
-                </div>
-              </ChartCard>
-
-              <ChartCard
-                title="Avg HR per session"
-                helper="One bar per session, bucketed to weekly/monthly means on wider ranges. Y-axis padded to the visible range so trends pop."
-              >
-                <AvgHrBars
-                  points={avgHrPoints}
+          <div className="mt-8 grid gap-6 lg:grid-cols-2">
+            <ChartCard
+              title="Time in zone"
+              helper="Total minutes per HR zone across the filtered window."
+            >
+              <div ref={cardSizerRef}>
+                <HrZoneBars
+                  buckets={buckets}
                   width={chartWidth}
                   height={CHART_HEIGHT}
                   fontFamily={FONT_FAMILY}
                 />
-              </ChartCard>
-            </div>
+              </div>
+            </ChartCard>
 
             <ChartCard
-              title="Pace trend"
-              helper="Pace per mile over time. Toggle the bodyweight overlay (§4) to see whether you're getting faster or just lighter."
-              wide
+              title="Avg HR per session"
+              helper="One bar per session, bucketed to weekly/monthly means on wider ranges. Y-axis padded to the visible range so trends pop."
             >
-              <div ref={paceSizerRef}>
-                <BodyweightOverlay
-                  benchmarks={benchmarks}
-                  dateExtent={paceDateExtent}
+              <AvgHrBars
+                points={avgHrPoints}
+                width={chartWidth}
+                height={CHART_HEIGHT}
+                fontFamily={FONT_FAMILY}
+              />
+            </ChartCard>
+          </div>
+
+          <ChartCard
+            title="Pace trend"
+            helper="Pace per mile over time. Toggle the bodyweight overlay (§4) to see whether you're getting faster or just lighter."
+            wide
+          >
+            <div ref={paceSizerRef}>
+              <BodyweightOverlay
+                benchmarks={benchmarks}
+                dateExtent={paceDateExtent}
+                width={paceWidth}
+                height={PACE_CHART_HEIGHT}
+                margin={defaultMargin}
+                fontFamily={FONT_FAMILY}
+                axisColor={chartPalette.inkSoft}
+              >
+                <RoughLine<PaceTrendPoint>
+                  data={paceTrend}
+                  x={p => p.date}
+                  y={p => p.paceSecondsPerMile}
                   width={paceWidth}
                   height={PACE_CHART_HEIGHT}
                   margin={defaultMargin}
                   fontFamily={FONT_FAMILY}
-                  axisColor={chartPalette.inkSoft}
-                >
-                  <RoughLine<PaceTrendPoint>
-                    data={paceTrend}
-                    x={p => p.date}
-                    y={p => p.paceSecondsPerMile}
-                    width={paceWidth}
-                    height={PACE_CHART_HEIGHT}
-                    margin={defaultMargin}
-                    fontFamily={FONT_FAMILY}
-                    yLabel="Pace (min/mi)"
-                    yTickFormat={formatTickPace}
-                    ariaLabel="Pace per mile over time"
-                    emptyMessage="No pace data in range"
-                  />
-                </BodyweightOverlay>
-              </div>
-            </ChartCard>
-
-            <div className="mt-6 grid gap-6 lg:grid-cols-2">
-              <ChartCard
-                title="Cardiac efficiency"
-                helper="Meters covered per heartbeat — higher is more efficient."
-              >
-                <RoughLine
-                  data={efficiencyTrend}
-                  x={p => p.date}
-                  y={p => p.metersPerHeartbeat}
-                  width={chartWidth}
-                  height={CHART_HEIGHT}
-                  fontFamily={FONT_FAMILY}
-                  yLabel="m / heartbeat"
-                  yTickFormat={v => v.toFixed(2)}
-                  ariaLabel="Cardiac efficiency over time"
-                  emptyMessage="No efficiency data in range"
-                />
-              </ChartCard>
-
-              <ChartCard
-                title="Pace at heart rate"
-                helper="Each dot is one session. Lower-left = fast at low effort."
-              >
-                <RoughScatter
-                  data={paceVsHr}
-                  x={p => p.avgHr}
-                  y={p => p.paceSecondsPerMile}
-                  width={chartWidth}
-                  height={CHART_HEIGHT}
-                  fontFamily={FONT_FAMILY}
-                  xLabel="Avg HR (BPM)"
                   yLabel="Pace (min/mi)"
                   yTickFormat={formatTickPace}
-                  ariaLabel="Pace vs. heart rate scatter"
-                  emptyMessage="No pace + HR pairs in range"
+                  ariaLabel="Pace per mile over time"
+                  emptyMessage="No pace data in range"
                 />
-              </ChartCard>
+              </BodyweightOverlay>
             </div>
+          </ChartCard>
 
+          <div className="mt-6 grid gap-6 lg:grid-cols-2">
             <ChartCard
-              title="Training load"
-              helper="ATL (acute, 7d) vs. CTL (chronic, 28d) and TSB = CTL − ATL. Aggregates all cardio activities; bands shade the freshness zones."
-              wide
-              headerSlot={<MaxHrControl onChange={setMaxHr} />}
+              title="Cardiac efficiency"
+              helper="Meters covered per heartbeat — higher is more efficient."
             >
-              <div>
-                <TrainingLoadChart
-                  points={trainingLoad}
-                  width={paceWidth}
-                  height={PACE_CHART_HEIGHT}
-                  margin={defaultMargin}
-                  fontFamily={FONT_FAMILY}
-                  axisColor={chartPalette.inkSoft}
-                  emptyMessage="No training load in selected range"
-                />
-              </div>
+              <RoughLine
+                data={efficiencyTrend}
+                x={p => p.date}
+                y={p => p.metersPerHeartbeat}
+                width={chartWidth}
+                height={CHART_HEIGHT}
+                fontFamily={FONT_FAMILY}
+                yLabel="m / heartbeat"
+                yTickFormat={v => v.toFixed(2)}
+                ariaLabel="Cardiac efficiency over time"
+                emptyMessage="No efficiency data in range"
+              />
             </ChartCard>
 
-            <SessionLogTable sessions={runningSessions} range={range} />
-          </>
-        )}
-      </div>
-    </div>
+            <ChartCard
+              title="Pace at heart rate"
+              helper="Each dot is one session. Lower-left = fast at low effort."
+            >
+              <RoughScatter
+                data={paceVsHr}
+                x={p => p.avgHr}
+                y={p => p.paceSecondsPerMile}
+                width={chartWidth}
+                height={CHART_HEIGHT}
+                fontFamily={FONT_FAMILY}
+                xLabel="Avg HR (BPM)"
+                yLabel="Pace (min/mi)"
+                yTickFormat={formatTickPace}
+                ariaLabel="Pace vs. heart rate scatter"
+                emptyMessage="No pace + HR pairs in range"
+              />
+            </ChartCard>
+          </div>
+
+          <ChartCard
+            title="Training load"
+            helper="ATL (acute, 7d) vs. CTL (chronic, 28d) and TSB = CTL − ATL. Aggregates all cardio activities; bands shade the freshness zones."
+            wide
+            headerSlot={<MaxHrControl onChange={setMaxHr} />}
+          >
+            <div>
+              <TrainingLoadChart
+                points={trainingLoad}
+                width={paceWidth}
+                height={PACE_CHART_HEIGHT}
+                margin={defaultMargin}
+                fontFamily={FONT_FAMILY}
+                axisColor={chartPalette.inkSoft}
+                emptyMessage="No training load in selected range"
+              />
+            </div>
+          </ChartCard>
+
+          <SessionLogTable canOpen={!isPreviewMode} sessions={runningSessions} range={range} />
+        </>
+      )}
+    </TrainingPage>
   )
 }
 
@@ -451,11 +419,12 @@ function ChartCard({ title, helper, wide, headerSlot, children }: ChartCardProps
 }
 
 interface SessionLogTableProps {
+  canOpen: boolean
   sessions: readonly CardioSession[]
   range: DateRange
 }
 
-function SessionLogTable({ sessions, range }: SessionLogTableProps): JSX.Element {
+function SessionLogTable({ sessions, range, canOpen }: SessionLogTableProps): JSX.Element {
   const rows = useMemo(() => sessions.slice().reverse(), [sessions])
   const startLabel = formatRangeBound(range.start, 'start')
   const endLabel = formatRangeBound(range.end, 'end')
@@ -521,14 +490,7 @@ function SessionLogTable({ sessions, range }: SessionLogTableProps): JSX.Element
                   <Fragment key={rowKey}>
                     <tr {...rowProps}>
                       <td className="rounded-l-md px-3 py-2 font-mono">
-                        <Link
-                          href={sessionDetailHref(s.date)}
-                          onClick={e => e.stopPropagation()}
-                          onKeyDown={e => e.stopPropagation()}
-                          className="rounded-sm text-[#f7ead9] underline decoration-white/20 underline-offset-4 transition hover:decoration-[#fff7ec] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60"
-                        >
-                          {formatRowDate(s.date)}
-                        </Link>
+                        <SessionDate date={s.date} canOpen={canOpen} />
                       </td>
                       <td className="px-3 py-2 font-mono">
                         {formatDistanceMiles(s.distance_meters)}
@@ -559,12 +521,6 @@ function SessionLogTable({ sessions, range }: SessionLogTableProps): JSX.Element
       )}
     </section>
   )
-}
-
-function formatRowDate(raw: string): string {
-  const d = parseSessionDate(raw)
-  if (!Number.isFinite(d.getTime())) return raw
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 function formatRangeBound(d: Date, end: 'start' | 'end'): string {

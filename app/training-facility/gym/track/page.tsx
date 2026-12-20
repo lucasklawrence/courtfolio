@@ -1,9 +1,12 @@
+import {
+  getCardioDataServer,
+  getMovementBenchmarksServer,
+  TrainingPreviewNotice,
+} from '@/app/training-facility/_preview/reads'
 import { Suspense, type JSX } from 'react'
 import { notFound } from 'next/navigation'
 
 import { TrackDetailView } from '@/components/training-facility/gym/TrackDetailView'
-import { getCardioDataServer } from '@/lib/data/cardio-server'
-import { getMovementBenchmarksServer } from '@/lib/data/movement-server'
 import { firstRejectionMessage, settledOr } from '@/lib/data/settled'
 import { isGymEnabled } from '@/lib/feature-flags'
 
@@ -36,12 +39,15 @@ export default async function TrainingFacilityGymTrackPage(): Promise<JSX.Elemen
   ])
 
   return (
-    <Suspense fallback={null}>
-      <TrackDetailView
-        cardio={settledOr(cardioResult, null)}
-        benchmarks={settledOr(benchmarksResult, [])}
-        loadError={firstRejectionMessage(cardioResult, benchmarksResult)}
-      />
-    </Suspense>
+    <>
+      <TrainingPreviewNotice />
+      <Suspense fallback={null}>
+        <TrackDetailView
+          cardio={settledOr(cardioResult, null)}
+          benchmarks={settledOr(benchmarksResult, [])}
+          loadError={firstRejectionMessage(cardioResult, benchmarksResult)}
+        />
+      </Suspense>
+    </>
   )
 }
