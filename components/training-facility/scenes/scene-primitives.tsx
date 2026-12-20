@@ -68,8 +68,7 @@ type HardwoodFloorProps = {
 }
 
 /**
- * Side-on hardwood floor band rendered as vertical planks with a warm
- * gradient. Used as the floor of every Training Facility sub-area scene so
+ * Side-on hardwood with the training hall floorboards over a gradient. Used as the floor of every Training Facility sub-area scene so
  * the rooms read as continuous spaces.
  *
  * @param props.y - Top edge of the floor band, in viewBox units.
@@ -96,6 +95,17 @@ export function HardwoodFloor({ y, height, width, plankCount = 9 }: HardwoodFloo
           strokeWidth={1.4}
         />
       ))}
+      <image
+        href="/sprites/arena/training-hardwood.png"
+        y={y}
+        width={width}
+        height={height}
+        preserveAspectRatio="none"
+        style={{ imageRendering: 'pixelated' }}
+        opacity={0.68}
+        pointerEvents="none"
+      />
+      <rect y={y} width={width} height={height} fill="#190f28" opacity={0.27} />
       {/* A baseline shadow that grounds the room. */}
       <rect
         x={0}
@@ -130,6 +140,8 @@ export function WallBand({ width, height }: WallBandProps) {
   return (
     <g aria-hidden="true">
       <rect x={0} y={0} width={width} height={height} fill="url(#sceneWall)" />
+      <rect width={width} height={height} fill="url(#trainingBrick)" opacity={0.58} />
+      <rect width={width} height={height} fill="#140f28" opacity={0.34} />
       {/* Chair-rail trim where wall meets floor. */}
       <rect
         x={0}
@@ -150,6 +162,14 @@ export function WallBand({ width, height }: WallBandProps) {
 export function SceneDefs() {
   return (
     <defs>
+      <pattern id="trainingBrick" width="256" height="224" patternUnits="userSpaceOnUse">
+        <image
+          href="/sprites/arena/training-brick.png"
+          width="256"
+          height="224"
+          style={{ imageRendering: 'pixelated' }}
+        />
+      </pattern>
       <linearGradient id="sceneWall" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stopColor={SCENE_PALETTE.wallHighlight} />
         <stop offset="55%" stopColor={SCENE_PALETTE.wallWarm} />
