@@ -22,7 +22,7 @@ export async function bypassHomeIntro(page: Page): Promise<void> {
 
 /**
  * Navigates to `/` and waits for the post-intro home-court root to mount,
- * absorbing dev-server compile time and the framer-motion fade-in so callers
+ * absorbing dev-server compile time and hydration so callers
  * can immediately assert against rendered court affordances.
  *
  * Requires {@link bypassHomeIntro} to have run first (typically in `beforeEach`).

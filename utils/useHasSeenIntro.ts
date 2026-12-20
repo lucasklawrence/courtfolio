@@ -1,29 +1,21 @@
 import { useEffect, useState } from 'react'
 
+/** Resolve the local first-visit flag after hydration. Clearing it replays the entrance. */
 export function useHasSeenIntro() {
-  const [ready, setReady] = useState(false)
-  const [showIntro, setShowIntro] = useState(false)
+  const [showIntro, setShowIntro] = useState<boolean | null>(null)
 
-  // Intentional client-only localStorage read on mount: both state values stay
-  // false during SSR and the first client render, then resolve post-hydration,
-  // so there's no server/client mismatch.
-  /* eslint-disable react-hooks/set-state-in-effect -- intentional post-hydration localStorage read; see comment above */
   useEffect(() => {
     try {
-      const hasSeen = localStorage.getItem('hasSeenIntro')
-      console.log('hasSeenIntro from localStorage:', hasSeen)
-
-      if (!hasSeen) {
-        setShowIntro(true)
-        localStorage.setItem('hasSeenIntro', 'true')
-      }
-    } catch (err) {
-      console.error('Error checking localStorage', err)
-    } finally {
-      setReady(true)
+      const firstVisit = localStorage.getItem('hasSeenIntro') !== 'true'
+      // Keep the original result if Strict Mode repeats this effect after the write.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is client-only
+      setShowIntro(previous => previous ?? firstVisit)
+      if (firstVisit) localStorage.setItem('hasSeenIntro', 'true')
+    } catch {
+      // If storage is unavailable, never force a repeat intro on every navigation.
+      setShowIntro(previous => previous ?? false)
     }
   }, [])
-  /* eslint-enable react-hooks/set-state-in-effect */
 
-  return { ready, showIntro }
+  return { ready: showIntro !== null, showIntro }
 }

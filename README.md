@@ -14,9 +14,9 @@ This portfolio reimagines the developer showcase as a full-court experience. Exp
 
 ## Features
 
-- **Interactive Court Layout** – SVG-based basketball court with zone navigation
-- **TunnelHero Intro** – Animated onboarding with motion and typewriter text
-- **Court Tutorial Sprite** – Speech bubbles and guided highlights walk you through the site
+- **Playable court** – Use WASD, arrow keys, the direction pad, or tap the floor. Enter opens a nearby stop or pets Zoë. Space spins the ball.
+- **Tunnel entrance** – Run onto the court with Zoë. Skip with Escape or replay from Menu.
+- **Moves and Tour** – Preview each move, walk the guided route, or select any landmark directly. See the [display and movement guide](docs/sprite-movement-notes.md) for layout, artwork and test instructions.
 - **Locker Room** – Themed lockers represent work history, creativity, and future plans
   - Hoops: trophies, jerseys, gear
   - Personal: passions and style
@@ -54,9 +54,9 @@ This portfolio reimagines the developer showcase as a full-court experience. Exp
 .
 ├── app/              # Next.js routes
 ├── components/       # Court, overlays, locker room, contact, etc.
-├── constants/        # Tour steps, zone definitions
+├── constants/        # Benchmarks, training data and fixtures
 ├── public/           # Static assets (SVGs, images)
-├── utils/            # Hooks (useIsMobile, useTourState, etc.)
+├── utils/            # Hooks and shared helpers
 ```
 
 ---

@@ -17,6 +17,9 @@ import path from 'node:path'
 
 export default defineConfig({
   plugins: [react()],
+  // Next accepts PostCSS plugin names as strings. Vite expects plugin objects.
+  // Component tests need CSS module names, while the browser suite checks compiled Tailwind.
+  css: { postcss: { plugins: [] } },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, '.'),
@@ -45,11 +48,6 @@ export default defineConfig({
       exclude: [
         '**/*.test.{ts,tsx}',
         '**/*.d.ts',
-        // Pre-existing courtfolio constants outside the #104 Training
-        // Facility scope. The issue explicitly says to keep this work
-        // "scoped to the modules added during the Training Facility build."
-        'constants/playerSize.ts',
-        'constants/tourSteps.ts',
         // Demo/preview fixtures, excluded by policy rather than because
         // they're logic-free (buildWeightRoomDemoData() does real date
         // math): they only feed admin-preview / empty-state surfaces, so
