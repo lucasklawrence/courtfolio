@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import styles from './History.module.css'
 
 import { RoughSparkline } from '@/components/training-facility/shared/charts/RoughSparkline'
 import { RAMP_FLAGS } from '@/constants/ramp-rate'
@@ -46,8 +47,7 @@ export interface LoadManagementPanelProps {
  *
  * Purely presentational — all bucketing and threshold logic lives in
  * `buildMovementLoads` / `constants/ramp-rate`, so this component only
- * formats and lays out. Cream cards on the dark Weight Room surface,
- * matching {@link import('./StrengthStats').StrengthStats}.
+ * formats and lays out the per-movement scores.
  */
 export function LoadManagementPanel({
   loads,
@@ -55,10 +55,7 @@ export function LoadManagementPanel({
 }: LoadManagementPanelProps): JSX.Element {
   if (loads.length === 0 && infrequent.length === 0) {
     return (
-      <p
-        data-testid="load-management-empty"
-        className="rounded-[1.2rem] border border-white/10 bg-white/5 p-6 text-center text-sm text-[#e8d5be]/70"
-      >
+      <p data-testid="load-management-empty" className={styles.notice}>
         No movements logged in the last 28 days — start logging sets to track ramp rate.
       </p>
     )
@@ -73,10 +70,7 @@ export function LoadManagementPanel({
           ))}
         </section>
       ) : (
-        <p
-          data-testid="load-management-empty"
-          className="rounded-[1.2rem] border border-white/10 bg-white/5 p-6 text-center text-sm text-[#e8d5be]/70"
-        >
+        <p data-testid="load-management-empty" className={styles.notice}>
           No movement was trained often enough in the last 28 days to ramp.
         </p>
       )}
@@ -101,9 +95,9 @@ function InfrequentNote({ movements }: InfrequentNoteProps): JSX.Element {
   return (
     <p
       data-testid="load-management-infrequent"
-      className="rounded-[1.2rem] border border-white/10 bg-white/5 px-5 py-4 text-xs leading-relaxed text-[#e8d5be]/70"
+      className="border-l-4 border-[#997fae] bg-[#292342] px-4 py-3 text-sm leading-relaxed text-[#e8deed]"
     >
-      <span className="font-mono uppercase tracking-[0.18em] text-[#e8d5be]/90">
+      <span className="font-mono text-sm uppercase text-[#ffce58]">
         Not ramped ({movements.length})
       </span>
       <br />
@@ -131,50 +125,35 @@ function MovementLoadCard({ load }: MovementLoadCardProps): JSX.Element {
       data-testid={`load-card-${load.movement}`}
       data-flag={load.flag}
       aria-label={`${load.displayName ?? load.movement}: ${flagMeta.label}`}
-      className="rounded-[1.2rem] border border-white/10 bg-[#f5f1e6] p-5 text-[#0a0a0a] shadow-[0_12px_32px_rgba(0,0,0,0.28)]"
+      className={styles.summary}
     >
-      <header className="flex items-baseline justify-between gap-3">
-        <h3
-          className="font-mono text-sm font-bold uppercase tracking-[0.2em]"
-          style={{ color: accent }}
-        >
-          {load.displayName ?? load.movement}
-        </h3>
+      <header className="flex min-h-[68px] flex-wrap items-center justify-between gap-2">
+        <h3 style={{ borderColor: accent }}>{load.displayName ?? load.movement}</h3>
         <span className="flex items-center gap-1.5">
           <span
             aria-hidden="true"
             className="h-2.5 w-2.5 rounded-full"
             style={{ backgroundColor: flagMeta.color }}
           />
-          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#0a0a0a]/70">
-            {flagMeta.label}
-          </span>
+          <span className="font-mono text-xs uppercase">{flagMeta.label}</span>
         </span>
       </header>
 
-      <div className="mt-5 grid grid-cols-2 gap-4">
+      <div className={styles.readouts}>
         <div className="col-span-2">
-          <p className="flex items-baseline gap-1.5">
-            <span className="font-mono text-3xl font-semibold tabular-nums">
-              {formatVolume(load.acute7d)}
-            </span>
-            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#0a0a0a]/60">
-              {load.unitLabel}
-            </span>
+          <p className="flex flex-wrap items-baseline gap-1.5">
+            <span className={styles.number}>{formatVolume(load.acute7d)}</span>
+            <span className="font-mono text-xs uppercase">{load.unitLabel}</span>
           </p>
-          <p className="mt-1 font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#0a0a0a]/65">
-            {volumeLabel}
-          </p>
+          <p className="font-mono text-xs uppercase text-[#d7ccdf]">{volumeLabel}</p>
         </div>
 
         <MetricCell label="WoW" value={formatWow(load.wowPct)} flag={load.wowFlag} />
         <MetricCell label="ACWR" value={formatAcwr(load.acwr)} flag={load.acwrFlag} />
       </div>
 
-      <div className="mt-5 border-t border-white/10 pt-4">
-        <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.22em] text-[#0a0a0a]/55">
-          Trailing 28 days
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 p-3">
+        <p className="font-mono text-xs uppercase">Trailing 28 days</p>
         <div className="overflow-x-auto">
           <RoughSparkline
             points={load.sparkline.map((p, i) => ({ x: i, y: p.volume }))}
@@ -204,15 +183,10 @@ function MetricCell({ label, value, flag }: MetricCellProps): JSX.Element {
   const flagMeta = RAMP_FLAGS[flag]
   return (
     <div>
-      <p
-        className="font-mono text-3xl font-semibold tabular-nums"
-        style={{ color: flag === 'green' ? undefined : flagMeta.color }}
-      >
+      <p className={styles.number} style={{ color: flag === 'green' ? undefined : flagMeta.color }}>
         {value}
       </p>
-      <p className="mt-1 font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#0a0a0a]/65">
-        {label}
-      </p>
+      <p className="font-mono text-xs uppercase text-[#d7ccdf]">{label}</p>
     </div>
   )
 }

@@ -41,6 +41,19 @@ describe('StrengthHeatmap', () => {
     expect(getByRole('img', { name: 'custom label' })).toBeInTheDocument()
   })
 
+  it('keeps both years legible when the first week ends in December', () => {
+    const { getByText } = render(
+      <StrengthHeatmap
+        sets={[]}
+        goal={PUSHUPS}
+        dateFrom={new Date('2025-12-24T12:00:00Z')}
+        dateTo={new Date('2026-02-04T12:00:00Z')}
+      />
+    )
+    const x = (label: string) => Number(getByText(label).getAttribute('x'))
+    expect(x("Jan '26") - x("Dec '25")).toBeGreaterThanOrEqual(44)
+  })
+
   it('renders 7 × N cells inside the grid', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 3, 15))

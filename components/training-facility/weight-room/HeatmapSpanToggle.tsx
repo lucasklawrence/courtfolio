@@ -45,14 +45,9 @@ export function HeatmapSpanToggle({
   carryParams = {},
 }: HeatmapSpanToggleProps): JSX.Element {
   return (
-    <div className="flex flex-wrap items-center gap-2" data-testid="heatmap-span-toggle">
-      <span
-        id="heatmap-span-label"
-        className="font-mono text-[10px] uppercase tracking-[0.28em] text-amber-300/70"
-      >
-        Range
-      </span>
-      <nav aria-labelledby="heatmap-span-label" className="flex flex-wrap gap-2">
+    <div data-testid="heatmap-span-toggle">
+      <span id="heatmap-span-label">Range</span>
+      <nav aria-labelledby="heatmap-span-label" className="flex flex-wrap gap-1.5">
         {OPTIONS.map(({ value, label }) => {
           const isOn = value === span
           return (
@@ -64,7 +59,9 @@ export function HeatmapSpanToggle({
               data-selected={isOn}
               aria-current={isOn ? 'true' : undefined}
               className={`${CHIP_BASE_CLASS} ${
-                isOn ? 'border-amber-300/50 bg-amber-300/15 text-amber-100' : CHIP_INACTIVE_CLASS
+                isOn
+                  ? 'border-[#fff1be] bg-[#ffce58] text-[#181227] shadow-[inset_0_-4px_#c87230]'
+                  : CHIP_INACTIVE_CLASS
               }`}
             >
               {label}

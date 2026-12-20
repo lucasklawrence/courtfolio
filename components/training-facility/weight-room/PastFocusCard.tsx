@@ -59,16 +59,14 @@ function FocusStat({
   sub?: string
 }): JSX.Element {
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-1 [overflow-wrap:anywhere]">
       <dd className="font-mono text-base font-semibold tabular-nums text-white">
         {value}
         {sub ? (
-          <span className="mt-0.5 block text-[9px] font-normal tracking-[0.08em] text-white/45">
-            {sub}
-          </span>
+          <span className="mt-0.5 block text-xs font-normal text-[#d7ccdf]">{sub}</span>
         ) : null}
       </dd>
-      <dt className="font-mono text-[9px] uppercase tracking-[0.18em] text-white/45">{label}</dt>
+      <dt className="font-mono text-xs uppercase text-[#d7ccdf]">{label}</dt>
     </div>
   )
 }
@@ -118,7 +116,7 @@ export function PastFocusCard({ focus, adherence, loadStats }: PastFocusCardProp
   return (
     <div
       data-testid={`past-focus-${focus.exercise}`}
-      className="flex gap-4 rounded-[1.4rem] border border-white/10 bg-white/5 p-5"
+      className="flex min-w-0 flex-col gap-4 border-2 border-[#594a6d] bg-[#211b34] p-4 sm:flex-row"
       style={{ boxShadow: `inset 3px 0 0 0 ${focus.color}` }}
     >
       {/* Animated adherence ring */}
@@ -166,28 +164,24 @@ export function PastFocusCard({ focus, adherence, loadStats }: PastFocusCardProp
             {Math.round(pct * 100)}%
           </text>
         </svg>
-        <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-white/40">
-          adherence
-        </span>
+        <span className="font-mono text-xs uppercase text-[#d7ccdf]">adherence</span>
       </div>
 
       {/* Stats panel */}
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         {/* Exercise label + category chip */}
-        <div className="flex items-center justify-between gap-3">
-          <span className="font-mono text-[10px] uppercase tracking-[0.28em] text-white/55">
-            {categoryLabel}
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-mono text-xs uppercase text-[#d7ccdf]">{categoryLabel}</span>
           <span
-            className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]"
-            style={{ color: focus.color }}
+            className="border-l-4 pl-2 text-base font-semibold text-[#fff1be]"
+            style={{ borderColor: focus.color }}
           >
             {exerciseLabel(focus)}
           </span>
         </div>
 
         {/* Window + daily target */}
-        <span className="font-mono text-[10px] uppercase tracking-[0.18em] tabular-nums text-white/45">
+        <span className="font-mono text-xs uppercase tabular-nums text-[#d7ccdf]">
           {formatFocusWindow(focus)} · {focus.daily_target} {unit}/day
         </span>
 
