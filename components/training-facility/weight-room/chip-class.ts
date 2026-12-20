@@ -1,16 +1,6 @@
-/**
- * Shared pill styling for the History view's filter controls (#438).
- *
- * The exercise chips and the heatmap range toggle render side by side, so a
- * focus ring or padding tweak applied to one and not the other is visible on
- * the same row. The *active* treatment deliberately stays with each control —
- * chips tint with the exercise's own colour, the range toggle uses the page's
- * amber accent — because that difference is the point, not drift.
- */
-
-/** Shape, type, spacing, and focus ring shared by every filter pill. */
+/** Shared keyboard focus and touch target for History exercise and range links. */
 export const CHIP_BASE_CLASS =
-  'touch-target rounded-full border px-3 py-1 font-mono text-[11px] tracking-[0.12em] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300'
+  'touch-target inline-flex min-h-11 min-w-11 items-center justify-center border-2 px-2 py-1 text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300'
 
-/** The unselected treatment, identical across both controls. */
-export const CHIP_INACTIVE_CLASS = 'border-white/20 text-white/45 hover:text-white/70'
+/** Unselected History controls stay distinguishable from the selected exercise color. */
+export const CHIP_INACTIVE_CLASS = 'border-[#625473] bg-[#211b35] text-[#e3d9ed] hover:bg-[#3d3354]'

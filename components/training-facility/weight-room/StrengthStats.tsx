@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
 import Link from 'next/link'
+import styles from './History.module.css'
 
 import { describeGoalTargetChange } from '@/lib/training-facility/goal-targets'
 import type { StrengthExerciseStats } from '@/lib/training-facility/weight-room-history'
@@ -17,9 +18,7 @@ export interface StrengthStatsProps {
 /**
  * Per-exercise stats panel for the History View (#81): streaks,
  * weekly/monthly rep totals, average sets per active day, and all-time
- * reps. One cream card per exercise on the dark Weight Room surface,
- * matching the cardio overview's `bg-[#f5f1e6]` card aesthetic so the
- * two facilities feel like one app.
+ * reps. Each exercise includes a separate score for each time period.
  *
  * The "vs last" line on the week / month cells is a literal previous-
  * period count — no percentage delta. Picking a delta direction would
@@ -87,21 +86,15 @@ export function ExerciseStatCard({ stat, href }: ExerciseStatCardProps): JSX.Ele
   // "0/0 days hit". A scheduled rotation keeps the ordinary cells.
   const closedCampaign = stat.focus?.status === 'ended'
   return (
-    <article
-      data-testid={`strength-stat-card-${stat.exercise}`}
-      className="rounded-[1.2rem] border border-white/10 bg-[#f5f1e6] p-5 text-[#0a0a0a] shadow-[0_12px_32px_rgba(0,0,0,0.28)]"
-    >
-      <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3
-          className="flex items-baseline gap-2 font-mono text-sm font-bold uppercase tracking-[0.2em]"
-          style={{ color: stat.color }}
-        >
+    <article data-testid={`strength-stat-card-${stat.exercise}`} className={styles.summary}>
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h3 className="flex flex-wrap items-center gap-2" style={{ borderColor: stat.color }}>
           {href === undefined ? (
             (stat.displayName ?? stat.exercise)
           ) : (
             <Link
               href={href}
-              className="touch-target underline decoration-current/30 underline-offset-4 hover:decoration-current"
+              className="touch-target inline-flex min-h-11 items-center underline decoration-current/40 underline-offset-4 hover:decoration-current"
             >
               {stat.displayName ?? stat.exercise}
             </Link>
@@ -109,26 +102,26 @@ export function ExerciseStatCard({ stat, href }: ExerciseStatCardProps): JSX.Ele
           {stat.focus ? (
             <span
               data-testid={`strength-stat-focus-badge-${stat.exercise}`}
-              className="rounded-full border border-current px-1.5 py-0.5 text-[8px] tracking-[0.18em] opacity-80"
+              className="border border-current px-1.5 text-lg"
               title={FOCUS_STATUS_LABEL[stat.focus.status]}
             >
               GTG
             </span>
           ) : null}
         </h3>
-        <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#0a0a0a]/55">
+        <span className="font-mono text-xs uppercase">
           goal {stat.dailyTarget}
           {stat.dailyTargetUnit === 'sets' ? ' sets' : ''}/day
         </span>
         {stat.focus ? (
-          <span className="w-full font-mono text-[10px] tracking-[0.14em] text-[#0a0a0a]/50">
+          <span className="w-full text-sm text-[#d6c9d6]">
             {stat.focus.latestWindowLabel}
             {stat.focus.rotations > 1 ? ` · ${stat.focus.rotations} rotations` : ''}
           </span>
         ) : null}
       </header>
 
-      <div className="mt-5 grid grid-cols-2 gap-4">
+      <div className={styles.readouts}>
         <StreakCell
           label="current"
           value={stat.currentStreak}
@@ -168,22 +161,14 @@ export function ExerciseStatCard({ stat, href }: ExerciseStatCardProps): JSX.Ele
       </div>
 
       {stat.targetChanges.length > 0 ? (
-        <footer
-          data-testid={`strength-stat-goal-changes-${stat.exercise}`}
-          className="mt-4 border-t border-[#0a0a0a]/10 pt-3"
-        >
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#0a0a0a]/65">
-            goal changes
-          </p>
+        <footer data-testid={`strength-stat-goal-changes-${stat.exercise}`} className="px-4 py-3">
+          <p className="font-mono text-xs uppercase">goal changes</p>
           {/* Streaks and heatmap cells above are scored against the target
               that was live each day, so this line is what explains a step in
               those numbers rather than leaving it looking like a data glitch. */}
           <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
             {stat.targetChanges.map(change => (
-              <li
-                key={change.effective_from}
-                className="font-mono text-[11px] tabular-nums text-[#0a0a0a]/70"
-              >
+              <li key={change.effective_from} className="text-sm tabular-nums text-[#e5dbef]">
                 {describeGoalTargetChange(change)}
               </li>
             ))}
@@ -204,18 +189,14 @@ interface StreakCellProps {
 function StreakCell({ label, value, suffix, highlight }: StreakCellProps): JSX.Element {
   return (
     <div>
-      <p className="flex items-baseline gap-2">
+      <p className="flex flex-wrap items-baseline gap-1.5">
         <span aria-hidden="true" className={`text-base ${highlight ? '' : 'opacity-30 grayscale'}`}>
           {'\u{1F525}'}
         </span>
-        <span className="font-mono text-3xl font-semibold tabular-nums">{value}</span>
-        <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#0a0a0a]/60">
-          {suffix}
-        </span>
+        <span className={styles.number}>{value}</span>
+        <span className="font-mono text-xs uppercase">{suffix}</span>
       </p>
-      <p className="mt-1 font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#0a0a0a]/65">
-        {label}
-      </p>
+      <p className="font-mono text-xs uppercase text-[#d7ccdf]">{label}</p>
     </div>
   )
 }
@@ -229,19 +210,13 @@ interface PeriodCellProps {
 function PeriodCell({ label, value, compare }: PeriodCellProps): JSX.Element {
   return (
     <div>
-      <p className="flex items-baseline gap-1.5">
-        <span className="font-mono text-3xl font-semibold tabular-nums">
-          {value.toLocaleString('en-US')}
-        </span>
-        <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#0a0a0a]/60">
-          reps
-        </span>
+      <p className="flex flex-wrap items-baseline gap-1.5">
+        <span className={styles.number}>{value.toLocaleString('en-US')}</span>
+        <span className="font-mono text-xs uppercase">reps</span>
       </p>
-      <p className="mt-1 font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#0a0a0a]/65">
+      <p className="font-mono text-xs uppercase text-[#d7ccdf]">
         {label}
-        <span className="ml-2 font-normal normal-case tracking-normal text-[#0a0a0a]/55">
-          vs {compare.toLocaleString('en-US')} prior
-        </span>
+        <span className="block normal-case">vs {compare.toLocaleString('en-US')} prior</span>
       </p>
     </div>
   )
@@ -255,10 +230,8 @@ interface SimpleCellProps {
 function SimpleCell({ label, value }: SimpleCellProps): JSX.Element {
   return (
     <div>
-      <p className="font-mono text-3xl font-semibold tabular-nums">{value}</p>
-      <p className="mt-1 font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#0a0a0a]/65">
-        {label}
-      </p>
+      <p className={styles.number}>{value}</p>
+      <p className="font-mono text-xs uppercase text-[#d7ccdf]">{label}</p>
     </div>
   )
 }

@@ -81,10 +81,10 @@ const MONTH_LABEL_FONT_SIZE = 11
 const INTENSITY_OPACITY = [0, 0.28, 0.62, 1] as const
 
 /** Background fill for empty (0%) cells — sits on a dark card. */
-const EMPTY_CELL_FILL = 'rgba(247, 234, 217, 0.07)'
+const EMPTY_CELL_FILL = '#383149'
 
 /** Soft cream label color matching the Weight Room dark surface. */
-const LABEL_FILL = 'rgba(247, 234, 217, 0.55)'
+const LABEL_FILL = '#d6c9d6'
 
 /**
  * Calendar heatmap of one exercise's daily rep totals as a percentage
@@ -119,11 +119,16 @@ export function StrengthHeatmap({
   const gridWidth = cols * cellSize
   const gridHeight = 7 * cellSize
 
-  // Month-label geometry (#370). Both halves matter even though a default
-  // 52-week window trips neither: months land ~4.3 columns apart so nothing
-  // is thinned, and the trailing label sits far from the right edge so
-  // nothing overhangs. A caller narrowing `dateFrom`/`dateTo` hits both.
-  const visibleMonths = thinMonthLabels(monthLabels, { cellSize, totalCols: cols })
+  // The first week of a trailing year can land in late December. Its year
+  // and January's may be only one week apart. Keep both, letting the first
+  // use the empty space above the weekday labels.
+  const yearBoundary = monthLabels[0]?.pinned && monthLabels[1]?.pinned
+  const visibleMonths = yearBoundary
+    ? [monthLabels[0], ...thinMonthLabels(monthLabels.slice(1), { cellSize, totalCols: cols })]
+    : thinMonthLabels(monthLabels, { cellSize, totalCols: cols })
+  const firstOffset = yearBoundary
+    ? Math.max(-DAY_LABEL_WIDTH, Math.min(0, monthLabels[1].col * cellSize - 48))
+    : 0
   const monthOverhang = monthLabelOverhang(
     visibleMonths,
     cellSize,
@@ -167,7 +172,7 @@ export function StrengthHeatmap({
         {visibleMonths.map(m => (
           <text
             key={`month-${m.col}-${m.label}`}
-            x={m.col * cellSize}
+            x={m.col * cellSize + (m === visibleMonths[0] ? firstOffset : 0)}
             y={0}
             fontSize={MONTH_LABEL_FONT_SIZE}
             fill={LABEL_FILL}
@@ -210,8 +215,6 @@ export function StrengthHeatmap({
                 y={rowIdx * cellSize}
                 width={cellInner}
                 height={cellInner}
-                rx={2}
-                ry={2}
                 fill={isEmpty ? EMPTY_CELL_FILL : goal.color}
                 fillOpacity={isEmpty ? 1 : INTENSITY_OPACITY[level]}
               >
@@ -253,8 +256,6 @@ export function StrengthHeatmap({
               y={-9}
               width={cellInner}
               height={cellInner}
-              rx={2}
-              ry={2}
               fill={empty ? EMPTY_CELL_FILL : goal.color}
               fillOpacity={empty ? 1 : opacity}
             />

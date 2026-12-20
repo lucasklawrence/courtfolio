@@ -6,7 +6,7 @@ import type { ExerciseGoal, StrengthSet } from '@/types/weight-room'
 import { exerciseLabel } from '@/lib/training-facility/exercise-labels'
 
 /** Cream axis ink that reads on the Weight Room's dark card surface. */
-const AXIS_COLOR = 'rgba(247, 234, 217, 0.55)'
+const AXIS_COLOR = '#d6c9d6'
 
 /** Props for {@link WeeklyVolumeChart}. */
 export interface WeeklyVolumeChartProps {
@@ -61,6 +61,8 @@ export function WeeklyVolumeChart({
       height={height}
       fill={goal.color}
       stroke={goal.color}
+      fillStyle="solid"
+      roughness={0}
       axisColor={AXIS_COLOR}
       yLabel="reps"
       ariaLabel={`${exerciseLabel(goal)} weekly volume over the last ${points.length} weeks (weekly goal ${weeklyGoal} reps)`}
