@@ -1,0 +1,30 @@
+.score {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 44px;
+  margin-top: 8px;
+  padding-inline: 12px;
+  border-block: 2px solid #47383b;
+  background: #0f0d1a;
+  color: var(--cream);
+  font:
+    400 24px/1 var(--font-arcade),
+    monospace;
+  text-transform: uppercase;
+}
+
+.score strong {
+  margin-left: 6px;
+  font-weight: 400;
+  color: var(--amber);
+}
+
+.score button[type='button'] {
+  color: #ffce87;
+  padding-inline: 2px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
