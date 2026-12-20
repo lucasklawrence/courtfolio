@@ -1,9 +1,3 @@
-/**
- * @file Server-component layout for the Project Binder route.
- * Exists solely to export route-specific {@link metadata}, which the
- * client-component `page.tsx` cannot do directly.
- */
-
 import type { Metadata } from 'next'
 import type { JSX, ReactNode } from 'react'
 
