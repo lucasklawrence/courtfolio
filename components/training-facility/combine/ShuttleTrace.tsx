@@ -1,7 +1,8 @@
 'use client'
 
+import { useGameMotion } from '@/components/court/useGameMotion'
+
 import { useEffect, useMemo, useState, type CSSProperties, type JSX } from 'react'
-import { useReducedMotion } from 'framer-motion'
 
 import {
   HANDWRITING_FONT,
@@ -268,7 +269,7 @@ export function ShuttleTrace({ entries }: ShuttleTraceProps): JSX.Element | null
   }, [runs, userDisabled])
 
   const [replayKey, setReplayKey] = useState(0)
-  const reducedMotion = useReducedMotion()
+  const reducedMotion = useGameMotion()
 
   if (!entries || runs.length === 0) return null
 

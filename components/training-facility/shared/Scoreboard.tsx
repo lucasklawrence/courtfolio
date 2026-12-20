@@ -1,7 +1,9 @@
 'use client'
 
+import { useGameMotion } from '@/components/court/useGameMotion'
+
 import { useEffect, useState, type CSSProperties, type JSX } from 'react'
-import { animate, m, useMotionValue, useMotionValueEvent, useReducedMotion } from 'framer-motion'
+import { animate, m, useMotionValue, useMotionValueEvent } from 'framer-motion'
 import { classifyDelta, type DeltaStatus, type ScoreboardCell } from './scoreboard-utils'
 
 export {
@@ -83,7 +85,7 @@ export function Scoreboard({
   ariaLabel = 'Scoreboard',
   className = '',
 }: ScoreboardProps): JSX.Element {
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = useGameMotion()
   return (
     <div
       role="group"

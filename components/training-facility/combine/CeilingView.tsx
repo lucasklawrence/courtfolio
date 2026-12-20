@@ -1,7 +1,9 @@
 'use client'
 
+import { useGameMotion } from '@/components/court/useGameMotion'
+
 import { type JSX } from 'react'
-import { m, useReducedMotion } from 'framer-motion'
+import { m } from 'framer-motion'
 import { chartPalette } from '@/components/training-facility/shared/charts/palette'
 import {
   RIM_HEIGHT_IN,
@@ -62,7 +64,7 @@ export function CeilingView({
   className = '',
   ariaLabel = 'Ceiling view — current jump-touch versus the rim',
 }: CeilingViewProps): JSX.Element {
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = useGameMotion()
   const jumps = selectJumpEntries(entries)
 
   if (jumps.length === 0) {

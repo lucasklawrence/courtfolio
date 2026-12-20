@@ -34,12 +34,18 @@ import { SilhouetteJumpTracker } from './SilhouetteJumpTracker'
  * duplicating it here would double the chrome. A real fetch with rows
  * always wins, regardless of the URL param.
  */
-export function JumpTrackerSection(): JSX.Element {
-  const [entries, setEntries] = useState<Benchmark[] | undefined>(undefined)
+export function JumpTrackerSection({
+  sampleOnly = false,
+}: {
+  /** Only display synthetic benchmarks while a preview deployment is offline. */
+  sampleOnly?: boolean
+} = {}): JSX.Element {
+  const [entries, setEntries] = useState<Benchmark[] | undefined>(sampleOnly ? [] : undefined)
   const searchParams = useSearchParams()
   const previewActive = isPreviewDemoActive(searchParams?.get(TRAINING_FACILITY_PREVIEW_PARAM))
 
   useEffect(() => {
+    if (sampleOnly) return
     let cancelled = false
     getMovementBenchmarks()
       .then(data => {
@@ -51,7 +57,7 @@ export function JumpTrackerSection(): JSX.Element {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [sampleOnly])
 
   // While the fetch is in flight (`entries === undefined`), render placeholder
   // card frames instead of `entries ?? []`. The empty array would otherwise
@@ -74,7 +80,7 @@ export function JumpTrackerSection(): JSX.Element {
   // URL param is active. A populated `entries` always passes through
   // unchanged so a real benchmark history is never shadowed by the demo.
   const realIsEmpty = entries.length === 0
-  const isPreviewMode = realIsEmpty && previewActive
+  const isPreviewMode = sampleOnly || (realIsEmpty && previewActive)
   const surfaceEntries = isPreviewMode ? COMBINE_DEMO_BENCHMARKS : entries
 
   return (
