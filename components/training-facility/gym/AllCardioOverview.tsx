@@ -1,6 +1,8 @@
 'use client'
 
 import Link from 'next/link'
+import { SessionDate } from './SessionDate'
+import { useCardioRange } from './useCardioRange'
 import { Fragment, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import type { CardioData, CardioSession } from '@/types/cardio'
 import { PreviewModeBadge } from '@/components/training-facility/shared/PreviewModeBadge'
@@ -9,16 +11,10 @@ import { useCardioPreview, useCardioPreviewHref } from '@/lib/training-facility/
 import {
   DateFilter,
   endOfDay,
-  rangeForPreset,
   startOfDay,
   type DateRange,
 } from '@/components/training-facility/shared/DateFilter'
-import {
-  aggregateHrZoneSeconds,
-  formatDuration,
-  parseSessionDate,
-  sessionDetailHref,
-} from '@/lib/training-facility/cardio-shared'
+import { aggregateHrZoneSeconds, formatDuration } from '@/lib/training-facility/cardio-shared'
 import {
   METERS_PER_MILE,
   formatDistanceMiles,
@@ -34,7 +30,7 @@ import {
 } from '@/lib/training-facility/all-cardio'
 import { trainingLoadInRange, type TrainingLoadPoint } from '@/lib/training-facility/training-load'
 import { computeStreaks, type StreakResult } from '@/lib/training-facility/streaks'
-import { BackToCourtButton } from '@/components/common/BackToCourtButton'
+import { TrainingPage } from '@/components/training-facility/TrainingPage'
 import { HrZoneBars } from './HrZoneBars'
 import { ActivityLegend, AvgHrBarsByActivity } from './AvgHrBarsByActivity'
 import { SessionZoneStrip } from './SessionZoneStrip'
@@ -59,7 +55,6 @@ const WIDE_CHART_HEIGHT = 300
 const MIN_CHART_WIDTH = 280
 const DEFAULT_CHART_WIDTH = 560
 const DEFAULT_WIDE_WIDTH = 880
-const EARLIEST_FALLBACK = new Date(2024, 0, 1)
 const FONT_FAMILY = "'Patrick Hand', system-ui, sans-serif"
 
 /**
@@ -138,7 +133,6 @@ export function AllCardioOverview({
     () => cardio ?? { imported_at: '', sessions: [], resting_hr_trend: [], vo2max_trend: [] },
     [cardio]
   )
-  const [range, setRange] = useState<DateRange>(() => rangeForPreset('1M', EARLIEST_FALLBACK))
   const [chartWidth, setChartWidth] = useState(DEFAULT_CHART_WIDTH)
   const [wideWidth, setWideWidth] = useState(DEFAULT_WIDE_WIDTH)
   // Max HR drives the runtime TRIMP formula. Defaults until `MaxHrControl`'s
@@ -180,15 +174,7 @@ export function AllCardioOverview({
     return () => observer.disconnect()
   }, [])
 
-  const earliestDate = useMemo(() => {
-    if (!data || data.sessions.length === 0) return EARLIEST_FALLBACK
-    let earliestMs = Infinity
-    for (const s of data.sessions) {
-      const ms = parseSessionDate(s.date).getTime()
-      if (Number.isFinite(ms) && ms < earliestMs) earliestMs = ms
-    }
-    return Number.isFinite(earliestMs) ? new Date(earliestMs) : EARLIEST_FALLBACK
-  }, [data])
+  const { range, setRange, earliestDate, defaultPreset } = useCardioRange(data, isPreviewMode)
 
   const sessions = useMemo<CardioSession[]>(
     () => (data ? filterAllCardioSessions(data.sessions, range) : []),
@@ -221,152 +207,130 @@ export function AllCardioOverview({
   )
 
   return (
-    <div className="relative min-h-svh overflow-hidden bg-[#120d0a] text-[#f7ead9]">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.08),transparent_28%),linear-gradient(180deg,#241811_0%,#120d0a_52%,#0b0806_100%)]"
-      />
+    <TrainingPage
+      title="All cardio"
+      art="gym"
+      subtitle="My runs, walks and stair sessions in one log."
+      navigation={<Link href="/training-facility/gym">← The Gym</Link>}
+    >
+      {isPreviewMode ? (
+        <div className="mt-6">
+          <PreviewModeBadge description="These cardio numbers are illustrative — not Lucas’s real Apple Health import." />
+        </div>
+      ) : null}
+      {showEmptyStateCta ? (
+        <div className="mt-6">
+          <PreviewWithSampleDataButton
+            href={previewHref}
+            headline="No cardio sessions logged yet"
+            description="Curious what the page looks like with data? Load a sample set to populate every chart and the activity-mix breakdown."
+          />
+        </div>
+      ) : null}
 
-      <div className="relative z-10 mx-auto flex min-h-svh w-full max-w-5xl flex-col px-6 py-8 sm:px-8 lg:px-12">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <BackToCourtButton />
-          <Link
-            href="/training-facility/gym"
-            className="touch-target rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-white/80 transition hover:bg-white/10"
+      <div className="mt-8">
+        <DateFilter
+          key={defaultPreset}
+          earliestDate={earliestDate}
+          defaultPreset={defaultPreset}
+          onChange={setRange}
+        />
+      </div>
+
+      {loadError ? (
+        <ErrorPanel message={loadError} />
+      ) : !data ? (
+        <LoadingPanel />
+      ) : (
+        <>
+          <div className="mt-8">
+            <StreakCounter streak={allTimeStreak} filteredStreak={filteredStreak} />
+          </div>
+
+          <SummaryRow summary={summary} />
+
+          <ChartCard
+            title="Workout frequency"
+            helper="One cell per day in the active range — color saturates as the day's session count rises. Select a day for the exact count and activities."
+            wide
           >
-            ← The Gym
-          </Link>
-        </div>
-
-        <header className="mt-12">
-          <div className="text-xs font-semibold uppercase tracking-[0.38em] text-white/60">
-            Coach&rsquo;s clipboard
-          </div>
-          <h1 className="mt-3 text-4xl font-black uppercase tracking-[0.08em] text-[#fff7ec] sm:text-5xl">
-            All cardio — the stats wall
-          </h1>
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-[#e8d5be] sm:text-base">
-            Stair, run, walk — every cardio session in the window aggregated. Time in zone is summed
-            across activities; per-session avg HR is color-coded so the activity mix is legible at a
-            glance; training load is whole-athlete (ATL / CTL / TSB don&rsquo;t care which equipment
-            you used).
-          </p>
-        </header>
-
-        {isPreviewMode ? (
-          <div className="mt-6">
-            <PreviewModeBadge description="These cardio numbers are illustrative — not Lucas’s real Apple Health import." />
-          </div>
-        ) : null}
-        {showEmptyStateCta ? (
-          <div className="mt-6">
-            <PreviewWithSampleDataButton
-              href={previewHref}
-              headline="No cardio sessions logged yet"
-              description="Curious what the page looks like with data? Load a sample set to populate every chart and the activity-mix breakdown."
+            <WorkoutHeatmap
+              sessions={data.sessions}
+              dateFrom={range.start}
+              dateTo={range.end}
+              fontFamily={FONT_FAMILY}
             />
-          </div>
-        ) : null}
+          </ChartCard>
 
-        <div className="mt-8">
-          <DateFilter earliestDate={earliestDate} defaultPreset="1M" onChange={setRange} />
-        </div>
-
-        {loadError ? (
-          <ErrorPanel message={loadError} />
-        ) : !data ? (
-          <LoadingPanel />
-        ) : (
-          <>
-            <div className="mt-8">
-              <StreakCounter streak={allTimeStreak} filteredStreak={filteredStreak} />
-            </div>
-
-            <SummaryRow summary={summary} />
-
+          <div className="mt-8 grid gap-6 lg:grid-cols-2">
             <ChartCard
-              title="Workout frequency"
-              helper="One cell per day in the active range — color saturates as the day's session count rises. Select a day for the exact count and activities."
-              wide
+              title="Time in zone"
+              helper="Total minutes per HR zone, summed across stair, run, and walk."
             >
-              <WorkoutHeatmap
-                sessions={data.sessions}
-                dateFrom={range.start}
-                dateTo={range.end}
-                fontFamily={FONT_FAMILY}
-              />
-            </ChartCard>
-
-            <div className="mt-8 grid gap-6 lg:grid-cols-2">
-              <ChartCard
-                title="Time in zone"
-                helper="Total minutes per HR zone, summed across stair, run, and walk."
-              >
-                <div ref={cardSizerRef}>
-                  <HrZoneBars
-                    buckets={buckets}
-                    width={chartWidth}
-                    height={CHART_HEIGHT}
-                    fontFamily={FONT_FAMILY}
-                  />
-                </div>
-              </ChartCard>
-
-              <ChartCard
-                title="Avg HR per session"
-                helper="One bar per session — color is the activity. Legend below."
-                footer={<ActivityLegend className="mt-3" />}
-              >
-                <AvgHrBarsByActivity
-                  points={avgHrByActivity}
+              <div ref={cardSizerRef}>
+                <HrZoneBars
+                  buckets={buckets}
                   width={chartWidth}
                   height={CHART_HEIGHT}
                   fontFamily={FONT_FAMILY}
                 />
-              </ChartCard>
-            </div>
-
-            <ChartCard
-              title="Training load"
-              helper="ATL (acute, 7d) vs. CTL (chronic, 28d) and TSB = CTL − ATL. Whole-athlete metric — every cardio modality contributes."
-              wide
-              headerSlot={<MaxHrControl onChange={setMaxHr} />}
-            >
-              <div ref={wideSizerRef}>
-                <TrainingLoadChart
-                  points={trainingLoad}
-                  width={wideWidth}
-                  height={WIDE_CHART_HEIGHT}
-                  margin={defaultMargin}
-                  fontFamily={FONT_FAMILY}
-                  axisColor={chartPalette.inkSoft}
-                  emptyMessage="No training load in selected range"
-                />
               </div>
             </ChartCard>
 
-            <ActivityMix counts={activityCounts} />
+            <ChartCard
+              title="Avg HR per session"
+              helper="One bar per session — color is the activity. Legend below."
+              footer={<ActivityLegend className="mt-3" />}
+            >
+              <AvgHrBarsByActivity
+                points={avgHrByActivity}
+                width={chartWidth}
+                height={CHART_HEIGHT}
+                fontFamily={FONT_FAMILY}
+              />
+            </ChartCard>
+          </div>
 
-            {/* `chartWidth` is sourced from `cardSizerRef` (the HR-zone bars
+          <ChartCard
+            title="Training load"
+            helper="ATL (acute, 7d) vs. CTL (chronic, 28d) and TSB = CTL − ATL. Whole-athlete metric — every cardio modality contributes."
+            wide
+            headerSlot={<MaxHrControl onChange={setMaxHr} />}
+          >
+            <div ref={wideSizerRef}>
+              <TrainingLoadChart
+                points={trainingLoad}
+                width={wideWidth}
+                height={WIDE_CHART_HEIGHT}
+                margin={defaultMargin}
+                fontFamily={FONT_FAMILY}
+                axisColor={chartPalette.inkSoft}
+                emptyMessage="No training load in selected range"
+              />
+            </div>
+          </ChartCard>
+
+          <ActivityMix counts={activityCounts} />
+
+          {/* `chartWidth` is sourced from `cardSizerRef` (the HR-zone bars
                 card) on the assumption that both this section and the
                 two-column section above use `lg:grid-cols-2 gap-6`. If a
                 future layout change desyncs those grids the lifestyle
                 charts will silently render at the wrong width — keep the
                 two grid configs in lockstep, or hand the lifestyle section
                 its own `ResizeObserver`. */}
-            <LifestyleMetricsSection
-              data={data}
-              range={range}
-              chartWidth={chartWidth}
-              fontFamily={FONT_FAMILY}
-              showPrivateMetrics={isAdmin}
-            />
+          <LifestyleMetricsSection
+            data={data}
+            range={range}
+            chartWidth={chartWidth}
+            fontFamily={FONT_FAMILY}
+            showPrivateMetrics={isAdmin}
+          />
 
-            <SessionLogTable sessions={sessions} range={range} />
-          </>
-        )}
-      </div>
-    </div>
+          <SessionLogTable canOpen={!isPreviewMode} sessions={sessions} range={range} />
+        </>
+      )}
+    </TrainingPage>
   )
 }
 
@@ -492,11 +456,12 @@ function ActivityMix({ counts }: ActivityMixProps): JSX.Element {
 }
 
 interface SessionLogTableProps {
+  canOpen: boolean
   sessions: readonly CardioSession[]
   range: DateRange
 }
 
-function SessionLogTable({ sessions, range }: SessionLogTableProps): JSX.Element {
+function SessionLogTable({ sessions, range, canOpen }: SessionLogTableProps): JSX.Element {
   const rows = useMemo(() => sessions.slice().reverse(), [sessions])
   const startLabel = formatRangeBound(range.start, 'start')
   const endLabel = formatRangeBound(range.end, 'end')
@@ -566,14 +531,7 @@ function SessionLogTable({ sessions, range }: SessionLogTableProps): JSX.Element
                   <Fragment key={rowKey}>
                     <tr {...rowProps}>
                       <td className="rounded-l-md px-3 py-2 font-mono">
-                        <Link
-                          href={sessionDetailHref(s.date)}
-                          onClick={e => e.stopPropagation()}
-                          onKeyDown={e => e.stopPropagation()}
-                          className="rounded-sm text-[#f7ead9] underline decoration-white/20 underline-offset-4 transition hover:decoration-[#fff7ec] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60"
-                        >
-                          {formatRowDate(s.date)}
-                        </Link>
+                        <SessionDate date={s.date} canOpen={canOpen} />
                       </td>
                       <td className="px-3 py-2 font-mono">
                         <span className="inline-flex items-center gap-1.5">
@@ -614,12 +572,6 @@ function SessionLogTable({ sessions, range }: SessionLogTableProps): JSX.Element
       )}
     </section>
   )
-}
-
-function formatRowDate(raw: string): string {
-  const d = parseSessionDate(raw)
-  if (!Number.isFinite(d.getTime())) return raw
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 function formatRangeBound(d: Date, end: 'start' | 'end'): string {

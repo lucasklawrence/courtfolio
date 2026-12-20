@@ -1,9 +1,12 @@
+import {
+  isAdminRequest,
+  getCardioDataServer,
+  TrainingPreviewNotice,
+} from '@/app/training-facility/_preview/reads'
 import { Suspense, type JSX } from 'react'
 import { notFound } from 'next/navigation'
 
 import { AllCardioOverview } from '@/components/training-facility/gym/AllCardioOverview'
-import { isAdminRequest } from '@/lib/auth/admin-session'
-import { getCardioDataServer } from '@/lib/data/cardio-server'
 import { firstRejectionMessage, settledOr } from '@/lib/data/settled'
 import { isGymEnabled } from '@/lib/feature-flags'
 
@@ -35,12 +38,15 @@ export default async function TrainingFacilityGymOverviewPage(): Promise<JSX.Ele
   ])
 
   return (
-    <Suspense fallback={null}>
-      <AllCardioOverview
-        cardio={settledOr(cardioResult, null)}
-        loadError={firstRejectionMessage(cardioResult)}
-        isAdmin={settledOr(adminResult, false)}
-      />
-    </Suspense>
+    <>
+      <TrainingPreviewNotice />
+      <Suspense fallback={null}>
+        <AllCardioOverview
+          cardio={settledOr(cardioResult, null)}
+          loadError={firstRejectionMessage(cardioResult)}
+          isAdmin={settledOr(adminResult, false)}
+        />
+      </Suspense>
+    </>
   )
 }
