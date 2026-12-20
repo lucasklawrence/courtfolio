@@ -1,9 +1,13 @@
+import { TrainingPreviewNotice } from '@/app/training-facility/_preview/reads'
+import {
+  readWorkoutLog,
+  UnavailableWorkoutLog,
+} from '@/app/training-facility/weight-room/_workout-log'
 import type { JSX } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import { BackToCourtButton } from '@/components/common/BackToCourtButton'
-import { FacilityBackLink } from '@/components/training-facility/FacilityBackLink'
+import { TrainingPage } from '@/components/training-facility/TrainingPage'
 import { PreviewModeBadge } from '@/components/training-facility/shared/PreviewModeBadge'
 import {
   ExerciseProgressionPanel,
@@ -12,13 +16,6 @@ import {
 import { TemplateCompositionPanel } from '@/components/training-facility/weight-room/TemplateCompositionPanel'
 import { TemplateRunCharts } from '@/components/training-facility/weight-room/TemplateRunCharts'
 import { WeightRoomSubNav } from '@/components/training-facility/weight-room/WeightRoomSubNav'
-import { buildWorkoutDemoData } from '@/constants/weight-room-demo-fixture'
-import { isAdminRequest } from '@/lib/auth/admin-session'
-import {
-  getWeightRoomDataServer,
-  getWeightRoomWorkoutsServer,
-  getWorkoutTemplatesServer,
-} from '@/lib/data/weight-room-server'
 import { isWeightRoomEnabled } from '@/lib/feature-flags'
 import { formatDayKey } from '@/lib/training-facility/day-keys'
 import {
@@ -26,7 +23,6 @@ import {
   buildSetDetailCoverage,
 } from '@/lib/training-facility/exercise-progression'
 import { buildExerciseLabels, slugLabel } from '@/lib/training-facility/exercise-labels'
-import { isPreviewDemoActive } from '@/lib/training-facility/preview-param'
 import {
   buildTemplateHistory,
   resolveTemplate,
@@ -73,25 +69,10 @@ export default async function WeightRoomTemplatePage({
 }: PageProps): Promise<JSX.Element> {
   if (!isWeightRoomEnabled()) notFound()
 
-  const [{ slug }, query, realWorkouts, data, realTemplates, isAdmin] = await Promise.all([
-    params,
-    searchParams,
-    getWeightRoomWorkoutsServer().catch(() => []),
-    getWeightRoomDataServer().catch(() => null),
-    getWorkoutTemplatesServer().catch(() => []),
-    isAdminRequest().catch(() => false),
-  ])
-
-  // Same contract as every other Weight Room surface: the fixture stands in
-  // only when the real read is empty, so it can never sit in front of real
-  // training.
-  const isPreviewMode = realWorkouts.length === 0 && isPreviewDemoActive(query.preview)
-  const demo = isPreviewMode ? buildWorkoutDemoData() : null
-
-  const workouts = demo?.workouts ?? realWorkouts
-  const sets = demo?.sets ?? data?.sets ?? []
-  const templates = demo?.templates ?? realTemplates
-  const exercises = demo?.exercises ?? data?.exercises ?? []
+  const [{ slug }, query] = await Promise.all([params, searchParams])
+  const { isAdmin, isPreviewMode, log } = await readWorkoutLog(query.preview)
+  if (!log) return <UnavailableWorkoutLog isAdmin={isAdmin} />
+  const { workouts, sets, templates, exercises } = log
 
   // Slugs are derived from the name at request time, so match case-insensitively
   // — a hand-typed `/templates/Chest-Day-1` should find the same workout.
@@ -131,86 +112,64 @@ export default async function WeightRoomTemplatePage({
         )}`
 
   return (
-    <div className="relative min-h-svh overflow-hidden bg-[#120d0a] text-[#f7ead9]">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(248,214,170,0.16),transparent_30%),linear-gradient(180deg,#241811_0%,#120d0a_55%,#0b0806_100%)]"
-      />
+    <TrainingPage
+      title={template.name}
+      art="weights"
+      subtitle={
+        templateHistory.runs.length === 0
+          ? 'No sessions logged yet.'
+          : `${templateHistory.runs.length} sessions${ranged === null ? '' : ` · ${ranged}`}`
+      }
+      navigation={<WeightRoomSubNav active="workouts" isAdmin={isAdmin} />}
+      breadcrumb={
+        <Link href={isPreviewMode ? `${WORKOUTS_ROUTE}?preview=demo` : WORKOUTS_ROUTE}>
+          Session log
+        </Link>
+      }
+    >
+      <TrainingPreviewNotice />
 
-      <div className="relative z-10 mx-auto flex min-h-svh w-full max-w-5xl flex-col px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <BackToCourtButton />
-          <FacilityBackLink />
+      {isPreviewMode ? (
+        <div className="mt-6">
+          <PreviewModeBadge description="These sessions are illustrative — not Lucas’s real training log." />
         </div>
+      ) : null}
 
-        <header className="mt-12">
-          <p className="font-mono text-[11px] uppercase tracking-[0.32em] text-amber-300/80">
-            Weight Room ·{' '}
-            {/* Keeps the preview alive on the way back — without the param the
-                read is empty again and the demo vanishes mid-tour. */}
-            <Link
-              href={isPreviewMode ? `${WORKOUTS_ROUTE}?preview=demo` : WORKOUTS_ROUTE}
-              className="touch-target underline-offset-4 hover:underline"
-            >
-              Session log
-            </Link>
-          </p>
-          <h1
-            className="mt-2 text-3xl font-black uppercase tracking-[0.06em] text-[#fff7ec] sm:text-5xl"
-            style={template.color === undefined ? undefined : { color: template.color }}
-          >
-            {template.name}
-          </h1>
-          <p className="mt-3 max-w-xl text-sm leading-7 text-[#e8d5be] sm:text-base">
-            {templateHistory.runs.length === 0
-              ? 'This workout has no recorded sessions yet. Its charts start at the first one.'
-              : `${templateHistory.runs.length} sessions${ranged === null ? '' : ` · ${ranged}`} — the workout as a whole, then each movement in it.`}
-          </p>
-          <WeightRoomSubNav active="workouts" className="mt-5" isAdmin={isAdmin} />
-        </header>
+      <div className="mt-8 flex flex-col gap-8 pb-16" data-testid={`template-${template.id}`}>
+        <TemplateRunCharts
+          history={templateHistory}
+          {...(template.color === undefined ? {} : { accentColor: template.color })}
+        />
 
-        {isPreviewMode ? (
-          <div className="mt-6">
-            <PreviewModeBadge description="These sessions are illustrative — not Lucas’s real training log." />
-          </div>
+        <TemplateCompositionPanel
+          history={templateHistory}
+          exerciseLabels={exerciseLabels}
+          exerciseHref={slug => exerciseTrendHref(slug, isPreviewMode)}
+        />
+
+        {panels.length > 0 ? (
+          <section className="flex flex-col gap-8" data-testid="template-movement-panels">
+            <h2 className="font-mono text-[11px] uppercase tracking-[0.28em] text-amber-300/80">
+              Movement by movement
+            </h2>
+            {panels.map(({ movement, progression }) =>
+              progression === null ? null : (
+                <ExerciseProgressionPanel
+                  key={movement.exercise}
+                  progression={progression}
+                  displayName={slugLabel(movement.exercise, undefined, exerciseLabels)}
+                  coverage={buildSetDetailCoverage(
+                    progression.points[0]?.dayKey ?? null,
+                    workouts.filter(workout => runIds.has(workout.id)),
+                    templateSets
+                  )}
+                  {...(template.color === undefined ? {} : { accentColor: template.color })}
+                />
+              )
+            )}
+          </section>
         ) : null}
-
-        <div className="mt-8 flex flex-col gap-8 pb-16" data-testid={`template-${template.id}`}>
-          <TemplateRunCharts
-            history={templateHistory}
-            {...(template.color === undefined ? {} : { accentColor: template.color })}
-          />
-
-          <TemplateCompositionPanel
-            history={templateHistory}
-            exerciseLabels={exerciseLabels}
-            exerciseHref={slug => exerciseTrendHref(slug, isPreviewMode)}
-          />
-
-          {panels.length > 0 ? (
-            <section className="flex flex-col gap-8" data-testid="template-movement-panels">
-              <h2 className="font-mono text-[11px] uppercase tracking-[0.28em] text-amber-300/80">
-                Movement by movement
-              </h2>
-              {panels.map(({ movement, progression }) =>
-                progression === null ? null : (
-                  <ExerciseProgressionPanel
-                    key={movement.exercise}
-                    progression={progression}
-                    displayName={slugLabel(movement.exercise, undefined, exerciseLabels)}
-                    coverage={buildSetDetailCoverage(
-                      progression.points[0]?.dayKey ?? null,
-                      workouts.filter(workout => runIds.has(workout.id)),
-                      templateSets
-                    )}
-                    {...(template.color === undefined ? {} : { accentColor: template.color })}
-                  />
-                )
-              )}
-            </section>
-          ) : null}
-        </div>
       </div>
-    </div>
+    </TrainingPage>
   )
 }
