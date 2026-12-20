@@ -1,0 +1,122 @@
+.bubble {
+  --paper: #fff2ce;
+  --ink: #211428;
+  position: absolute;
+  visibility: hidden;
+  width: clamp(218px, 35cqw, 380px);
+  border: 3px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    400 clamp(21px, 2.5cqw, 30px)/1.05 var(--font-arcade),
+    monospace;
+  padding: 0.35em 0.58em 0.48em;
+  box-shadow:
+    inset 0 -4px #eda757,
+    0 4px #3219348a;
+  text-wrap: balance;
+  text-align: center;
+}
+.bubble[data-tail]:enabled {
+  visibility: visible;
+}
+.bubble[data-tail]:enabled[data-quiet='false'] {
+  animation: speak 175ms steps(4, end) both;
+}
+@keyframes speak {
+  0% {
+    opacity: 0;
+    translate: 0 5px;
+  }
+  100% {
+    opacity: 1;
+    translate: 0;
+  }
+}
+.bubble::after {
+  content: '';
+  position: absolute;
+  right: 6px;
+  bottom: 7px;
+  width: 10px;
+  height: 6px;
+  background: #9b3d2c;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 33%,
+    80% 33%,
+    80% 66%,
+    60% 66%,
+    60% 100%,
+    40% 100%,
+    40% 66%,
+    20% 66%,
+    20% 33%,
+    0 33%
+  );
+}
+@media (hover: hover) {
+  .bubble:hover {
+    --paper: #fff9e5;
+  }
+}
+@container floor (width < 520px) {
+  .bubble {
+    font-size: 20px;
+  }
+}
+@container floor (height < 280px) {
+  .bubble {
+    font-size: 18px;
+    width: min(290px, 100cqw - 16px);
+  }
+}
+.tail,
+.tail::after {
+  position: absolute;
+  width: 20px;
+  height: 18px;
+  background: var(--ink);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 40%,
+    75% 40%,
+    75% 70%,
+    60% 70%,
+    60% 100%,
+    40% 100%,
+    40% 70%,
+    25% 70%,
+    25% 40%,
+    0 40%
+  );
+}
+.tail::after {
+  content: '';
+  left: 3px;
+  top: -3px;
+  width: 14px;
+  height: 15px;
+  background: var(--paper);
+}
+.bubble[data-tail='bottom'] .tail,
+.bubble[data-tail='top'] .tail {
+  left: calc(clamp(18px, var(--tail), 100% - 18px) - 13px);
+  top: 100%;
+}
+.bubble[data-tail='top'] .tail {
+  top: -18px;
+  rotate: 180deg;
+}
+.bubble[data-tail='left'] .tail,
+.bubble[data-tail='right'] .tail {
+  top: calc(clamp(18px, var(--tail), 100% - 18px) - 12px);
+  left: -19px;
+  rotate: 90deg;
+}
+.bubble[data-tail='right'] .tail {
+  left: calc(100% - 1px);
+  rotate: -90deg;
+}
