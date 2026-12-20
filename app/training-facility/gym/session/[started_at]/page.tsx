@@ -1,7 +1,10 @@
+import { getCardioSession, TrainingPreviewNotice } from '@/app/training-facility/_preview/reads'
 import { notFound } from 'next/navigation'
 
 import { isGymEnabled } from '@/lib/feature-flags'
-import { getCardioSession } from '@/lib/data/cardio-server'
+import { TrainingPage } from '@/components/training-facility/TrainingPage'
+import { TrainingReadError } from '@/components/training-facility/TrainingReadError'
+import Link from 'next/link'
 import { SessionDetailView } from '@/components/training-facility/gym/SessionDetailView'
 
 /**
@@ -40,8 +43,24 @@ export default async function TrainingFacilityGymSessionPage({
     notFound()
   }
 
-  const detail = await getCardioSession(startedAt).catch(() => null)
-  if (!detail) notFound()
+  const detail = await getCardioSession(startedAt).catch(() => undefined)
+  if (detail === null) notFound()
+  if (detail === undefined) {
+    return (
+      <TrainingPage
+        title="Cardio session"
+        art="gym"
+        navigation={<Link href="/training-facility/gym/overview">← All cardio</Link>}
+      >
+        <TrainingReadError message="Couldn’t load this session." />
+      </TrainingPage>
+    )
+  }
 
-  return <SessionDetailView session={detail.session} samples={detail.samples} />
+  return (
+    <>
+      <TrainingPreviewNotice />
+      <SessionDetailView session={detail.session} samples={detail.samples} />
+    </>
+  )
 }
