@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useCourtScore } from './useCourtScore'
-import { useGameMotion } from './useGameMotion'
+import { useGameMotionPreference } from './useGameMotion'
 import {
   approach,
   companionSpot,
@@ -52,7 +52,7 @@ export function useCourtGame(entering: boolean, paused: boolean) {
   const floor = useRef<HTMLDivElement>(null)
   const player = useRef<HTMLDivElement>(null)
   const commands = useRef<Controls | null>(null)
-  const reduced = useGameMotion()
+  const reduced = useGameMotionPreference()
   const ball = useRef<HTMLDivElement>(null)
   const shadow = useRef<HTMLDivElement>(null)
   const [layout, setLayout] = useState(WIDE_COURT)
@@ -81,9 +81,11 @@ export function useCourtGame(entering: boolean, paused: boolean) {
   const position = useRef(START)
   // Keep the sequence through menu visits, pauses and changes to motion settings.
   const nextCut = useRef(0)
-  const arrival = useRef(entering && !reduced)
+  const arrival = useRef(entering)
 
   useLayoutEffect(() => {
+    // A server snapshot cannot decide whether to skip the requested run-in.
+    if (reduced === null) return
     const court = floor.current
     const sprite = player.current
     const lucas = playerAnchor.current
@@ -499,7 +501,7 @@ export function useCourtGame(entering: boolean, paused: boolean) {
     position,
     playerAnchor,
     catAnchor,
-    reduced,
+    reduced: reduced ?? true,
     ball,
     shadow,
     made,
