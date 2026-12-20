@@ -73,6 +73,11 @@ html, body {
     min-height: 2.75rem;
   }
 
+  /* WebKit's native single-line picker ignores min-height on phones. */
+  select:not([multiple], [size], foreignObject *) {
+    height: 2.75rem;
+  }
+
   button:not(foreignObject *) {
     min-width: 2.75rem;
   }
