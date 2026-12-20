@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -28,9 +29,10 @@ vi.mock('./OtfZoneBars', () => ({
 }))
 vi.mock('./OtfSparklineSummary', () => ({ OtfSparklineSummary: () => null }))
 vi.mock('@/components/training-facility/shared/charts/RoughLine', () => ({ RoughLine: () => null }))
+const refresh = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({
   usePathname: () => '/training-facility/gym/otf',
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn(), refresh }),
   useSearchParams: () => new URLSearchParams(),
 }))
 
@@ -97,6 +99,21 @@ describe('OtfDetailView', () => {
       'href',
       '/training-facility/gym'
     )
+  })
+
+  it('preserves table semantics and supports both keyboard and row clicks', async () => {
+    const user = userEvent.setup()
+    renderView({ otf: DATA })
+    const table = within(screen.getByRole('table'))
+    const row = table.getAllByRole('row')[1]
+    const button = within(row).getByRole('button', { name: /class details for/i })
+    button.focus()
+    await user.keyboard('{Enter}')
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard(' ')
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    await user.click(within(row).getByText('776'))
+    expect(button).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('renders the highlights strip and session log once data loads', () => {
@@ -216,6 +233,29 @@ describe('OtfDetailView', () => {
   it('shows the error panel when the load throws', () => {
     renderView({ loadError: 'boom' })
     expect(screen.getByRole('alert')).toHaveTextContent(/boom/)
+  })
+
+  it('offers a retry after a failed read without presenting zero miles as a result', () => {
+    renderView({ loadError: '<b>Unavailable</b>' })
+    expect(screen.queryByTestId('otf-mileage-section')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Milestones' })).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('<b>Unavailable</b>')
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(refresh).toHaveBeenCalledOnce()
+  })
+
+  it('keeps admin milestone settings reachable when the session read fails', () => {
+    renderView({ loadError: 'Unavailable', isAdmin: true })
+    expect(screen.getByRole('link', { name: 'Milestones' })).toHaveAttribute(
+      'href',
+      '/training-facility/gym/otf/settings'
+    )
+  })
+
+  it('states zone totals without needing to scroll the chart', () => {
+    renderView({ otf: DATA })
+    const orange = screen.getByText('Orange').parentElement!
+    expect(orange).toHaveTextContent('14m')
   })
 })
 

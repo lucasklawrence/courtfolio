@@ -1,10 +1,14 @@
+import {
+  isAdminRequest,
+  getOtfDataServer,
+  getOtfMileageAwardsServer,
+  TrainingPreviewNotice,
+} from '@/app/training-facility/_preview/reads'
 import type { JSX } from 'react'
 import { notFound } from 'next/navigation'
 
 import { OtfDetailView } from '@/components/training-facility/gym/OtfDetailView'
-import { isAdminRequest } from '@/lib/auth/admin-session'
-import { getOtfDataServer, getOtfMileageAwardsServer } from '@/lib/data/otf-server'
-import { firstRejectionMessage, settledOr } from '@/lib/data/settled'
+import { settledOr } from '@/lib/data/settled'
 import { isGymEnabled } from '@/lib/feature-flags'
 
 /**
@@ -35,11 +39,16 @@ export default async function TrainingFacilityGymOtfPage(): Promise<JSX.Element>
   ])
 
   return (
-    <OtfDetailView
-      otf={settledOr(otfResult, null)}
-      mileageAwards={settledOr(awardsResult, [])}
-      isAdmin={settledOr(adminResult, false)}
-      loadError={firstRejectionMessage(otfResult)}
-    />
+    <>
+      <TrainingPreviewNotice />
+      <OtfDetailView
+        otf={settledOr(otfResult, null)}
+        mileageAwards={settledOr(awardsResult, [])}
+        isAdmin={settledOr(adminResult, false)}
+        loadError={
+          otfResult.status === 'rejected' ? 'Class history is unavailable right now.' : undefined
+        }
+      />
+    </>
   )
 }

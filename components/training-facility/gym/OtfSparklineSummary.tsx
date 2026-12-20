@@ -4,6 +4,8 @@ import { RoughSparkline } from '@/components/training-facility/shared/charts/Rou
 import { wallClockMs } from '@/lib/training-facility/clock'
 import { otfTrendEndpoints, type OtfTrendPoint } from '@/lib/training-facility/otf'
 
+import styles from './OtfDetailView.module.css'
+
 const SPARK_WIDTH = 150
 const SPARK_HEIGHT = 30
 
@@ -59,7 +61,7 @@ export function OtfSparklineSummary({
     Number.isFinite(minMs) && Number.isFinite(maxMs) ? [minMs, maxMs] : undefined
 
   return (
-    <div className="grid grid-cols-[auto_auto_1fr] items-center gap-x-4 gap-y-3 text-[#0a0a0a]">
+    <div className={styles.sparks}>
       {rows.map(row => {
         const ends = otfTrendEndpoints(row.trend)
         const rangeText = ends
@@ -68,16 +70,16 @@ export function OtfSparklineSummary({
             : `${row.format(ends.first)} → ${row.format(ends.last)}`
           : 'no data'
         return (
-          <div key={row.key} className="contents">
-            <span className="text-xs font-semibold uppercase tracking-[0.1em] text-[#404040]">
-              {row.label}
-            </span>
+          <div key={row.key}>
+            <span className="text-sm font-semibold">{row.label}</span>
             {ends ? (
               <RoughSparkline
                 points={row.trend.map(p => ({ x: wallClockMs(p.date), y: p.value }))}
                 xDomain={xDomain}
                 width={SPARK_WIDTH}
                 height={SPARK_HEIGHT}
+                roughness={0}
+                stroke="#b7411e"
                 ariaLabel={`${ariaLabelPrefix} ${row.label.toLowerCase()} trend, ${rangeText}`}
               />
             ) : (
@@ -87,7 +89,7 @@ export function OtfSparklineSummary({
                 style={{ width: SPARK_WIDTH }}
               />
             )}
-            <span className="text-right font-mono text-xs text-[#0a0a0a]">{rangeText}</span>
+            <span className="text-right font-mono text-sm">{rangeText}</span>
           </div>
         )
       })}
