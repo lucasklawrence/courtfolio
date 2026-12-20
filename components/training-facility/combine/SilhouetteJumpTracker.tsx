@@ -1,7 +1,9 @@
 'use client'
 
+import { useGameMotion } from '@/components/court/useGameMotion'
+
 import { useState, type JSX } from 'react'
-import { m, useReducedMotion } from 'framer-motion'
+import { m } from 'framer-motion'
 import { chartPalette } from '@/components/training-facility/shared/charts/palette'
 import { STANDING_REACH_IN } from '@/constants/movement'
 import type { Benchmark } from '@/types/movement'
@@ -88,7 +90,7 @@ export function SilhouetteJumpTracker({
   className = '',
   ariaLabel = 'Silhouette jump tracker — frozen jumps stacked at peak heights',
 }: SilhouetteJumpTrackerProps): JSX.Element {
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = useGameMotion()
   const jumps = selectJumpEntries(entries)
   const [hovered, setHovered] = useState<JumpEntry | null>(null)
   const [isMouseOver, setIsMouseOver] = useState(false)

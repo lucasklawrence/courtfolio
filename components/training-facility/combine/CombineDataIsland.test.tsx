@@ -1,3 +1,5 @@
+import { renderToString } from 'react-dom/server'
+import { JumpTrackerSection } from './JumpTrackerSection'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -82,9 +84,36 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
 })
 
 describe('CombineDataIsland', () => {
+  it.each([true, false])('hydrates offline benchmarks with reduced motion set to %s', reduced => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: reduced,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    const tree = (
+      <>
+        <CombineDataIsland sampleOnly />
+        <JumpTrackerSection sampleOnly />
+      </>
+    )
+    const container = document.createElement('div')
+    container.innerHTML = renderToString(tree)
+    const onRecoverableError = vi.fn()
+    render(tree, { container, hydrate: true, onRecoverableError })
+    expect(onRecoverableError).not.toHaveBeenCalled()
+  })
+  it('renders the offline preview without starting browser auth or reading benchmarks', () => {
+    render(<CombineDataIsland sampleOnly />)
+    expect(screen.getByText('2026-05-01')).toBeInTheDocument()
+    expect(adminSessionMock).not.toHaveBeenCalled()
+    expect(getMovementBenchmarksMock).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /edit/i })).toBeNull()
+  })
+
   it('fetches entries on mount and renders the Scoreboard region', async () => {
     getMovementBenchmarksMock.mockResolvedValueOnce([{ date: '2026-04-15', bodyweight_lbs: 232 }])
     render(<CombineDataIsland />)

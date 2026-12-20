@@ -1,7 +1,8 @@
 'use client'
 
+import { useGameMotion } from '@/components/court/useGameMotion'
+
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
-import { useReducedMotion } from 'framer-motion'
 
 import {
   HANDWRITING_FONT,
@@ -211,7 +212,7 @@ export function SprintRace({ entries }: SprintRaceProps): JSX.Element | null {
   }, [runs])
 
   const [replayKey, setReplayKey] = useState(0)
-  const reducedMotion = useReducedMotion()
+  const reducedMotion = useGameMotion()
 
   if (!entries || runs.length === 0) return null
 
