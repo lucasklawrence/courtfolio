@@ -283,7 +283,7 @@ export function LiveWorkoutPanel({
               className="rounded border border-white/15 bg-black/40 px-2 py-2 font-mono text-sm text-white focus:border-amber-300/60 focus:outline-none"
             >
               <option value="" className="bg-[#120d0a]">
-                — no template, freestyle —
+                Freestyle
               </option>
               {templates.map(t => (
                 <option key={t.id} value={t.id} className="bg-[#120d0a]">
