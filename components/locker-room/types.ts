@@ -13,7 +13,7 @@ export type LockerZoneId =
   | 'question-jersey'
   | 'zoe'
   | 'higher-division-trophy'
-  | 'basketball'
+  | 'gold-trophy'
   | 'patent'
   | 'headphones'
   | 'melo-2'

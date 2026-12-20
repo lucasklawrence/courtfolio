@@ -1,5 +1,6 @@
 import { LockerZoneId } from './types'
 
+/** Short stories read in the locker room and exposed as accessible names on the gear. */
 export const lockerZoneTooltips: Record<LockerZoneId, { title: string; description: string }> = {
   'scout-report': {
     title: 'Scouting Report',
@@ -7,11 +8,11 @@ export const lockerZoneTooltips: Record<LockerZoneId, { title: string; descripti
   },
   laptop: {
     title: 'Laptop',
-    description: 'Where the magic gets built. Code, design, deploy.',
+    description: 'A little network monitoring dashboard on the screen.',
   },
   jerseys: {
     title: 'Jerseys',
-    description: 'Past teams, moments, and messages - each with a story.',
+    description: 'The white UNDSPTD No. 77 is the one I wear on the court.',
   },
   'straw-hat': {
     title: 'Straw Hat',
@@ -19,31 +20,31 @@ export const lockerZoneTooltips: Record<LockerZoneId, { title: string; descripti
   },
   'duffel-bag': {
     title: 'Duffel Bag',
-    description: 'Packed with skills and hustle. Ready for anything.',
+    description: 'My game bag, down to the No. 77 patch.',
   },
   'dad-jersey': {
     title: 'Dad Jersey',
-    description: 'Legacy, strength, and what drives it all.',
+    description: 'Dad’s FLO No. 5 hangs here next to my gear.',
   },
   'locker-placard-4': {
     title: 'Canoga Placard',
-    description: 'Current chapter. Building impactful network systems.',
+    description: 'The network systems I worked on at Canoga.',
   },
   'locker-placard-2': {
     title: 'Personal Placard',
-    description: 'Values, mindset, and the creative soul behind the code.',
+    description: 'A straw hat, my headphones and a pair of Wades.',
   },
   'locker-placard-1': {
     title: 'Hoops Placard',
-    description: 'Where teamwork, drive, and passion were forged.',
+    description: 'Two trophies up top, my No. 77 underneath.',
   },
   'locker-placard-3': {
     title: 'Wild Card Placard',
-    description: 'Unpredictable strengths.',
+    description: 'Two controllers. One very sleepy teammate.',
   },
   'locker-placard-5': {
-    title: 'Next Team Placard',
-    description: 'Future-ready. Open to a team that matches the energy.',
+    title: 'Snap Placard',
+    description: 'My Snap kit, from the yellow No. 4 to the matching shoes.',
   },
   'question-jersey': {
     title: 'Question Jersey',
@@ -55,62 +56,63 @@ export const lockerZoneTooltips: Record<LockerZoneId, { title: string; descripti
   },
   'higher-division-trophy': {
     title: 'Higher Division Trophy',
-    description: 'Pushed up a league. Earned through leadership and grit.',
+    description: 'We moved up a division and won it. DCSA, fall 2022.',
   },
-  basketball: {
-    title: 'Game Ball',
-    description: 'Center of it all. Energy, focus, and readiness.',
+  'gold-trophy': {
+    title: 'Gold Trophy',
+    description: 'Look closely. There’s a tiny player on top of this one.',
   },
   patent: {
     title: 'Patent',
-    description: "Innovation that's earned legal protection.",
+    description: 'My network sync patent was granted in 2024.',
   },
   headphones: {
     title: 'Headphones',
-    description: 'Flow mode. Beats and code go hand in hand.',
+    description: 'For the playlist that gets me through a late build.',
   },
   'melo-2': {
     title: 'Melo 2s',
-    description: 'Flash and comfort. A nod to underrated greatness.',
+    description: 'You can spot that lime green from the rafters.',
   },
   'way-of-wade-10': {
     title: 'Way of Wade 10s',
-    description: 'Craft, style, and a bold statement on the floor.',
+    description: 'White uppers with a little pink and blue.',
   },
   'harden-7': {
     title: 'Harden Vol. 7',
-    description: 'Decisive moves and isolation excellence.',
+    description: 'The teal pair. Give me a little space to go one-on-one.',
   },
   ps5: {
     title: 'PS5 Console',
-    description: 'Play is serious too. Precision, tactics, fun.',
+    description: 'The PS5 lives right below its two controllers.',
   },
   'ps5-controller-1': {
     title: 'PS5 Controller (Left)',
-    description: 'First controller - player one mindset.',
+    description: 'Player one. I’ve got this side.',
   },
   'ps5-controller-2': {
     title: 'PS5 Controller (Right)',
-    description: 'Always ready for co-op.',
+    description: 'Player two. This one’s yours.',
   },
   'snap-values': {
     title: 'Snap Values',
-    description: 'Kind, Smart, and Creative - the principles that guide the work.',
+    description: 'Kind, smart and creative. One book for each.',
   },
   'snap-jersey': {
     title: 'Snap Jersey',
-    description: 'Yellow jersey repping recent Snap work and impact.',
+    description: 'Yellow No. 4, the home kit for Snap.',
   },
   'snap-shoes': {
     title: 'Snap Shoes',
-    description: 'Custom kicks inspired by Snap design language.',
+    description: 'Yellow and white to match the No. 4 jersey.',
   },
   'ghost-logo-jersey': {
     title: 'Ghost Logo Jersey',
-    description: 'Alternate kit featuring the Snap ghost mark.',
+    description: 'Same No. 4 and ghost, in the dark kit.',
   },
 }
 
+/** Show the selected object's name and story. */
 export const LockerInfo = ({ zoneId }: { zoneId: LockerZoneId }) => {
   const info = lockerZoneTooltips[zoneId]
   if (!info) return null
