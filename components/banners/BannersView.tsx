@@ -93,7 +93,11 @@ export function BannersView({
   const rowLength = index < columns ? columns : count - columns
   const compactX = 50 + (((index % columns) - (rowLength - 1) / 2) * 100) / 3
   return (
-    <div className={styles.gallery} data-paused={paused}>
+    <div
+      className={styles.gallery}
+      data-paused={paused}
+      style={{ '--count': count } as CSSProperties}
+    >
       <div className={styles.select} role="group" aria-label="Banner collection">
         {sections.map((section, i) => (
           <button
@@ -106,7 +110,7 @@ export function BannersView({
           </button>
         ))}
       </div>
-      <div className={styles.scene} style={{ '--count': count } as CSSProperties}>
+      <div className={styles.scene}>
         <div className={styles.display} data-count={count}>
           <div className={styles.row} key={label} role="group" aria-label={label + ' banners'}>
             {banners.map((banner, i) => (

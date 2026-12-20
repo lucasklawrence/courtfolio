@@ -19,6 +19,25 @@ test('arrow keys move focus with the pennant even when the collection changes', 
   await expect(promoted).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('Lucas stands under the outer pennants on a short rail', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 780 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/banners')
+  await waitForHydration(page, '[data-room="rafters"] button[aria-pressed]')
+  await page.getByRole('button', { name: 'Fantasy', exact: true }).click()
+  const flags = page.getByRole('group', { name: 'Fantasy banners' }).getByRole('button')
+  for (const flag of [flags.first(), flags.last()]) {
+    await flag.click()
+    await expect(flag).toHaveAttribute('aria-pressed', 'true')
+    const pennant = await flag.boundingBox()
+    const player = await page.locator('[data-pose="trophy"]').boundingBox()
+    if (!pennant || !player) throw new Error('Expected the selected pennant and player')
+    const feet = player.x + player.width / 2
+    expect(feet).toBeGreaterThan(pennant.x)
+    expect(feet).toBeLessThan(pennant.x + pennant.width)
+  }
+})
+
 test('room shortcuts leave navigation links alone and still work from the caption', async ({
   page,
 }) => {
