@@ -78,6 +78,20 @@ describe('court score', () => {
     }
   )
 
+  it('preserves the latest saved total when storage becomes unavailable mid-game', () => {
+    window.localStorage.setItem(key, '12')
+    const { result } = renderHook(useCourtScore)
+    expect(result.current.score).toBe(12)
+    const denied = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('Storage blocked', 'SecurityError')
+    })
+    act(() => result.current.addPoints(2))
+    expect(result.current.score).toBe(14)
+    denied.mockRestore()
+    act(() => result.current.addPoints(3))
+    expect(window.localStorage.getItem(key)).toBe('17')
+  })
+
   it('keeps the tab playable while storage is unavailable and saves again after recovery', () => {
     const denied = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
       throw new DOMException('Storage blocked', 'SecurityError')

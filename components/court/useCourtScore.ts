@@ -14,9 +14,10 @@ function readScore() {
   if (unsaved) return tabScore
   try {
     const raw = window.localStorage.getItem(key)
-    if (!raw || !/^\d+$/.test(raw)) return 0
-    const score = Number(raw)
-    return Number.isSafeInteger(score) ? score : 0
+    const score = raw && /^\d+$/.test(raw) ? Number(raw) : 0
+    // Storage can disappear after a reload or a score update from another tab.
+    tabScore = Number.isSafeInteger(score) ? score : 0
+    return tabScore
   } catch {
     return tabScore
   }
