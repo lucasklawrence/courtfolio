@@ -35,7 +35,12 @@ const RING_TEXT =
  *
  * Font: League Spartan, loaded globally; falls back to the system sans.
  */
-export function LogoSvg(): JSX.Element {
+export function LogoSvg({
+  ringOnly = false,
+}: {
+  /** Leave the middle clear when the caller supplies its own lettering. */
+  ringOnly?: boolean
+} = {}): JSX.Element {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -57,7 +62,16 @@ export function LogoSvg(): JSX.Element {
         <path id={`${ID}-ring`} d="M50 250a200 200 0 1 1 400 0 200 200 0 1 1-400 0" />
       </defs>
 
-      <circle cx="250" cy="250" r="200" fill="#3e1f0e" opacity="0.85" />
+      <circle
+        cx="250"
+        cy="250"
+        r="200"
+        fill={ringOnly ? '#271824' : '#3e1f0e'}
+        opacity={ringOnly ? 0.97 : 0.85}
+      />
+      {ringOnly && (
+        <circle cx="250" cy="250" r="181" fill="none" stroke="#de8f4d" strokeWidth="4" />
+      )}
 
       <text
         fill="#f5f5f5"
@@ -71,28 +85,32 @@ export function LogoSvg(): JSX.Element {
         </textPath>
       </text>
 
-      <text
-        x="250"
-        y="235"
-        fill="#fff"
-        filter={`url(#${ID}-text-shadow)`}
-        fontFamily="'League Spartan', sans-serif"
-        fontSize="55"
-        textAnchor="middle"
-      >
-        LUCAS
-      </text>
-      <text
-        x="250"
-        y="295"
-        fill="#fff"
-        filter={`url(#${ID}-text-shadow)`}
-        fontFamily="'League Spartan', sans-serif"
-        fontSize="55"
-        textAnchor="middle"
-      >
-        LAWRENCE
-      </text>
+      {!ringOnly && (
+        <>
+          <text
+            x="250"
+            y="235"
+            fill="#fff"
+            filter={`url(#${ID}-text-shadow)`}
+            fontFamily="'League Spartan', sans-serif"
+            fontSize="55"
+            textAnchor="middle"
+          >
+            LUCAS
+          </text>
+          <text
+            x="250"
+            y="295"
+            fill="#fff"
+            filter={`url(#${ID}-text-shadow)`}
+            fontFamily="'League Spartan', sans-serif"
+            fontSize="55"
+            textAnchor="middle"
+          >
+            LAWRENCE
+          </text>
+        </>
+      )}
     </svg>
   )
 }
