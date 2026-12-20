@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
 import Link from 'next/link'
+import styles from './Workout.module.css'
 
 import { formatDayKey, safePacificDayKey, todayDayKey } from '@/lib/training-facility/day-keys'
 import { describeSetOrHold } from '@/lib/training-facility/strength-format'
@@ -150,7 +151,7 @@ export function WorkoutHistoryList({
     isPreviewMode,
   }
   return (
-    <div className="flex flex-col gap-5">
+    <div className={styles.log}>
       {years.length > 1 ? <YearFilterRail years={years} filterState={filterState} /> : null}
 
       {/* Gated on the whole log, not on the faceted counts (#445): those go to
@@ -170,17 +171,14 @@ export function WorkoutHistoryList({
       ) : null}
 
       {entries.length === 0 ? (
-        <p
-          data-testid="workout-history-empty"
-          className="rounded-[1.2rem] border border-white/10 bg-white/5 p-6 text-center text-sm text-[#e8d5be]/70"
-        >
+        <p data-testid="workout-history-empty" className={styles.panel}>
           {hasAnyWorkouts
             ? 'No sessions match that filter yet.'
             : 'No workouts recorded yet. Start one from the Log page and it will show up here.'}
         </p>
       ) : (
         <>
-          <ul data-testid="workout-history" className="flex flex-col gap-3">
+          <ul data-testid="workout-history" className={styles.sessions}>
             {entries.map(entry => (
               <li key={entry.workout.id}>
                 <WorkoutHistoryRow entry={entry} isPreviewMode={isPreviewMode} />
@@ -249,13 +247,6 @@ function chipHref(
   return `${WORKOUTS_ROUTE}?${params.toString()}`
 }
 
-/** Shared chip styling, so the two rails can't drift apart visually. */
-function chipClass(isActive: boolean): string {
-  return isActive
-    ? 'touch-target inline-flex items-center gap-1.5 rounded-full bg-[#f5f1e6] px-3.5 py-1.5 font-mono text-[0.65rem] uppercase tracking-[0.14em] text-[#0a0a0a]'
-    : 'touch-target inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3.5 py-1.5 font-mono text-[0.65rem] uppercase tracking-[0.14em] text-[#e8d5be]/75 transition hover:border-white/35 hover:text-[#f7ead9]'
-}
-
 interface SourceFilterRailProps {
   filterState: FilterState
   recordedCount: number
@@ -292,8 +283,9 @@ function SourceFilterRail({
   )
 
   return (
-    <nav aria-label="Filter by source" data-testid="workout-source-filter">
-      <ul className="flex flex-wrap gap-2">
+    <nav aria-label="Filter by source" data-testid="workout-source-filter" className={styles.rail}>
+      <span aria-hidden="true">Source</span>
+      <ul>
         {options.map(option => {
           const isActive = option.value === selectedSource
           return (
@@ -302,12 +294,10 @@ function SourceFilterRail({
                 href={chipHref(filterState, { selectedSource: option.value })}
                 aria-current={isActive ? 'page' : undefined}
                 data-testid={`workout-source-${option.value ?? 'all'}`}
-                className={chipClass(isActive)}
+                className={styles.chip}
               >
                 {option.label}
-                <span className={isActive ? 'text-[#0a0a0a]/50' : 'text-[#e8d5be]/45'}>
-                  {option.count}
-                </span>
+                <span className={styles.count}>{option.count}</span>
               </Link>
             </li>
           )
@@ -321,8 +311,13 @@ function TemplateFilterRail({ filters, filterState }: TemplateFilterRailProps): 
   const selectedTemplateId = filterState.selectedTemplateId
   const selected = filters.find(option => option.id === selectedTemplateId)
   return (
-    <nav aria-label="Filter by template" data-testid="workout-template-filter">
-      <ul className="flex flex-wrap gap-2">
+    <nav
+      aria-label="Filter by template"
+      data-testid="workout-template-filter"
+      className={styles.rail}
+    >
+      <span aria-hidden="true">Plan</span>
+      <ul>
         {filters.map(option => {
           const isActive = option.id === selectedTemplateId
           return (
@@ -331,19 +326,17 @@ function TemplateFilterRail({ filters, filterState }: TemplateFilterRailProps): 
                 href={chipHref(filterState, { selectedTemplateId: option.id })}
                 aria-current={isActive ? 'page' : undefined}
                 data-testid={`workout-filter-${option.id ?? 'all'}`}
-                className={chipClass(isActive)}
+                className={styles.chip}
               >
                 {option.color !== null ? (
                   <span
                     aria-hidden="true"
-                    className="h-2 w-2 rounded-full"
+                    className="size-2 shrink-0"
                     style={{ backgroundColor: option.color }}
                   />
                 ) : null}
                 {option.name}
-                <span className={isActive ? 'text-[#0a0a0a]/50' : 'text-[#e8d5be]/45'}>
-                  {option.count}
-                </span>
+                <span className={styles.count}>{option.count}</span>
               </Link>
             </li>
           )
@@ -362,7 +355,7 @@ function TemplateFilterRail({ filters, filterState }: TemplateFilterRailProps): 
             filterState.isPreviewMode
           )}
           data-testid="template-trends-link"
-          className="touch-target mt-2 inline-block font-mono text-[10px] uppercase tracking-[0.2em] text-amber-300/80 underline underline-offset-4 hover:text-amber-200"
+          className={styles.trend}
         >
           {selected.name} over time →
         </Link>
@@ -407,74 +400,66 @@ function WorkoutHistoryRow({ entry, isPreviewMode }: WorkoutHistoryRowProps): JS
     <Link
       href={`${WORKOUTS_ROUTE}/${workout.id}${isPreviewMode ? '?preview=demo' : ''}`}
       data-testid={`workout-row-${workout.id}`}
-      className="block rounded-[1.2rem] border border-white/10 bg-[#f5f1e6] p-4 text-[#0a0a0a] shadow-[0_12px_32px_rgba(0,0,0,0.28)] transition hover:border-white/40 hover:shadow-[0_16px_40px_rgba(0,0,0,0.36)] sm:p-5"
+      className={styles.row}
     >
-      <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3 className="flex items-center gap-2 font-mono text-sm font-bold uppercase tracking-[0.18em]">
-          {entry.templateColor !== null ? (
+      <header>
+        <h3>
+          {entry.templateColor !== null && (
             <span
               aria-hidden="true"
-              className="h-2.5 w-2.5 shrink-0 rounded-full"
+              className={styles.marker}
               style={{ backgroundColor: entry.templateColor }}
             />
-          ) : null}
+          )}
           {heading}
-          {isImported ? (
-            <span
-              data-testid="workout-imported-badge"
-              className="rounded bg-black/10 px-1.5 py-0.5 font-mono text-[0.55rem] uppercase tracking-[0.1em] text-[#0a0a0a]/65"
-            >
-              Apple Health
-            </span>
-          ) : null}
         </h3>
-        <p className="text-xs text-[#0a0a0a]/60">{formatStart(workout.started_at)}</p>
+        <p>{formatStart(workout.started_at)}</p>
       </header>
 
-      <p className="mt-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm tabular-nums">
-        {/* An imported session's zeros are unknowns, not measurements, so the
-            set/rep counts are simply not shown for one with nothing logged. */}
+      <p className={styles.metrics}>
+        {isImported && (
+          <span data-testid="workout-imported-badge" className={styles.source}>
+            Apple Health
+          </span>
+        )}
+        {/* Imports without recorded sets have no measured counts. */}
         {isImported && summary.totalSets === 0 ? null : (
           <>
             <span>
-              <span className="font-bold">{summary.totalSets}</span>
-              <span className="text-[#0a0a0a]/55"> sets</span>
+              <b>{summary.totalSets}</b> sets
             </span>
             <span>
-              <span className="font-bold">{summary.totalReps.toLocaleString('en-US')}</span>
-              <span className="text-[#0a0a0a]/55"> reps</span>
+              <b>{summary.totalReps.toLocaleString('en-US')}</b> reps
             </span>
           </>
         )}
-        {workout.avg_hr !== undefined ? (
+        {workout.avg_hr !== undefined && (
           <span>
-            <span className="font-bold">{Math.round(workout.avg_hr)}</span>
-            <span className="text-[#0a0a0a]/55"> avg bpm</span>
+            <b>{Math.round(workout.avg_hr)}</b> avg bpm
           </span>
-        ) : null}
-        {summary.tonnage > 0 ? (
+        )}
+        {summary.tonnage > 0 && (
           <span>
-            <span className="font-bold">{Math.round(summary.tonnage).toLocaleString('en-US')}</span>
-            <span className="text-[#0a0a0a]/55"> lb</span>
+            <b>{Math.round(summary.tonnage).toLocaleString('en-US')}</b> lb
           </span>
-        ) : null}
+        )}
         {summary.durationMinutes !== null ? (
           <span>
-            <span className="font-bold">{summary.durationMinutes}</span>
-            <span className="text-[#0a0a0a]/55"> min</span>
+            <b>{summary.durationMinutes}</b> min
           </span>
         ) : summary.isInProgress ? (
-          <span className="rounded bg-[#b45309]/15 px-1.5 py-0.5 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-[#b45309]">
+          <span className="font-semibold text-[#ffcb81]">
             {summary.isAbandoned ? 'never ended' : 'in progress'}
           </span>
         ) : null}
       </p>
 
-      {topLift?.topSet != null ? (
-        <p className="mt-1.5 text-xs text-[#0a0a0a]/60">
-          Top set · {topLift.displayName ?? topLift.exercise} {describeSetOrHold(topLift.topSet)}
+      {topLift?.topSet != null && (
+        <p className={styles.best}>
+          Top set · {topLift.displayName ?? topLift.exercise}{' '}
+          <span className="whitespace-nowrap">{describeSetOrHold(topLift.topSet)}</span>
         </p>
-      ) : null}
+      )}
     </Link>
   )
 }
@@ -498,8 +483,9 @@ interface YearFilterRailProps {
 function YearFilterRail({ years, filterState }: YearFilterRailProps): JSX.Element {
   const total = years.reduce((n, y) => n + y.count, 0)
   return (
-    <nav aria-label="Filter by year" data-testid="workout-year-filter">
-      <ul className="flex flex-wrap gap-2">
+    <nav aria-label="Filter by year" data-testid="workout-year-filter" className={styles.rail}>
+      <span aria-hidden="true">Year</span>
+      <ul>
         {years.map(option => {
           const isActive = option.year === filterState.selectedYear
           return (
@@ -508,12 +494,10 @@ function YearFilterRail({ years, filterState }: YearFilterRailProps): JSX.Elemen
                 href={chipHref(filterState, { selectedYear: option.year })}
                 aria-current={isActive ? 'page' : undefined}
                 data-testid={`workout-year-${option.year}`}
-                className={chipClass(isActive)}
+                className={styles.chip}
               >
                 {option.year}
-                <span className={isActive ? 'text-[#0a0a0a]/50' : 'text-[#e8d5be]/45'}>
-                  {option.count}
-                </span>
+                <span className={styles.count}>{option.count}</span>
               </Link>
             </li>
           )
@@ -523,16 +507,10 @@ function YearFilterRail({ years, filterState }: YearFilterRailProps): JSX.Elemen
             href={chipHref(filterState, { selectedYear: null })}
             aria-current={filterState.selectedYear === null ? 'page' : undefined}
             data-testid="workout-year-all"
-            className={chipClass(filterState.selectedYear === null)}
+            className={styles.chip}
           >
             All years
-            <span
-              className={
-                filterState.selectedYear === null ? 'text-[#0a0a0a]/50' : 'text-[#e8d5be]/45'
-              }
-            >
-              {total}
-            </span>
+            <span className={styles.count}>{total}</span>
           </Link>
         </li>
       </ul>
@@ -574,7 +552,7 @@ function Pagination({
       data-testid="workout-pagination"
       className="flex flex-wrap items-center justify-between gap-3 pt-1"
     >
-      <p className="text-xs text-[#e8d5be]/60">
+      <p className="text-sm text-[#ede1d5]">
         Showing {startIndex}–{startIndex + shown - 1} of {totalEntries}
       </p>
       <div className="flex items-center gap-2">
@@ -582,19 +560,19 @@ function Pagination({
           <Link
             href={chipHref(filterState, { page: page - 1 })}
             data-testid="workout-page-prev"
-            className={chipClass(false)}
+            className={styles.chip}
           >
             ← Newer
           </Link>
         ) : null}
-        <span className="font-mono text-[0.65rem] uppercase tracking-[0.14em] text-[#e8d5be]/50">
+        <span className="font-mono text-sm text-[#ede1d5]">
           {page} / {totalPages}
         </span>
         {page < totalPages ? (
           <Link
             href={chipHref(filterState, { page: page + 1 })}
             data-testid="workout-page-next"
-            className={chipClass(false)}
+            className={styles.chip}
           >
             Older →
           </Link>

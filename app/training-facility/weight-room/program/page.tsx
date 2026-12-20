@@ -1,15 +1,16 @@
+import {
+  isAdminRequest,
+  getWeightRoomWorkoutsServer,
+  getWorkoutTemplatesServer,
+  TrainingPreviewNotice,
+} from '@/app/training-facility/_preview/reads'
 import type { JSX } from 'react'
 import { notFound } from 'next/navigation'
 
-import { BackToCourtButton } from '@/components/common/BackToCourtButton'
-import { FacilityBackLink } from '@/components/training-facility/FacilityBackLink'
+import { TrainingReadError } from '@/components/training-facility/TrainingReadError'
+import { TrainingPage } from '@/components/training-facility/TrainingPage'
 import { ProgramPanel } from '@/components/training-facility/weight-room/ProgramPanel'
 import { WeightRoomSubNav } from '@/components/training-facility/weight-room/WeightRoomSubNav'
-import { isAdminRequest } from '@/lib/auth/admin-session'
-import {
-  getWeightRoomWorkoutsServer,
-  getWorkoutTemplatesServer,
-} from '@/lib/data/weight-room-server'
 import { isWeightRoomEnabled } from '@/lib/feature-flags'
 import { buildProgramSummary } from '@/lib/training-facility/training-program'
 
@@ -51,55 +52,31 @@ export default async function WeightRoomProgramPage(): Promise<JSX.Element> {
   const summary = buildProgramSummary(workoutsRead.value, templatesRead.value)
 
   return (
-    <div className="relative min-h-svh overflow-hidden bg-[#120d0a] text-[#f7ead9]">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(248,214,170,0.16),transparent_30%),linear-gradient(180deg,#241811_0%,#120d0a_55%,#0b0806_100%)]"
-      />
+    <TrainingPage
+      title="The Rotation"
+      art="weights"
+      subtitle="How often I ran each workout, in what order and for how long."
+      navigation={<WeightRoomSubNav active="program" isAdmin={isAdmin} />}
+    >
+      <TrainingPreviewNotice />
 
-      <div className="relative z-10 mx-auto flex min-h-svh w-full max-w-5xl flex-col px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <BackToCourtButton />
-          <FacilityBackLink />
-        </div>
-
-        <header className="mt-12">
-          <p className="font-mono text-[11px] uppercase tracking-[0.32em] text-amber-300/80">
-            Weight Room · Program
+      <div className="mt-8 pb-16">
+        {readFailed ? (
+          <div data-testid="program-unavailable">
+            <TrainingReadError message="Couldn’t load the training log." />
+          </div>
+        ) : summary === null ? (
+          <p
+            data-testid="program-empty"
+            className="rounded-[1.2rem] border border-white/10 bg-white/5 p-6 text-center text-sm text-[#e8d5be]/70"
+          >
+            No session names a template yet. Current training is logged set by set rather than
+            against a programme, so there is no rotation to describe.
           </p>
-          <h1 className="mt-2 text-3xl font-black uppercase tracking-[0.06em] text-[#fff7ec] sm:text-5xl">
-            The Rotation
-          </h1>
-          <p className="mt-3 max-w-xl text-sm leading-7 text-[#e8d5be] sm:text-base">
-            Six templates on a cycle, run across sixteen months and written down one note per
-            session. This is the programme those notes describe — how often it ran, how strictly the
-            order held, and how long each kind of day actually took.
-          </p>
-          <WeightRoomSubNav active="program" className="mt-5" isAdmin={isAdmin} />
-        </header>
-
-        <div className="mt-8 pb-16">
-          {readFailed && summary === null ? (
-            <p
-              data-testid="program-unavailable"
-              className="rounded-[1.2rem] border border-white/10 bg-white/5 p-6 text-center text-sm text-[#e8d5be]/70"
-            >
-              Couldn&rsquo;t load the training log just now, so there&rsquo;s nothing to describe
-              yet. Try again in a moment.
-            </p>
-          ) : summary === null ? (
-            <p
-              data-testid="program-empty"
-              className="rounded-[1.2rem] border border-white/10 bg-white/5 p-6 text-center text-sm text-[#e8d5be]/70"
-            >
-              No session names a template yet. Current training is logged set by set rather than
-              against a programme, so there is no rotation to describe.
-            </p>
-          ) : (
-            <ProgramPanel summary={summary} />
-          )}
-        </div>
+        ) : (
+          <ProgramPanel summary={summary} />
+        )}
       </div>
-    </div>
+    </TrainingPage>
   )
 }
