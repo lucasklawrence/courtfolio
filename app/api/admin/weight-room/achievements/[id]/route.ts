@@ -28,7 +28,7 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const UNIQUE_VIOLATION = '23505'
 
 /** Columns echoed back on write, matching the data layer's read whitelist. */
-const RETURNING = 'id, label, exercise, scope, threshold, color, icon'
+const RETURNING = 'id, label, exercise, scope, measure, threshold, color, icon'
 
 /**
  * Edit one achievement tier by `id`. Body must conform to
@@ -46,7 +46,7 @@ const RETURNING = 'id, label, exercise, scope, threshold, color, icon'
  * - 401 — not signed in
  * - 403 — not on the allowlist
  * - 404 — no tier exists for `id`
- * - 409 — the retuned tier collides with an existing exercise + scope + threshold
+ * - 409 — the retuned tier collides with an existing exercise + scope + measure + threshold
  * - 500 — unexpected Supabase error
  *
  * @param request Incoming JSON request whose body matches
@@ -88,6 +88,7 @@ async function handlePATCH(request: NextRequest, ctx: Context): Promise<NextResp
   if (patch.label !== undefined) update.label = patch.label
   if (patch.exercise !== undefined) update.exercise = patch.exercise
   if (patch.scope !== undefined) update.scope = patch.scope
+  if (patch.measure !== undefined) update.measure = patch.measure
   if (patch.threshold !== undefined) update.threshold = patch.threshold
   if (patch.color !== undefined) update.color = patch.color
   if (patch.icon !== undefined) update.icon = patch.icon

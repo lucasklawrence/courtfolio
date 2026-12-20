@@ -20,25 +20,25 @@ import { withTelemetry } from '@/lib/telemetry/with-telemetry'
 
 /**
  * Postgres unique-violation SQLSTATE — raised when the
- * `(exercise, scope, threshold)` triple collides with an existing tier.
+ * `(exercise, scope, measure, threshold)` tuple collides with an existing tier.
  */
 const UNIQUE_VIOLATION = '23505'
 
 /** Columns echoed back on write, matching the data layer's read whitelist. */
-const RETURNING = 'id, label, exercise, scope, threshold, color, icon'
+const RETURNING = 'id, label, exercise, scope, measure, threshold, color, icon'
 
 /**
  * Create an achievement tier. Body must conform to
  * {@link WeightRoomAchievementCreateSchema} — `label`, `scope`, and `threshold`
  * required; `exercise` optional (omitted or `null` creates a pooled
- * "all movements" tier); `color` / `icon` optional.
+ * "all movements" tier). `measure` defaults to `reps`. Color and icon are optional.
  *
  * Status codes:
  * - 201 — created (response echoes the inserted row)
  * - 400 — payload failed Zod validation or wasn't valid JSON
  * - 401 — not signed in
  * - 403 — signed in but email not on the allowlist
- * - 409 — a tier already exists for that exercise + scope + threshold
+ * - 409 — a tier already exists for that exercise + scope + measure + threshold
  * - 500 — unexpected Supabase error
  *
  * @param request Incoming JSON request whose body matches
@@ -77,6 +77,7 @@ async function handlePOST(request: NextRequest): Promise<NextResponse> {
       label: achievement.label,
       exercise: achievement.exercise,
       scope: achievement.scope,
+      measure: achievement.measure,
       threshold: achievement.threshold,
       color: achievement.color ?? null,
       icon: achievement.icon ?? null,
