@@ -134,3 +134,80 @@ test('all 18 pennants are reachable and the selected banner follows the controls
   }
   expect(titles.size).toBe(18)
 })
+
+test('walk the lockers, inspect an item, and wake Zoë in her cubby', async ({ page }) => {
+  await page.goto('/locker-room')
+  const caption = page.getByRole('status')
+  const rail = page.getByRole('group', { name: 'Lockers', exact: true })
+  await expect(rail.getByRole('button')).toHaveCount(25)
+  await expect(caption).toContainText('Dad Jersey')
+  await page.getByRole('button', { name: 'Next locker' }).click()
+  const patent = page.getByRole('button', { name: 'Patent', exact: true })
+  await expect(patent).toBeInViewport({ ratio: 0.98 })
+  await patent.click()
+  await expect(caption).toContainText('2024')
+  await page.keyboard.press('ArrowUp')
+  await expect(caption).toContainText('Laptop')
+  await page.keyboard.press('a')
+  await expect(caption).toContainText('Wild Card')
+  const nap = rail.getByRole('button', { name: 'Zoe', exact: true })
+  await expect(nap).toBeInViewport({ ratio: 0.98 })
+  await nap.click()
+  await expect(nap.locator('svg')).toHaveAttribute('data-pose', 'pet')
+  await expect(nap.locator('svg')).toHaveAttribute('data-pose', 'sleep')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(nap.locator('svg')).toHaveAttribute('data-paused', 'true')
+  await page.keyboard.press('d')
+  await page.keyboard.press('d')
+  await expect(rail.getByRole('button', { name: 'Snap Jersey', exact: true })).toBeInViewport({
+    ratio: 0.98,
+  })
+  await page.keyboard.press('d')
+  await expect(caption).toContainText('Hoops')
+  await expect(rail.getByRole('button', { name: 'Game Ball' })).toHaveCount(0)
+  for (const name of ['Higher Division Trophy', 'Gold Trophy']) {
+    const cup = rail.getByRole('button', { name, exact: true })
+    await expect(cup).toBeInViewport({ ratio: 0.98 })
+    await cup.click()
+    await expect(caption).toContainText(name)
+    await expect(rail.locator('[data-pose="trophy"]')).toBeVisible()
+  }
+})
+
+test('a short phone keeps the locker controls still as the selection changes', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'Phone layout only')
+  await page.setViewportSize({ width: 390, height: 664 })
+  await page.goto('/locker-room')
+  await page.evaluate(() => document.fonts.ready)
+  const next = page.getByRole('button', { name: 'Next locker' })
+  await expect(next).toBeInViewport({ ratio: 1 })
+  const start = await feet(next)
+  await next.tap()
+  await expect(page.getByRole('status')).toContainText('Canoga')
+  await page.getByRole('button', { name: 'Patent', exact: true }).tap()
+  await expect(page.getByRole('status')).toContainText('Patent')
+  expect(await feet(next)).toEqual(start)
+  await next.tap()
+  await expect(page.getByRole('status')).toContainText('Snap')
+  expect(await feet(next)).toEqual(start)
+})
+
+test('room companions respond to interaction and settle again', async ({ page }) => {
+  for (const route of ['/projects', '/banners', '/contact']) {
+    await page.goto(route)
+    const cat = page.getByRole('button', { name: 'Pet Zoë', exact: true })
+    const pose = cat.locator('[data-pose]')
+    await expect(pose).toHaveAttribute('data-pose', 'sit')
+    await cat.click()
+    await expect(pose).toHaveAttribute('data-pose', 'pet')
+    await expect(pose).toHaveAttribute('data-pose', 'sit')
+  }
+  await page.goto('/locker-room')
+  const nap = page.getByRole('button', { name: 'Zoe', exact: true })
+  await expect(nap.locator('[data-pose]')).toHaveAttribute('data-pose', 'sleep')
+  await nap.click()
+  await expect(page.getByText('Mascot and co-pilot through the late nights.')).toBeVisible()
+})
