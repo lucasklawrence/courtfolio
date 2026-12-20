@@ -1,0 +1,197 @@
+.track {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --target: var(--goal);
+  --size: var(--actor, clamp(76px, 14dvh, 164px));
+  --pet: max(44px, calc(var(--size) * 0.47));
+}
+.player,
+.cat {
+  position: absolute;
+  left: var(--target);
+  bottom: 0;
+  transform: translateX(-50%);
+  transition: left 450ms linear;
+}
+.track:has(.cat) .player {
+  left: clamp(
+    calc(var(--size) * 0.35),
+    calc(var(--target) - var(--size) * 0.16),
+    calc(100% - var(--size) * 0.7 - var(--pet) / 2)
+  );
+}
+.player {
+  width: var(--size);
+  aspect-ratio: 1;
+}
+.player:before,
+.cat:before {
+  content: '';
+  position: absolute;
+  left: 20%;
+  width: 60%;
+  height: 7%;
+  bottom: 0;
+  background: #150e29a6;
+  clip-path: polygon(
+    0 25%,
+    17% 25%,
+    17% 0,
+    83% 0,
+    83% 25%,
+    100% 25%,
+    100% 75%,
+    83% 75%,
+    83% 100%,
+    17% 100%,
+    17% 75%,
+    0 75%
+  );
+  z-index: -1;
+}
+.cat {
+  pointer-events: auto;
+  width: var(--pet);
+  left: clamp(
+    calc(var(--pet) / 2),
+    calc(var(--target) + var(--size) * 0.53),
+    calc(100% - var(--pet) / 2)
+  );
+}
+.cat:before {
+  left: 4%;
+  width: 92%;
+  height: 12%;
+}
+.track[data-still='true'] :is(.player, .cat) {
+  transition: none;
+}
+@media (max-width: 574px), (max-width: 760px) and (min-height: 541px) {
+  .track {
+    --target: var(--narrow-goal);
+  }
+}
+.console {
+  display: grid;
+  grid-template-columns: auto minmax(0, 780px) auto;
+  gap: clamp(6px, 1.75vw, 24px);
+  align-items: center;
+  justify-content: center;
+  padding: 8px clamp(8px, 2vw, 30px);
+  border-top: 4px solid #da7840;
+  background: #292242;
+  box-shadow:
+    inset 0 3px #443956,
+    inset 0 -4px #171428;
+}
+.console button {
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 5vw, 64px);
+  height: clamp(44px, 5vw, 54px);
+  background: #ffad37;
+  box-shadow:
+    inset 0 4px #ffde78,
+    inset 0 -5px #b4502a,
+    0 3px var(--ink);
+  border: 2px solid var(--ink);
+}
+.console button span {
+  width: 16px;
+  height: 20px;
+  background: #301c32;
+  clip-path: polygon(
+    0 40%,
+    25% 40%,
+    25% 20%,
+    50% 20%,
+    50% 0,
+    75% 0,
+    75% 100%,
+    50% 100%,
+    50% 80%,
+    25% 80%,
+    25% 60%,
+    0 60%
+  );
+}
+.console button:last-child span {
+  transform: rotate(180deg);
+}
+.console button:hover {
+  background: var(--gold);
+}
+.console button:active {
+  transform: translateY(2px);
+}
+.caption {
+  text-align: center;
+  color: var(--cream);
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.caption h2 {
+  font: 400 clamp(24px, 2.45vw, 36px)/0.98 var(--display);
+  color: var(--gold);
+}
+.caption p {
+  font-size: clamp(14px, 1.3vw, 18px);
+  line-height: 1.28;
+  text-wrap: balance;
+}
+@media (max-width: 640px) {
+  .caption {
+    min-height: 88px;
+  }
+  .caption h2 {
+    font-size: clamp(21px, 5.95vw, 28px);
+  }
+  .caption p {
+    font-size: 14px;
+  }
+}
+@media (max-height: 755px) and (max-width: 650px) {
+  .caption {
+    min-height: 68px;
+  }
+  .console {
+    padding-block: 5px;
+  }
+}
+@media (max-height: 570px) and (min-width: 575px) {
+  :global([data-room='locker-room']) .console {
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: 1fr auto;
+    border: 0;
+    border-left: 3px solid #da7840;
+    padding: 12px;
+    justify-items: center;
+  }
+  :global([data-room='locker-room']) .caption {
+    grid-column: 1/-1;
+    grid-row: 1;
+  }
+}
+@media (max-height: 500px) and (min-width: 575px) {
+  :global([data-room='rafters']) .console {
+    padding-block: 1px;
+  }
+  :global([data-room='rafters']) .caption {
+    min-height: 44px;
+  }
+  .caption {
+    min-height: 48px;
+    gap: 1px;
+  }
+  .console {
+    padding-block: 5px;
+  }
+  .caption h2 {
+    font-size: 22px;
+  }
+}
