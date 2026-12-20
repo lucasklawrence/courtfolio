@@ -36,7 +36,7 @@ export default defineConfig({
     {
       name: 'default-routes',
       testMatch:
-        /(?:court-play|home|rooms|project-detail|resume|draft-room-disabled|training-facility-disabled|svg-fragments)\.spec\.ts/,
+        /(?:court-play|room-keyboard|home|rooms|project-detail|resume|draft-room-disabled|training-facility-disabled|svg-fragments)\.spec\.ts/,
       use: {
         baseURL: DEFAULT_BASE_URL,
       },
@@ -62,7 +62,7 @@ export default defineConfig({
       // about rendering or real touch input.
       name: 'mobile-webkit',
       testMatch:
-        /(?:court-play|svg-fragments|chart-overflow|heatmap-details|hydration|touch-targets|eras|mobile-routes|weight-room-today|admin-log-mobile|admin-settings-mobile|wrapped-pager)\.spec\.ts/,
+        /(?:court-play|room-keyboard|svg-fragments|chart-overflow|heatmap-details|hydration|touch-targets|eras|mobile-routes|weight-room-today|admin-log-mobile|admin-settings-mobile|wrapped-pager)\.spec\.ts/,
       use: {
         ...devices['iPhone 14'],
         // `browserName` must be set explicitly, *after* the device spread.

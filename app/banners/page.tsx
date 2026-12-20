@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import dynamic from 'next/dynamic'
+import BannersClient from '@/components/banners/BannersClient'
 
 /**
  * Rafters & Banners metadata. Title participates in the root layout's
@@ -18,14 +18,7 @@ export const metadata: Metadata = {
   },
 }
 
-const BannersClient = dynamic(() => import('@/components/banners/BannersClient'), {
-  loading: () => <div className="text-center text-white py-12">Loading banners...</div>,
-})
-
-/**
- * Server-component page wrapper that ships {@link metadata} and lazy-loads
- * the interactive banners client.
- */
+/** Serve the first set of banners with the page so the gallery appears immediately. */
 export default function BannersPage() {
   return <BannersClient />
 }
