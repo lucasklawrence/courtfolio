@@ -1,0 +1,32 @@
+.frames {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  background: url('/sprites/lucas-court.png') no-repeat;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .frames {
+    /* Eight full holds, including the last frame on a non-looping release. */
+    animation: play steps(8, jump-none) infinite;
+  }
+  [data-handle='cut'] > .frames,
+  [data-pose='shoot'] > .frames {
+    animation-iteration-count: 1;
+    animation-fill-mode: forwards;
+  }
+  [data-handle='crossover'] > .frames {
+    /* A longer preview in Moves dribbles back across the body. */
+    animation-direction: alternate;
+  }
+}
+
+@keyframes play {
+  from {
+    background-position-x: 0%;
+  }
+  to {
+    background-position-x: 100%;
+  }
+}
