@@ -1,14 +1,14 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { waitForHydration } from './helpers/admin'
 
-/**
- * The project binder's shared-element morph: clicking a card opens a detail
- * overlay (linked to the card by a Framer Motion `layoutId`), which can be
- * dismissed by Escape, the close button, or a backdrop click. These specs
- * assert the open/close interaction, not the visual morph itself.
- */
+async function openBinder(page: Page) {
+  await page.goto('/projects')
+  // The server renders the index before the keyboard and swipe handlers attach.
+  await waitForHydration(page, '[data-testid="gallery-content"]')
+}
 test.describe('project detail overlay', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/projects')
+    await openBinder(page)
     await expect(page.getByTestId('projects-title')).toBeVisible()
   })
 
@@ -67,7 +67,7 @@ test.describe('project detail overlay', () => {
  */
 test.describe('project gallery outbound links', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/projects')
+    await openBinder(page)
     await expect(page.getByTestId('projects-title')).toBeVisible()
   })
 
@@ -90,7 +90,7 @@ test.describe('project gallery outbound links', () => {
  */
 test.describe('project detail overlay — background inertness', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/projects')
+    await openBinder(page)
     await expect(page.getByTestId('projects-title')).toBeVisible()
   })
 
@@ -110,7 +110,7 @@ test.describe('project detail overlay — background inertness', () => {
 
 test.describe('binder navigation', () => {
   test('arrows wrap the index and Enter opens the current report', async ({ page }) => {
-    await page.goto('/projects')
+    await openBinder(page)
     const first = page.getByRole('button', { name: 'Open Courtfolio details' })
     const last = page.getByRole('button', { name: 'Open Fantasy Football AI details' })
     await first.focus()
@@ -134,7 +134,7 @@ test.describe('binder navigation', () => {
     test('swiping the illustrated page moves the bookmark and keeps the notes in sync', async ({
       page,
     }) => {
-      await page.goto('/projects')
+      await openBinder(page)
       const next = page.getByRole('button', { name: 'Next project' })
       await next.tap()
       await expect(
@@ -164,7 +164,7 @@ test.describe('binder navigation', () => {
 
     test('filters the index and pages through reports with touch', async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
-      await page.goto('/projects')
+      await openBinder(page)
       await page.getByRole('button', { name: 'In the lab' }).tap()
       const court = page.getByRole('button', { name: 'Open Courtfolio details' })
       await expect(court).toHaveCount(0)
