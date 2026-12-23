@@ -120,4 +120,30 @@ describe('TemplateRunCharts', () => {
     // The other two charts still render.
     expect(screen.getByRole('img', { name: /tonnage per session/i })).toBeInTheDocument()
   })
+
+  it('leaves a gap for a run whose sets recorded no rep count (#457)', () => {
+    const segmentsIn = (name: RegExp): number =>
+      screen.getByRole('img', { name }).querySelectorAll('[data-testid="rough-line-segment"]')
+        .length
+    // Every set went to failure uncounted: reps and tonnage sum to zero, and
+    // that zero was never measured.
+    const uncounted: TemplateRunPoint = { ...run(15), totalReps: 0, tonnage: 0 }
+    render(<TemplateRunCharts history={history([run(1), run(8), uncounted, run(22), run(29)])} />)
+
+    const sets = segmentsIn(/sets per session/i)
+    expect(sets).toBeGreaterThan(0)
+    // Reps and tonnage break into two runs; the sets line, which is known, does not.
+    expect(segmentsIn(/reps per session/i)).toBe(sets * 2)
+    expect(segmentsIn(/tonnage per session/i)).toBe(sets * 2)
+  })
+
+  it('still plots zero tonnage for a counted bodyweight run', () => {
+    const bodyweight: TemplateRunPoint = { ...run(8), tonnage: 0 }
+    render(<TemplateRunCharts history={history([run(1), bodyweight, run(15)])} />)
+    const tonnage = screen.getByRole('img', { name: /tonnage per session/i })
+    const sets = screen.getByRole('img', { name: /sets per session/i })
+    expect(tonnage.querySelectorAll('[data-testid="rough-line-segment"]').length).toBe(
+      sets.querySelectorAll('[data-testid="rough-line-segment"]').length
+    )
+  })
 })

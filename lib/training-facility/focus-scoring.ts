@@ -4,6 +4,7 @@ import { PACIFIC_CLOCK, type DayClock } from './clock'
 import { targetForDay, targetResolverFor } from './goal-targets'
 import { activeFocusesForDay } from './monthly-focus'
 import { countedReps } from './set-reps'
+import { createWorkingSetTally } from './working-sets'
 
 /**
  * The single rule for "what bar did this goal have to clear on this day, and
@@ -54,6 +55,8 @@ export function dailyVolumeByExercise(
   clock: DayClock = PACIFIC_CLOCK
 ): Map<string, Map<string, DayVolume>> {
   const byExercise = new Map<string, Map<string, DayVolume>>()
+  // `sets` is working sets: the drops of one pass down a rack count once.
+  const tally = createWorkingSetTally()
   for (const s of sets) {
     const day = clock.safeDayKey(s.logged_at)
     if (day === '') continue
@@ -64,7 +67,7 @@ export function dailyVolumeByExercise(
     }
     const entry = days.get(day) ?? { reps: 0, sets: 0 }
     entry.reps += countedReps(s)
-    entry.sets += 1
+    entry.sets += tally(s, day)
     days.set(day, entry)
   }
   return byExercise

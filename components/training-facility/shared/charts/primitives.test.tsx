@@ -99,6 +99,72 @@ describe('RoughLine', () => {
     expect(screen.getByRole('img', { name: 'Chart heading' })).toBeInTheDocument()
   })
 
+  describe('points with no value (#457)', () => {
+    const segments = (ys: (number | null)[]): number => {
+      const { container, unmount } = render(
+        <RoughLine
+          data={ys.map((y, x) => ({ x, y }))}
+          x={d => d.x}
+          y={d => d.y}
+          width={400}
+          height={200}
+          ariaLabel="gapped line"
+        />
+      )
+      const count = container.querySelectorAll('[data-testid="rough-line-segment"]').length
+      unmount()
+      return count
+    }
+
+    it('breaks the line across a null instead of joining its neighbours', () => {
+      const unbroken = segments([1, 2, 3, 4])
+      expect(unbroken).toBeGreaterThan(0)
+      // Two runs of two points: twice the strokes of one run.
+      expect(segments([1, 2, null, 3, 4])).toBe(unbroken * 2)
+    })
+
+    it('draws no line through a lone point on either side of a gap', () => {
+      expect(segments([1, null, 2])).toBe(0)
+    })
+
+    it('does not plot the gap as a value, so it cannot drag the axis down', () => {
+      const ticks = (ys: (number | null)[]): string[] => {
+        const { container, unmount } = render(
+          <RoughLine
+            // x starts at 100 so the only possible "0" label is on the y axis.
+            data={ys.map((y, x) => ({ x: x + 100, y }))}
+            x={d => d.x}
+            y={d => d.y}
+            width={400}
+            height={200}
+            ariaLabel="axis check"
+          />
+        )
+        const labels = [...container.querySelectorAll('text')].map(t => t.textContent ?? '')
+        unmount()
+        return labels
+      }
+      // Same axis as the series with the gap day left out entirely on y. A
+      // zero in its place would stretch the axis down to 0.
+      expect(ticks([10, null, 12]).some(label => label === '0')).toBe(false)
+      expect(ticks([10, 0, 12]).some(label => label === '0')).toBe(true)
+    })
+
+    it('renders the empty state when every point is a gap', () => {
+      render(
+        <RoughLine
+          data={[{ x: 0 }, { x: 1 }]}
+          x={d => d.x}
+          y={() => null}
+          width={400}
+          height={200}
+          emptyMessage="Nothing counted"
+        />
+      )
+      expect(screen.getAllByText('Nothing counted').length).toBeGreaterThan(0)
+    })
+  })
+
   it('draws a dashed overlay path when a two-point overlay is supplied (#267)', () => {
     const { container } = render(
       <RoughLine

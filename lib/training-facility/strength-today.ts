@@ -3,6 +3,7 @@ import type { ExerciseGoal, StrengthSet } from '@/types/weight-room'
 import { PACIFIC_CLOCK, type DayClock } from './clock'
 import { targetForDay } from './goal-targets'
 import { countedReps } from './set-reps'
+import { createWorkingSetTally } from './working-sets'
 
 /**
  * Pure helpers for the Weight Room Today View (#80) — date bucketing,
@@ -132,11 +133,14 @@ export interface VariantSlice {
 export function variantBreakdown(sets: readonly StrengthSet[]): VariantSlice[] {
   const buckets = new Map<string | null, { reps: number; sets: number }>()
   let totalReps = 0
+  // Working sets, not rows. Scoped by the logged date so grouped rows that
+  // belong to no session stay separate from one day to the next.
+  const tally = createWorkingSetTally()
   for (const s of sets) {
     const key = s.variant ?? null
     const bucket = buckets.get(key) ?? { reps: 0, sets: 0 }
     bucket.reps += countedReps(s)
-    bucket.sets += 1
+    bucket.sets += tally(s, s.logged_at.slice(0, 10))
     buckets.set(key, bucket)
     totalReps += countedReps(s)
   }

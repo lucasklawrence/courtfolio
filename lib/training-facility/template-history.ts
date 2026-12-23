@@ -104,6 +104,20 @@ export interface TemplateRunPoint {
   durationMinutes: number | null
 }
 
+/**
+ * Whether a run logged sets but recorded a rep count for none of them.
+ *
+ * Its reps and tonnage sum to zero, and that zero is "not recorded", not "did
+ * nothing": every set went to failure uncounted. A chart should leave a gap for
+ * such a run instead of drawing a dip to the baseline. A run where only some
+ * sets were uncounted is not this; its totals are a real, if partial, sum.
+ */
+export function runHasNoRecordedReps(
+  run: Pick<TemplateRunPoint, 'totalSets' | 'totalReps'>
+): boolean {
+  return run.totalSets > 0 && run.totalReps === 0
+}
+
 /** One movement that has run under a template. */
 export interface TemplateMovement {
   /** Catalog slug. */

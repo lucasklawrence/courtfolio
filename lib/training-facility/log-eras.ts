@@ -19,6 +19,7 @@ import type { StrengthSet, WeightRoomExercise } from '@/types/weight-room'
 import { PACIFIC_CLOCK, type DayClock } from './clock'
 import { DEFAULT_MIN_GAP_DAYS, daysBetween } from './era-comparison'
 import { countedReps } from './set-reps'
+import { createWorkingSetTally } from './working-sets'
 import { effectiveSetLoad, loadMultipliersBySlug } from './workout-stats'
 
 /** One stretch of training, described on its own terms. */
@@ -157,10 +158,12 @@ function describeEra(
   let reps = 0
   let loadedSets = 0
   const movements = new Set<string>()
+  // Working sets, not rows: the drops of one pass down a rack are one set.
+  const tally = createWorkingSetTally()
 
   for (const dayKey of dayKeys) {
     for (const set of byDay.get(dayKey) ?? []) {
-      setCount += 1
+      setCount += tally(set, dayKey)
       reps += countedReps(set)
       movements.add(set.exercise)
       // "Loaded" means the set carried external weight at all — a weighted

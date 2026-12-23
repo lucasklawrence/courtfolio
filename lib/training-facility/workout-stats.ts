@@ -7,6 +7,7 @@ import type {
 
 import { buildSlotProgress, extraSets, type SlotProgress } from './live-workout'
 import { countedReps } from './set-reps'
+import { countWorkingSets } from './working-sets'
 import { PACIFIC_CLOCK, type DayClock } from './clock'
 import { compareInstants, isStaleOpenWorkout, workoutDurationMinutes } from './workout-sessions'
 
@@ -101,26 +102,8 @@ export function effectiveSetLoad(
   return perImplement * (multipliers.get(set.exercise) ?? 1)
 }
 
-/**
- * How many working sets a list of rows describes (#440).
- *
- * Most rows are a set each. The exception is a row carrying a `set_group`: the
- * drops of one pass down a rack are several rows describing a single set, so
- * they collapse to one. Grouping is keyed on `(exercise, set_group)` because a
- * group number is only unique within the movement that recorded it.
- *
- * @param sets Rows from one session.
- * @returns Sets actually performed, which is at most `sets.length`.
- */
-export function countWorkingSets(sets: readonly StrengthSet[]): number {
-  let ungrouped = 0
-  const groups = new Set<string>()
-  for (const set of sets) {
-    if (set.set_group === undefined) ungrouped += 1
-    else groups.add(`${set.exercise}|${set.set_group}`)
-  }
-  return ungrouped + groups.size
-}
+/** Re-exported from `working-sets`, where it lives now, for existing importers. */
+export { countWorkingSets }
 
 /** One notable set, as surfaced in a breakdown row. */
 export interface WorkoutSetHighlight {
@@ -148,8 +131,9 @@ export interface WorkoutSetHighlight {
   /**
    * Whether the set went to failure with its rep count unrecorded (#435).
    *
-   * When true, `reps` is 1 and means "one set", not one repetition — render
-   * sites should prefer `describeSetOrHold`, which says "to failure".
+   * When true, `reps` is not a count: it is `null` on anything written since
+   * reps became nullable, and a placeholder `1` on older rows. Render sites
+   * should prefer `describeSetOrHold`, which says "to failure".
    */
   toFailure?: boolean
 }

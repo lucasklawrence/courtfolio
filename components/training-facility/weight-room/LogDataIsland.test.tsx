@@ -159,6 +159,45 @@ describe('LogDataIsland — day scoping (#365 regression)', () => {
   })
 })
 
+describe('LogDataIsland — sets-based focus (#457)', () => {
+  it('counts one pass of three drops as one set, on the card and on the ring', async () => {
+    const data = fixture()
+    data.goals = [{ exercise: 'dumbbell-curl', daily_target: 3, color: '#EA580C', kind: 'focus' }]
+    data.monthly_focus = [
+      {
+        id: 'focus-1',
+        exercise: 'dumbbell-curl',
+        daily_target: 3,
+        target_kind: 'sets',
+        color: '#EA580C',
+        category: 'upper',
+        start_date: '2020-07-01',
+        end_date: '2020-07-31',
+      },
+    ]
+    data.sets = [0, 1, 2].map(i => ({
+      id: `drop-${i}`,
+      logged_at: `${PAST_DAY}T19:0${i}:00Z`,
+      exercise: 'dumbbell-curl',
+      reps: null,
+      weight_lbs: 30 - i * 5,
+      to_failure: true,
+      workout_id: 'workout-1',
+      set_group: 0,
+    }))
+    getWeightRoomDataMock.mockResolvedValue(data)
+    render(<LogDataIsland />)
+    await selectDay(PAST_DAY)
+
+    const card = await screen.findByTestId('monthly-focus-dumbbell-curl')
+    // One working set of three, not three of three.
+    expect(card).toHaveTextContent(/1\s*\/\s*3/)
+    await waitFor(async () => {
+      expect(await ringsLabel()).toContain('1 of 3')
+    })
+  })
+})
+
 describe('LogDataIsland — load states', () => {
   it('shows the loading state until the first fetch settles', async () => {
     let resolve: (v: WeightRoomData) => void = () => {}

@@ -7,7 +7,7 @@ import type {
   ExerciseProgression,
   SetDetailCoverage,
 } from '@/lib/training-facility/exercise-progression'
-import { countedReps, hasRecordedReps, repsLabel } from '@/lib/training-facility/set-reps'
+import { hasRecordedReps, repsLabel } from '@/lib/training-facility/set-reps'
 import { describeSetOrHold, formatHold, formatLbs } from '@/lib/training-facility/strength-format'
 import { E1RM_MAX_RELIABLE_REPS } from '@/lib/training-facility/workout-stats'
 
@@ -103,6 +103,8 @@ export function ExerciseProgressionPanel({
   // Whether it's a hold is read off the data rather than from a movement list,
   // so a future timed movement needs no change here.
   const isHold = points.every(point => point.bestRepSet.durationSeconds !== undefined)
+  // Days with a rep count to plot. The rest are gaps in the best-set line.
+  const countedDays = points.filter(point => point.bestRepSet.reps !== null).length
 
   return (
     <div
@@ -179,16 +181,16 @@ export function ExerciseProgressionPanel({
         >
           <TrendChart
             data={points}
-            // A day whose best set has no recorded count plots as zero rather
-            // than breaking the axis; the chart is about reps, and unknown is
-            // not a rep count (#440).
-            y={p => countedReps(p.bestRepSet.reps)}
+            // A day whose best set has no recorded count is a gap in the line,
+            // not a point at zero: nothing was counted that day, which is not
+            // the same as counting none (#457).
+            y={p => p.bestRepSet.reps}
             stroke={isBodyweight ? accentColor : chartPalette.hardwoodTan}
             width={width}
             height={height}
             yLabel="reps"
             yTickFormat={value => String(Math.round(value))}
-            ariaLabel={`${displayName} best set in reps across ${points.length} training days`}
+            ariaLabel={`${displayName} best set in reps across ${countedDays} training days`}
             emptyMessage={`Not enough ${displayName} training days yet`}
           />
         </ChartCard>
@@ -229,8 +231,8 @@ function ChartCard({ title, subtitle, children }: ChartCardProps): JSX.Element {
 interface TrendChartProps {
   /** Days to plot, oldest first. */
   data: readonly ExerciseDayPoint[]
-  /** The value to plot for a day. */
-  y: (point: ExerciseDayPoint) => number
+  /** The value to plot for a day, or `null` to leave a gap at that day. */
+  y: (point: ExerciseDayPoint) => number | null
   /** Optional derived series drawn dashed over the same axis. */
   overlay?: { x: Date; y: number }[]
   /** Measured-series stroke. */
@@ -268,7 +270,9 @@ function TrendChart({
   ariaLabel,
   emptyMessage,
 }: TrendChartProps): JSX.Element {
-  const plottable = data.length >= MIN_TREND_POINTS ? [...data] : []
+  // A trend needs two days with a value; days that are gaps don't count.
+  const plotted = data.filter(point => y(point) !== null).length
+  const plottable = plotted >= MIN_TREND_POINTS ? [...data] : []
   return (
     <RoughLine
       data={plottable}
