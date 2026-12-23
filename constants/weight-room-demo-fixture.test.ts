@@ -9,6 +9,7 @@ import {
   findPreviousRun,
 } from '@/lib/training-facility/workout-stats'
 import { PACIFIC_CLOCK, shiftDayKey } from '@/lib/training-facility/clock'
+import { buildDropSetComparisons } from '@/lib/training-facility/drop-set-plan'
 import { filterSetsForDay, totalsByExercise } from '@/lib/training-facility/strength-today'
 
 import { buildWeightRoomDemoData, buildWorkoutDemoData } from './weight-room-demo-fixture'
@@ -93,6 +94,20 @@ describe('buildWorkoutDemoData', () => {
       demo.exercises
     )
     expect(bests.length).toBeGreaterThan(0)
+  })
+
+  it('runs a drop set both ways, so plan-vs-performed has a gap to show (#440)', () => {
+    const [comparison] = buildDropSetComparisons(demo.templates[0], demo.workouts, demo.sets)
+    expect(comparison.planned).toEqual([30, 25, 20])
+    const [newer, older] = comparison.runs
+    // As prescribed, then a rung light with one drop that recorded no load.
+    expect(older.passes.map(p => p.drops.map(d => d.weightLbs))).toEqual([[30, 25, 20]])
+    expect(newer.passes.map(p => p.drops.map(d => d.weightLbs))).toEqual([[25, 20, null]])
+    expect(newer.topLoadGap).toBe(-5)
+    expect(comparison.unloadedDrops).toBe(1)
+    // Three drops are one working set, with no rep count made up for them.
+    const fly = latest.summary.exercises.find(e => e.exercise === 'dumbbell-fly')
+    expect(fly).toMatchObject({ sets: 1, reps: 0 })
   })
 
   it('carries a frozen prescription on every session that ran a template', () => {
