@@ -11,6 +11,7 @@ import {
   WeightRoomMonthlyFocusCreateSchema,
   WeightRoomMonthlyFocusRowSchema,
   WeightRoomSetCreateSchema,
+  WeightRoomSetUpdateSchema,
   WeightRoomSetRowSchema,
   WeightRoomWorkoutCreateSchema,
   WeightRoomWorkoutUpdateSchema,
@@ -390,6 +391,48 @@ describe('WeightRoomSetCreateSchema (write body)', () => {
     expect(() =>
       WeightRoomSetCreateSchema.parse({ exercise: 'pushups', reps: 25, surprise: 'no' })
     ).toThrow()
+  })
+})
+
+describe('set write schemas — unrecorded reps and set groups (#457)', () => {
+  it('create accepts reps: null with a load, a failure flag and a group', () => {
+    const parsed = WeightRoomSetCreateSchema.parse({
+      exercise: 'dumbbell-curl',
+      reps: null,
+      weight_lbs: 30,
+      to_failure: true,
+      set_group: 0,
+    })
+    expect(parsed).toMatchObject({ reps: null, weight_lbs: 30, to_failure: true, set_group: 0 })
+  })
+
+  it('create still requires the reps key, and still rejects zero', () => {
+    expect(() => WeightRoomSetCreateSchema.parse({ exercise: 'dumbbell-curl' })).toThrow()
+    expect(() => WeightRoomSetCreateSchema.parse({ exercise: 'dumbbell-curl', reps: 0 })).toThrow()
+  })
+
+  it('create rejects a set group that is negative, fractional or null', () => {
+    for (const set_group of [-1, 0.5, null]) {
+      expect(() =>
+        WeightRoomSetCreateSchema.parse({ exercise: 'dumbbell-curl', reps: null, set_group })
+      ).toThrow()
+    }
+  })
+
+  it('update accepts null to clear reps or a group, and tells null from omitted', () => {
+    expect(WeightRoomSetUpdateSchema.parse({ reps: null })).toEqual({ reps: null })
+    expect(WeightRoomSetUpdateSchema.parse({ set_group: null })).toEqual({ set_group: null })
+    expect(WeightRoomSetUpdateSchema.parse({ set_group: 2, to_failure: true })).toEqual({
+      set_group: 2,
+      to_failure: true,
+    })
+    expect(WeightRoomSetUpdateSchema.parse({ weight_lbs: 20 })).not.toHaveProperty('reps')
+  })
+
+  it('update still rejects an empty patch, reps of zero and a negative group', () => {
+    expect(() => WeightRoomSetUpdateSchema.parse({})).toThrow()
+    expect(() => WeightRoomSetUpdateSchema.parse({ reps: 0 })).toThrow()
+    expect(() => WeightRoomSetUpdateSchema.parse({ set_group: -1 })).toThrow()
   })
 })
 

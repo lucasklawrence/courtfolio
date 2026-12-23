@@ -87,6 +87,12 @@ async function handlePOST(request: NextRequest): Promise<NextResponse> {
     ...(entry.template_slot_step_id != null
       ? { template_slot_step_id: entry.template_slot_step_id }
       : {}),
+    // Only a true flag is sent; omitted leaves the column at its `false`
+    // default (#435).
+    ...(entry.to_failure === true ? { to_failure: true } : {}),
+    // Compared with `undefined`, not truthiness: group 0 is the first pass of a
+    // rack run and has to be written (#440).
+    ...(entry.set_group !== undefined ? { set_group: entry.set_group } : {}),
   }
   const { data, error } = await supabase
     .from('weight_room_sets')
@@ -133,9 +139,17 @@ async function handlePOST(request: NextRequest): Promise<NextResponse> {
   // Domain metric for the App-health dashboard (#220): one sample per
   // logged set, reps as the value. The exercise name is a low-cardinality
   // dimension (the FK above guarantees it's from the configured goal list).
-  emitMetric('weight_room_set_logged', entry.reps, {
+  //
+  // A set with no recorded count still emits its sample, so the set is
+  // counted, but as zero reps with a flag saying the count is unknown. The
+  // dashboard can then leave it out of a rep average instead of reading a
+  // measured zero.
+  emitMetric('weight_room_set_logged', entry.reps ?? 0, {
     unit: 'reps',
-    attributes: { exercise: entry.exercise },
+    attributes:
+      entry.reps === null
+        ? { exercise: entry.exercise, reps_recorded: false }
+        : { exercise: entry.exercise },
   })
 
   return NextResponse.json(data, { status: 201 })
