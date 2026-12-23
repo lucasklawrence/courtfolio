@@ -62,6 +62,14 @@ export interface DropSetRun {
    * this session ran under if the template hasn't been edited since.
    */
   isPlanFromSnapshot: boolean
+  /**
+   * Movements the slot was actually run with, when any row used one other than
+   * the slot's own: a swap made on the day. Absent for an ordinary run.
+   *
+   * Loads on a different movement are not on the planned rack's scale, so a
+   * substituted run carries no {@link topLoadGap}.
+   */
+  substitutedWith?: string[]
   /** The passes run, in order. Never empty. */
   passes: PerformedPass[]
   /** How many drops recorded a load. */
@@ -77,7 +85,7 @@ export interface DropSetRun {
   /**
    * {@link topLoad} minus the heaviest planned load: negative when nothing as
    * heavy as the plan's top rung was picked up. `null` when either side is
-   * unknown.
+   * unknown, or when the run was substituted.
    */
   topLoadGap: number | null
 }
@@ -265,9 +273,13 @@ export function buildDropSetComparisons(
         pass.drops.flatMap(drop => (drop.weightLbs === null ? [] : [drop.weightLbs]))
       )
       const topLoad = loads.length === 0 ? null : Math.max(...loads)
+      const others = [...new Set(rows.map(row => row.exercise))].filter(
+        exercise => exercise !== slot.exercise
+      )
       runs.push({
         workoutId: workout.id,
         dayKey,
+        ...(others.length === 0 ? {} : { substitutedWith: others.sort() }),
         planned: sessionPlan,
         isPlanFromSnapshot,
         passes,
@@ -275,7 +287,9 @@ export function buildDropSetComparisons(
         unloadedDrops: rows.length - loads.length,
         topLoad,
         topLoadGap:
-          topLoad === null || sessionPlan.length === 0 ? null : topLoad - Math.max(...sessionPlan),
+          topLoad === null || sessionPlan.length === 0 || others.length > 0
+            ? null
+            : topLoad - Math.max(...sessionPlan),
       })
     }
 

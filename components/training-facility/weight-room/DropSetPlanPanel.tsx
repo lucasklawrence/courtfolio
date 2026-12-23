@@ -14,6 +14,11 @@ export interface DropSetPlanPanelProps {
   comparison: DropSetComparison
   /** Human-readable name of the slot's movement. */
   displayName: string
+  /**
+   * Name for a movement slug, used when a run was performed with a movement
+   * other than the slot's. Omit to show the slug.
+   */
+  exerciseName?: (slug: string) => string
   /** Link to a session's own page; omit to render dates as plain text. */
   workoutHref?: (workoutId: string) => string
 }
@@ -52,6 +57,9 @@ function gapText(run: DropSetRun): string | null {
  * that recorded no load is shown as exactly that, and the footer counts them,
  * because a pass with nothing written down still happened.
  *
+ * A run performed with a swapped-in movement is listed and named as such, with
+ * no gap figure: its loads are on another movement's scale.
+ *
  * Runs whose session carries no frozen prescription are compared with the
  * template as it reads today, and the panel says so.
  *
@@ -60,6 +68,7 @@ function gapText(run: DropSetRun): string | null {
 export function DropSetPlanPanel({
   comparison,
   displayName,
+  exerciseName = slug => slug,
   workoutHref,
 }: DropSetPlanPanelProps): JSX.Element {
   const { runs, planned, plannedPasses, totalDrops, unloadedDrops, sessionsWithoutRun } = comparison
@@ -149,6 +158,15 @@ export function DropSetPlanPanel({
                     </li>
                   ))}
                 </ul>
+                {run.substitutedWith === undefined ? null : (
+                  <p
+                    data-testid={`drop-set-run-substituted-${run.workoutId}`}
+                    className="mt-1.5 text-xs leading-5 text-amber-200/80"
+                  >
+                    Run with {run.substitutedWith.map(exerciseName).join(', ')} instead of{' '}
+                    {displayName}, so its loads are not compared with the plan.
+                  </p>
+                )}
                 {planDiffers ? (
                   <p className="mt-1.5 text-xs leading-5 text-[#e8d5be]/60">
                     This session’s plan was {ladder(run.planned)} lb.

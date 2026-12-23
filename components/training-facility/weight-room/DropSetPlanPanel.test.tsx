@@ -181,4 +181,29 @@ describe('DropSetPlanPanel', () => {
     expect(caveats).toHaveTextContent(/compared with the rack this workout prescribes today/i)
     expect(caveats).toHaveTextContent('1 session of this workout logged no drop set.')
   })
+
+  it('names a swapped-in movement and shows no gap for that run', () => {
+    render(
+      <DropSetPlanPanel
+        displayName="Dumbbell Curl"
+        exerciseName={slug => (slug === 'cable-curl' ? 'Cable Curl' : slug)}
+        comparison={comparison({
+          totalDrops: 1,
+          runs: [
+            run({
+              workoutId: 'w1',
+              substitutedWith: ['cable-curl'],
+              passes: [{ drops: [drop('a', 60)] }],
+              loadedDrops: 1,
+              topLoad: 60,
+            }),
+          ],
+        })}
+      />
+    )
+    expect(screen.getByTestId('drop-set-run-substituted-w1')).toHaveTextContent(
+      'Run with Cable Curl instead of Dumbbell Curl'
+    )
+    expect(screen.getByTestId('drop-set-run-w1')).not.toHaveTextContent(/top load/)
+  })
 })

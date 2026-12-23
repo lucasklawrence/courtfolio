@@ -160,6 +160,7 @@ export default async function WeightRoomTemplatePage({
             key={comparison.slotId}
             comparison={comparison}
             displayName={slugLabel(comparison.exercise, undefined, exerciseLabels)}
+            exerciseName={slug => slugLabel(slug, undefined, exerciseLabels)}
             workoutHref={id =>
               isPreviewMode ? `${WORKOUTS_ROUTE}/${id}?preview=demo` : `${WORKOUTS_ROUTE}/${id}`
             }

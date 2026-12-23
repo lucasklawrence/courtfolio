@@ -286,6 +286,35 @@ describe('buildDropSetComparisons', () => {
     expect(comparison.runs[0]).toMatchObject({ topLoad: 30, topLoadGap: -10 })
   })
 
+  it('names a swapped-in movement and gives no gap for it', () => {
+    // The app lets a stepped slot be run with another movement, logged against
+    // the same slot and steps.
+    const swapped = (index: number, step: number, weight: number): StrengthSet => ({
+      id: `swap-${index}`,
+      logged_at: `2021-03-01T19:${String(10 + index).padStart(2, '0')}:00Z`,
+      exercise: 'cable-curl',
+      reps: 10,
+      weight_lbs: weight,
+      workout_id: 'w1',
+      position: index,
+      template_slot_id: RACK_SLOT,
+      template_slot_step_id: STEP_IDS[step],
+    })
+    const [comparison] = buildDropSetComparisons(
+      TEMPLATE,
+      [workout('w1', '2021-03-01'), workout('w2', '2021-06-01')],
+      [swapped(0, 0, 60), swapped(1, 1, 50), drop('w2', 1, 35)]
+    )
+    expect(comparison.runs[1]).toMatchObject({
+      workoutId: 'w1',
+      substitutedWith: ['cable-curl'],
+      topLoad: 60,
+      topLoadGap: null,
+    })
+    expect(comparison.runs[0]).not.toHaveProperty('substitutedWith')
+    expect(comparison.runs[0].topLoadGap).toBe(-5)
+  })
+
   it('compares against the session’s frozen plan when it has one', () => {
     const frozen = workout('w1', '2021-03-01', {
       prescription: {
