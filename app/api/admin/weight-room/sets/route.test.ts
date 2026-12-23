@@ -193,7 +193,14 @@ describe('POST /api/admin/weight-room/sets', () => {
   it('writes set group 0, the first pass, rather than dropping it as falsy (#457)', async () => {
     requireAdminMock.mockResolvedValue({ ok: true, email: 'a@b.com' })
     insertMock.mockResolvedValueOnce({ data: { id: 'x' }, error: null })
-    await POST(makeRequest({ exercise: 'dumbbell-curl', reps: null, set_group: 0 }) as never)
+    await POST(
+      makeRequest({
+        exercise: 'dumbbell-curl',
+        reps: null,
+        workout_id: '44444444-4444-4444-8444-444444444444',
+        set_group: 0,
+      }) as never
+    )
     expect(supabaseChain.insert.mock.calls[0][0]).toMatchObject({ set_group: 0 })
   })
 
@@ -215,12 +222,30 @@ describe('POST /api/admin/weight-room/sets', () => {
     expect(supabaseChain.insert).not.toHaveBeenCalled()
   })
 
-  it('rejects a negative or fractional set group (#457)', async () => {
+  it('rejects a set group that is negative, fractional or too large for the column (#457)', async () => {
     requireAdminMock.mockResolvedValue({ ok: true, email: 'a@b.com' })
-    for (const set_group of [-1, 1.5]) {
-      const res = await POST(makeRequest({ exercise: 'pushups', reps: 5, set_group }) as never)
+    for (const set_group of [-1, 1.5, 40000]) {
+      const res = await POST(
+        makeRequest({
+          exercise: 'pushups',
+          reps: 5,
+          workout_id: '44444444-4444-4444-8444-444444444444',
+          set_group,
+        }) as never
+      )
       expect(res.status).toBe(400)
     }
+    expect(supabaseChain.insert).not.toHaveBeenCalled()
+  })
+
+  it('rejects a group with no workout, and to_failure with a rep count (#457)', async () => {
+    requireAdminMock.mockResolvedValue({ ok: true, email: 'a@b.com' })
+    const loose = await POST(makeRequest({ exercise: 'pushups', reps: 5, set_group: 0 }) as never)
+    expect(loose.status).toBe(400)
+    const counted = await POST(
+      makeRequest({ exercise: 'pushups', reps: 5, to_failure: true }) as never
+    )
+    expect(counted.status).toBe(400)
     expect(supabaseChain.insert).not.toHaveBeenCalled()
   })
 

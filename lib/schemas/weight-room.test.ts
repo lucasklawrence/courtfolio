@@ -401,6 +401,7 @@ describe('set write schemas — unrecorded reps and set groups (#457)', () => {
       reps: null,
       weight_lbs: 30,
       to_failure: true,
+      workout_id: '44444444-4444-4444-8444-444444444444',
       set_group: 0,
     })
     expect(parsed).toMatchObject({ reps: null, weight_lbs: 30, to_failure: true, set_group: 0 })
@@ -411,12 +412,39 @@ describe('set write schemas — unrecorded reps and set groups (#457)', () => {
     expect(() => WeightRoomSetCreateSchema.parse({ exercise: 'dumbbell-curl', reps: 0 })).toThrow()
   })
 
-  it('create rejects a set group that is negative, fractional or null', () => {
-    for (const set_group of [-1, 0.5, null]) {
-      expect(() =>
-        WeightRoomSetCreateSchema.parse({ exercise: 'dumbbell-curl', reps: null, set_group })
-      ).toThrow()
+  it('create rejects a set group that is negative, fractional, null or past smallint', () => {
+    const body = {
+      exercise: 'dumbbell-curl',
+      reps: null,
+      workout_id: '44444444-4444-4444-8444-444444444444',
     }
+    for (const set_group of [-1, 0.5, null, 32768]) {
+      expect(() => WeightRoomSetCreateSchema.parse({ ...body, set_group })).toThrow()
+    }
+    expect(WeightRoomSetCreateSchema.parse({ ...body, set_group: 32767 }).set_group).toBe(32767)
+  })
+
+  it('create rejects a set group with no workout, since a pass belongs to a session', () => {
+    expect(() =>
+      WeightRoomSetCreateSchema.parse({ exercise: 'dumbbell-curl', reps: null, set_group: 0 })
+    ).toThrow(/set_group requires workout_id/)
+  })
+
+  it('rejects to_failure alongside a rep count, on create and on update', () => {
+    expect(() =>
+      WeightRoomSetCreateSchema.parse({ exercise: 'dumbbell-curl', reps: 12, to_failure: true })
+    ).toThrow(/to_failure means/)
+    expect(() => WeightRoomSetUpdateSchema.parse({ reps: 12, to_failure: true })).toThrow(
+      /to_failure means/
+    )
+    // Not a failure set, or a count with the flag off, is fine.
+    expect(
+      WeightRoomSetCreateSchema.parse({ exercise: 'pushups', reps: 12, to_failure: false }).reps
+    ).toBe(12)
+    expect(WeightRoomSetUpdateSchema.parse({ reps: 12, to_failure: false })).toEqual({
+      reps: 12,
+      to_failure: false,
+    })
   })
 
   it('update accepts null to clear reps or a group, and tells null from omitted', () => {
@@ -433,6 +461,7 @@ describe('set write schemas — unrecorded reps and set groups (#457)', () => {
     expect(() => WeightRoomSetUpdateSchema.parse({})).toThrow()
     expect(() => WeightRoomSetUpdateSchema.parse({ reps: 0 })).toThrow()
     expect(() => WeightRoomSetUpdateSchema.parse({ set_group: -1 })).toThrow()
+    expect(() => WeightRoomSetUpdateSchema.parse({ set_group: 32768 })).toThrow()
   })
 })
 

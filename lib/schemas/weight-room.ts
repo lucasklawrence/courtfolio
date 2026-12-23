@@ -74,6 +74,22 @@ const positiveInt = (): z.ZodType<number> =>
  * {@link positiveInt}: the Turbopack dev bundler mis-transpiles
  * `z.number().int()` when this module is pulled into a client bundle.
  */
+/** Largest value a Postgres `smallint` column holds. */
+const SMALLINT_MAX = 32767
+
+/**
+ * `set_group` on a write (#440): a non-negative integer that fits the column,
+ * which is `smallint`. Without the upper bound an oversized value passes
+ * validation and comes back from Postgres as a 500 instead of a 400.
+ */
+const setGroupWriteField = (): z.ZodType<number> =>
+  z
+    .number()
+    .refine(
+      n => Number.isInteger(n) && n >= 0 && n <= SMALLINT_MAX,
+      `must be an integer from 0 to ${SMALLINT_MAX}`
+    )
+
 const nonNegativeInt = (): z.ZodType<number> =>
   z.number().refine(n => Number.isInteger(n) && n >= 0, 'must be a non-negative integer')
 
@@ -288,7 +304,7 @@ export const WeightRoomSetCreateSchema = z
     // Rows sharing (workout_id, exercise, set_group) are one working set, the
     // drops of one pass down a rack (#440). Omitted for an ordinary set. Zero
     // is a valid group, so the route must not drop it on a falsy check.
-    set_group: nonNegativeInt().optional(),
+    set_group: setGroupWriteField().optional(),
   })
   // `.strict()` before `.refine()`, not after: refine returns an effects
   // wrapper, and chaining strict onto that is at best ambiguous — the
@@ -298,6 +314,19 @@ export const WeightRoomSetCreateSchema = z
   .refine(body => body.template_slot_step_id === undefined || body.template_slot_id !== undefined, {
     message: 'template_slot_step_id requires template_slot_id — a step belongs to a slot.',
     path: ['template_slot_step_id'],
+  })
+  // A group is identified within a session. Two unrelated loose rows that
+  // happened to share a number on one day would otherwise read as one set.
+  .refine(body => body.set_group === undefined || body.workout_id !== undefined, {
+    message: 'set_group requires workout_id — a pass belongs to a session.',
+    path: ['set_group'],
+  })
+  // `to_failure` means the count was not recorded, and every reader takes it
+  // that way: the set renders as "to failure" with no number. A count sent
+  // alongside it would be added to totals and shown nowhere.
+  .refine(body => body.to_failure !== true || body.reps === null, {
+    message: 'to_failure means the rep count was not recorded — send reps: null with it.',
+    path: ['to_failure'],
   })
 
 /** Validated body of `POST /api/admin/weight-room/sets`. */
@@ -323,7 +352,7 @@ export const WeightRoomSetUpdateSchema = z
     exercise: exerciseWriteField(),
     reps: positiveInt().nullable(),
     to_failure: z.boolean(),
-    set_group: nonNegativeInt().nullable(),
+    set_group: setGroupWriteField().nullable(),
     logged_at: z.string().min(1),
     weight_lbs: z.number().nonnegative().nullable(),
     variant: z.union([z.string(), z.null()]).transform(v => {
@@ -334,6 +363,12 @@ export const WeightRoomSetUpdateSchema = z
   })
   .strict()
   .partial()
+  // Same rule as on create. Only what the patch itself says can be checked
+  // here; the route handles a count arriving on a row already marked.
+  .refine(patch => !(patch.to_failure === true && typeof patch.reps === 'number'), {
+    message: 'to_failure means the rep count was not recorded — send reps: null with it.',
+    path: ['to_failure'],
+  })
   .refine(patch => Object.values(patch).some(v => v !== undefined), {
     message:
       'At least one field (exercise, reps, to_failure, set_group, logged_at, weight_lbs, or variant) is required.',

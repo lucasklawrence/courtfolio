@@ -132,11 +132,25 @@ describe('PATCH /api/admin/weight-room/sets/[id]', () => {
 
   it('writes only the fields that were sent', async () => {
     requireAdminMock.mockResolvedValue({ ok: true, email: 'a@b.com' })
-    deleteMock.mockResolvedValueOnce({ data: { id: ID, reps: 8 }, error: null })
-    const res = await PATCH(patch({ reps: 8 }) as never, ctx(ID))
+    deleteMock.mockResolvedValueOnce({ data: { id: ID, weight_lbs: 20 }, error: null })
+    const res = await PATCH(patch({ weight_lbs: 20 }) as never, ctx(ID))
     expect(res.status).toBe(200)
-    expect(changes()).toEqual({ reps: 8 })
+    expect(changes()).toEqual({ weight_lbs: 20 })
     expect(supabaseChain.eq).toHaveBeenCalledWith('id', ID)
+  })
+
+  it('clears to_failure when a count is recorded, unless the patch sets it (#457)', async () => {
+    // A drop imported as "to failure, not counted" that gets a count must stop
+    // rendering as "to failure", or its reps are added to totals and shown nowhere.
+    requireAdminMock.mockResolvedValue({ ok: true, email: 'a@b.com' })
+    deleteMock.mockResolvedValue({ data: { id: ID }, error: null })
+    await PATCH(patch({ reps: 8 }) as never, ctx(ID))
+    expect(changes()).toEqual({ reps: 8, to_failure: false })
+
+    supabaseChain.update.mockClear()
+    const res = await PATCH(patch({ reps: 8, to_failure: true }) as never, ctx(ID))
+    expect(res.status).toBe(400)
+    expect(supabaseChain.update).not.toHaveBeenCalled()
   })
 
   it('clears a weight and a grip with null, and lowercases a grip', async () => {
@@ -173,6 +187,7 @@ describe('PATCH /api/admin/weight-room/sets/[id]', () => {
     requireAdminMock.mockResolvedValue({ ok: true, email: 'a@b.com' })
     expect((await PATCH(patch({ reps: 0 }) as never, ctx(ID))).status).toBe(400)
     expect((await PATCH(patch({ set_group: -1 }) as never, ctx(ID))).status).toBe(400)
+    expect((await PATCH(patch({ set_group: 40000 }) as never, ctx(ID))).status).toBe(400)
     expect(supabaseChain.update).not.toHaveBeenCalled()
   })
 
