@@ -136,6 +136,91 @@ describe('SetList', () => {
   })
 })
 
+describe('SetList — correcting a set (#522)', () => {
+  it('hides Edit when onEdit is not provided', () => {
+    render(
+      <SetList setsToday={[set()]} goalsByExercise={{ pushups: PUSHUPS }} onDelete={vi.fn()} />
+    )
+    expect(screen.queryByRole('button', { name: /^edit/i })).not.toBeInTheDocument()
+  })
+
+  it('opens a form on the row and sends only the changed field', async () => {
+    const onEdit = vi.fn().mockResolvedValue(undefined)
+    const target = set({ id: 'x', reps: 25, weight_lbs: 15 })
+    render(<SetList setsToday={[target]} goalsByExercise={{ pushups: PUSHUPS }} onEdit={onEdit} />)
+
+    await userEvent.click(screen.getByRole('button', { name: /edit set of 25 pushups/i }))
+    const form = screen.getByRole('form', { name: /edit set of 25 pushups/i })
+    expect(form).toBeInTheDocument()
+
+    const reps = screen.getByLabelText('reps')
+    await userEvent.clear(reps)
+    await userEvent.type(reps, '15')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(onEdit).toHaveBeenCalledWith(target, { reps: 15 })
+    expect(screen.queryByRole('form')).not.toBeInTheDocument()
+  })
+
+  it('edits the grip from the row', async () => {
+    const onEdit = vi.fn().mockResolvedValue(undefined)
+    const target = set({ id: 'x', variant: 'wide' })
+    render(<SetList setsToday={[target]} goalsByExercise={{ pushups: PUSHUPS }} onEdit={onEdit} />)
+
+    await userEvent.click(screen.getByRole('button', { name: /^edit set/i }))
+    const grip = screen.getByLabelText('grip')
+    expect(grip).toHaveValue('wide')
+    await userEvent.clear(grip)
+    await userEvent.type(grip, 'Diamond')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(onEdit).toHaveBeenCalledWith(target, { variant: 'diamond' })
+  })
+
+  it('keeps the form open and shows the error when the save is rejected', async () => {
+    const onEdit = vi.fn().mockRejectedValue(new Error('Save failed (500)'))
+    render(
+      <SetList
+        setsToday={[set({ id: 'x', reps: 10 })]}
+        goalsByExercise={{ pushups: PUSHUPS }}
+        onEdit={onEdit}
+      />
+    )
+    await userEvent.click(screen.getByRole('button', { name: /^edit set/i }))
+    const reps = screen.getByLabelText('reps')
+    await userEvent.clear(reps)
+    await userEvent.type(reps, '12')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Save failed (500)')
+    expect(screen.getByLabelText('reps')).toHaveValue(12)
+  })
+
+  it('opens one row at a time', async () => {
+    render(
+      <SetList
+        setsToday={[set({ id: 'a', reps: 5 }), set({ id: 'b', reps: 7 })]}
+        goalsByExercise={{ pushups: PUSHUPS }}
+        onEdit={vi.fn()}
+      />
+    )
+    await userEvent.click(screen.getByRole('button', { name: /edit set of 5 pushups/i }))
+    await userEvent.click(screen.getByRole('button', { name: /edit set of 7 pushups/i }))
+    expect(screen.getAllByRole('form')).toHaveLength(1)
+    expect(screen.getByLabelText('reps')).toHaveValue(7)
+  })
+
+  it('shows a set’s load beside its reps', () => {
+    render(
+      <SetList
+        setsToday={[set({ id: 'x', reps: 25, weight_lbs: 15 })]}
+        goalsByExercise={{ pushups: PUSHUPS }}
+      />
+    )
+    expect(screen.getByTestId('set-row-weight-x')).toHaveTextContent('× 15 lb')
+  })
+})
+
 describe('SetList — catalog labels (#384)', () => {
   const BENCH: ExerciseGoal = {
     exercise: 'barbell-bench-press',

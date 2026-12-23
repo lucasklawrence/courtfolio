@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import type { WeightRoomData } from '@/types/weight-room'
@@ -328,6 +328,100 @@ describe('LogDataIsland — stale response guard', () => {
     // disappears and the admin watches a set they just logged vanish.
     expect(screen.getByTestId('set-row-set-2')).toBeInTheDocument()
     expect(screen.getByTestId('set-row-set-1')).toBeInTheDocument()
+  })
+})
+
+/** The first PATCH to a set's item route, as `[url, body]`. */
+function setPatchCall(): [string, unknown] {
+  const call = fetchMock.mock.calls.find(
+    ([, init]) => (init as RequestInit | undefined)?.method === 'PATCH'
+  )
+  if (!call) throw new Error('no PATCH was issued')
+  return [call[0] as string, JSON.parse((call[1] as RequestInit).body as string)]
+}
+
+describe('LogDataIsland — correcting a set (#522)', () => {
+  it('PATCHes only the corrected field from the day list, then refetches', async () => {
+    const user = userEvent.setup()
+    render(<LogDataIsland />)
+    await selectDay(PAST_DAY)
+    const row = await screen.findByTestId('set-row-set-1')
+    expect(getWeightRoomDataMock).toHaveBeenCalledTimes(1)
+
+    await user.click(within(row).getByRole('button', { name: /^edit set of 30/i }))
+    const reps = within(row).getByLabelText('reps')
+    await user.clear(reps)
+    await user.type(reps, '20')
+    await user.click(within(row).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(getWeightRoomDataMock).toHaveBeenCalledTimes(2))
+    expect(setPatchCall()).toEqual(['/api/admin/weight-room/sets/set-1', { reps: 20 }])
+    // Never the delete-and-relog this replaces.
+    expect(
+      fetchMock.mock.calls.some(([, init]) =>
+        ['POST', 'DELETE'].includes((init as RequestInit | undefined)?.method ?? '')
+      )
+    ).toBe(false)
+  })
+
+  it('shows the API’s message and keeps the form open when the PATCH fails', async () => {
+    const user = userEvent.setup()
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) =>
+      init?.method === 'PATCH'
+        ? { ok: false, status: 409, json: async () => ({ error: 'edit rejected by the API' }) }
+        : { ok: true, json: async () => null }
+    )
+    render(<LogDataIsland />)
+    await selectDay(PAST_DAY)
+    const row = await screen.findByTestId('set-row-set-1')
+
+    await user.click(within(row).getByRole('button', { name: /^edit set/i }))
+    const reps = within(row).getByLabelText('reps')
+    await user.clear(reps)
+    await user.type(reps, '20')
+    await user.click(within(row).getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/edit rejected by the API/i)
+    expect(within(row).getByLabelText('reps')).toHaveValue(20)
+    expect(getWeightRoomDataMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('corrects a set from the live workout panel, and removes one from its form', async () => {
+    const user = userEvent.setup()
+    const WORKOUT_ID = 'workout-1'
+    fetchMock.mockImplementation(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url === '/api/admin/weight-room/workouts?open=true'
+          ? { id: WORKOUT_ID, started_at: `${PAST_DAY}T19:00:00Z`, location: 'gym' }
+          : {},
+    }))
+    const data = fixture()
+    data.sets = [
+      {
+        id: 'live-1',
+        logged_at: `${PAST_DAY}T19:05:00Z`,
+        exercise: 'pullups',
+        reps: 5,
+        weight_lbs: 25,
+        workout_id: WORKOUT_ID,
+        position: 0,
+      },
+    ]
+    getWeightRoomDataMock.mockResolvedValue(data)
+    render(<LogDataIsland />)
+
+    const live = await screen.findByRole('region', { name: 'Live workout' })
+    await user.click(await within(live).findByRole('button', { name: /^edit pullups set$/i }))
+    const weight = within(live).getByLabelText('lb')
+    expect(weight).toHaveValue(25)
+    await user.clear(weight)
+    await user.type(weight, '15')
+    await user.click(within(live).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(getWeightRoomDataMock).toHaveBeenCalledTimes(2))
+    expect(setPatchCall()).toEqual(['/api/admin/weight-room/sets/live-1', { weight_lbs: 15 }])
+    await waitFor(() => expect(within(live).queryByRole('form')).not.toBeInTheDocument())
   })
 })
 

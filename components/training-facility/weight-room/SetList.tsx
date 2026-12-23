@@ -4,7 +4,11 @@ import { useState, type JSX } from 'react'
 
 import type { ExerciseGoal, StrengthSet } from '@/types/weight-room'
 import { slugLabel, type ExerciseLabels } from '@/lib/training-facility/exercise-labels'
+import type { SetPatch } from '@/lib/training-facility/set-edit'
 import { countedReps, repsLabel } from '@/lib/training-facility/set-reps'
+
+import { GRIP_OPTIONS } from './QuickLog'
+import { SetEditForm } from './SetEditForm'
 
 /** Props for {@link SetList}. */
 export interface SetListProps {
@@ -37,8 +41,15 @@ export interface SetListProps {
    */
   onDelete?: (set: StrengthSet) => Promise<void>
   /**
-   * `false` while a parent action is in flight. Disables every delete
-   * button so a row can't be dropped twice.
+   * Per-row correction handler: receives the set and only the fields that
+   * changed. Omit to hide the Edit control. Resolves close the row's form;
+   * rejects surface as the list's inline error and leave the form open with
+   * what was typed.
+   */
+  onEdit?: (set: StrengthSet, patch: SetPatch) => Promise<void>
+  /**
+   * `true` while a parent action is in flight. Disables every edit and
+   * delete control so a row can't be written twice.
    */
   busy?: boolean
   /**
@@ -50,8 +61,8 @@ export interface SetListProps {
 }
 
 /**
- * Today's logged sets as a timestamped list, with per-row delete for
- * admin viewers (#80). Mirrors the cardio session log's row layout:
+ * Today's logged sets as a timestamped list, with per-row edit (#522) and
+ * delete (#80) for admin viewers. Mirrors the cardio session log's row layout:
  * mono timestamps, exercise lane color, rep count tabularly aligned.
  *
  * Running per-exercise total renders inline at the top of each
@@ -66,11 +77,15 @@ export function SetList({
   goalsByExercise,
   labels,
   onDelete,
+  onEdit,
   busy = false,
   dayLabel = 'Today',
 }: SetListProps): JSX.Element {
   const [error, setError] = useState<string | null>(null)
   const [pendingId, setPendingId] = useState<string | null>(null)
+  // One row at a time: a second open form on a phone pushes the first off
+  // screen with its unsaved values still in it.
+  const [editingId, setEditingId] = useState<string | null>(null)
 
   const isToday = dayLabel === 'Today'
   const sectionLabel = isToday ? 'Today’s sets' : `Sets logged on ${dayLabel}`
@@ -83,6 +98,22 @@ export function SetList({
       await onDelete(set)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Couldn’t delete that set.')
+    } finally {
+      setPendingId(null)
+    }
+  }
+
+  /** Resolves `true` only when the parent confirmed the write. */
+  async function handleEdit(set: StrengthSet, patch: SetPatch): Promise<boolean> {
+    if (!onEdit) return false
+    setError(null)
+    setPendingId(set.id)
+    try {
+      await onEdit(set, patch)
+      return true
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Couldn’t save that change.')
+      return false
     } finally {
       setPendingId(null)
     }
@@ -168,48 +199,88 @@ export function SetList({
           const goal = goalsByExercise[s.exercise]
           const color = goal?.color ?? '#fbbf24'
           const isPending = pendingId === s.id
+          const name = slugLabel(s.exercise, goal, labels)
+          const isEditing = editingId === s.id && onEdit !== undefined
           return (
             <li
               key={s.id}
               data-testid={`set-row-${s.id}`}
-              className="flex items-center gap-3 px-4 py-3"
+              className="px-4 py-3"
               style={{ opacity: isPending ? 0.5 : 1 }}
             >
-              <span
-                aria-hidden="true"
-                className="h-2 w-2 shrink-0 rounded-full"
-                style={{ backgroundColor: color }}
-              />
-              <span
-                className="min-w-[80px] font-mono text-sm font-semibold uppercase tracking-[0.18em]"
-                style={{ color }}
-              >
-                {slugLabel(s.exercise, goalsByExercise[s.exercise], labels)}
-              </span>
-              <span className="font-mono text-base font-semibold tabular-nums text-white">
-                {repsLabel(s)}
-              </span>
-              {s.variant ? (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <span
-                  data-testid={`set-row-variant-${s.id}`}
-                  className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.16em] text-white/60"
+                  aria-hidden="true"
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: color }}
+                />
+                <span
+                  className="min-w-[80px] font-mono text-sm font-semibold uppercase tracking-[0.18em]"
+                  style={{ color }}
                 >
-                  {s.variant}
+                  {name}
                 </span>
-              ) : null}
-              <span className="ml-auto font-mono text-[11px] tabular-nums text-white/55">
-                {formatTimeOfDay(s.logged_at)}
-              </span>
-              {onDelete ? (
-                <button
-                  type="button"
-                  aria-label={`Delete set of ${repsLabel(s)} ${slugLabel(s.exercise, goalsByExercise[s.exercise], labels)}`}
-                  disabled={busy || isPending}
-                  onClick={() => void handleDelete(s)}
-                  className="rounded-full border border-rose-300/25 bg-rose-300/5 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.22em] text-rose-200 transition hover:bg-rose-300/15 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Delete
-                </button>
+                <span className="font-mono text-base font-semibold tabular-nums text-white">
+                  {repsLabel(s)}
+                  {s.weight_lbs !== undefined ? (
+                    <span
+                      data-testid={`set-row-weight-${s.id}`}
+                      className="text-sm font-normal text-white/60"
+                    >
+                      {' '}
+                      × {s.weight_lbs} lb
+                    </span>
+                  ) : null}
+                </span>
+                {s.variant ? (
+                  <span
+                    data-testid={`set-row-variant-${s.id}`}
+                    className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.16em] text-white/60"
+                  >
+                    {s.variant}
+                  </span>
+                ) : null}
+                <span className="ml-auto flex items-center gap-2">
+                  <span className="font-mono text-[11px] tabular-nums text-white/55">
+                    {formatTimeOfDay(s.logged_at)}
+                  </span>
+                  {onEdit ? (
+                    <button
+                      type="button"
+                      aria-label={`Edit set of ${repsLabel(s)} ${name}`}
+                      aria-expanded={isEditing}
+                      disabled={busy || isPending}
+                      onClick={() => setEditingId(isEditing ? null : s.id)}
+                      className="rounded-full border border-white/20 bg-white/5 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.22em] text-white/80 transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Edit
+                    </button>
+                  ) : null}
+                  {onDelete ? (
+                    <button
+                      type="button"
+                      aria-label={`Delete set of ${repsLabel(s)} ${name}`}
+                      disabled={busy || isPending}
+                      onClick={() => void handleDelete(s)}
+                      className="rounded-full border border-rose-300/25 bg-rose-300/5 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.22em] text-rose-200 transition hover:bg-rose-300/15 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Delete
+                    </button>
+                  ) : null}
+                </span>
+              </div>
+              {isEditing ? (
+                <div className="mt-3">
+                  <SetEditForm
+                    set={s}
+                    label={`Edit set of ${repsLabel(s)} ${name}`}
+                    showVariant
+                    variantOptions={GRIP_OPTIONS[s.exercise.toLowerCase()]}
+                    disabled={busy || isPending}
+                    onSave={patch => handleEdit(s, patch)}
+                    onClose={() => setEditingId(null)}
+                  />
+                </div>
               ) : null}
             </li>
           )

@@ -50,7 +50,7 @@ async function rows(table: string): Promise<FakeRow[]> {
   return (await fakeState())[table] ?? []
 }
 
-test('logs a set with one tap, then deletes it', async ({ page }) => {
+test('logs a set with one tap, corrects it, then deletes it', async ({ page }) => {
   await openLog(page)
 
   await page.getByTestId('quick-log-pullups-5').tap()
@@ -65,9 +65,36 @@ test('logs a set with one tap, then deletes it', async ({ page }) => {
   await expect(row).toBeVisible()
   await expect(row).toContainText('5')
 
+  // Correct the reps and tag a grip (#522). The row is edited in place: same
+  // id and timestamp, which delete-and-relog would not keep.
+  await row.getByRole('button', { name: /^Edit set of 5/ }).tap()
+  const form = row.getByRole('form', { name: /^Edit set of 5/ })
+  await expect(form).toBeVisible()
+  // The form has to fit the phone: every field and both buttons tappable
+  // without scrolling sideways.
+  for (const control of [form.getByLabel('reps'), form.getByRole('button', { name: 'Cancel' })]) {
+    const box = await control.boundingBox()
+    expect(box, 'the edit form control should be laid out').not.toBeNull()
+    expect(box!.x).toBeGreaterThanOrEqual(0)
+    expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+  }
+  await form.getByLabel('reps').fill('8')
+  await form.getByLabel('grip').fill('wide')
+  await form.getByRole('button', { name: 'Save' }).tap()
+
+  await expect(form).toHaveCount(0)
+  await expect
+    .poll(async () => (await rows('weight_room_sets')).find(s => s.id === logged.id))
+    .toMatchObject({ reps: 8, variant: 'wide', logged_at: logged.logged_at, weight_lbs: null })
+  await expect(row).toContainText('8')
+  await expect(row).toContainText('wide')
+  await expect(page.getByTestId('set-list-total-pullups')).toContainText('8')
+  // Corrected, not replaced: still the one logged set plus the seeded one.
+  expect(await rows('weight_room_sets')).toHaveLength(2)
+
   // Delete asks for confirmation; WebKit needs the dialog accepted explicitly.
   page.once('dialog', dialog => void dialog.accept())
-  await row.getByRole('button', { name: /^Delete set of 5/ }).tap()
+  await row.getByRole('button', { name: /^Delete set of 8/ }).tap()
 
   await expect(row).toHaveCount(0)
   // Polled: a list that drops the row before the DELETE lands would otherwise
@@ -79,7 +106,9 @@ test('logs a set with one tap, then deletes it', async ({ page }) => {
   await expect.poll(async () => (await rows('weight_room_sets')).length).toBe(1)
 })
 
-test('starts a workout from a template, logs into it, and ends it', async ({ page }) => {
+test('starts a workout from a template, logs into it, corrects a set, and ends it', async ({
+  page,
+}) => {
   await openLog(page)
 
   const start = page.getByRole('region', { name: 'Start a workout' })
@@ -114,6 +143,30 @@ test('starts a workout from a template, logs into it, and ends it', async ({ pag
     reps: 5,
     template_slot_id: PULLUP_SLOT_ID,
   })
+  await expect(live).toContainText('1 set')
+
+  // Correct that set from its chip (#522): wrong reps, and it was weighted.
+  await slot.getByRole('button', { name: 'Edit set 1' }).tap()
+  const form = slot.getByRole('form', { name: 'Edit set 1' })
+  await expect(form).toBeVisible()
+  await form.getByLabel('reps').fill('6')
+  await form.getByLabel('lb').fill('10')
+  await form.getByRole('button', { name: 'Save' }).tap()
+
+  await expect(form).toHaveCount(0)
+  await expect
+    .poll(async () => (await rows('weight_room_sets')).find(s => s.id === inWorkout.id))
+    .toMatchObject({
+      reps: 6,
+      weight_lbs: 10,
+      // Where the set was performed is not part of a correction.
+      workout_id: workout.id,
+      position: inWorkout.position,
+      template_slot_id: PULLUP_SLOT_ID,
+      logged_at: inWorkout.logged_at,
+    })
+  await expect(slot.getByRole('button', { name: 'Edit set 1' })).toHaveText('6×10')
+  // Still one set in the session: edited in place, not removed and re-added.
   await expect(live).toContainText('1 set')
 
   await live.getByRole('button', { name: 'End' }).tap()
