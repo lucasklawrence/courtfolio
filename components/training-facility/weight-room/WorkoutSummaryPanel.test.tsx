@@ -151,6 +151,13 @@ describe('WorkoutSummaryPanel', () => {
     expect(screen.getByTestId('workout-extra-dips')).toHaveTextContent(/1 set · 12 reps/)
   })
 
+  it('counts an off-template rack run in passes, not drops', () => {
+    const dropRow = (id: string, group: number) =>
+      set({ id, exercise: 'dips', reps: null, to_failure: true, set_group: group })
+    renderPanel([dropRow('d1', 1), dropRow('d2', 1), dropRow('d3', 1), dropRow('d4', 2)])
+    expect(screen.getByTestId('workout-extra-dips')).toHaveTextContent(/2 sets · reps not recorded/)
+  })
+
   it('renders no adherence block for a freestyle session', () => {
     renderPanel([set({ id: 's1' })], null)
     expect(screen.queryByTestId('workout-adherence')).toBeNull()

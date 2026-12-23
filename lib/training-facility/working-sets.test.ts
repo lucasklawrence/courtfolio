@@ -4,7 +4,7 @@ import type { MonthlyFocus, StrengthSet } from '@/types/weight-room'
 
 import { dailyVolumeByExercise } from './focus-scoring'
 import { buildLogEras } from './log-eras'
-import { computeFocusAdherence } from './monthly-focus'
+import { computeFocusAdherence, summarizeFocusCampaigns } from './monthly-focus'
 import { variantBreakdown } from './strength-today'
 import { countWorkingSets, createWorkingSetTally } from './working-sets'
 
@@ -102,6 +102,21 @@ describe('aggregates count working sets, not drops (#457)', () => {
     expect(computeFocusAdherence(FOCUS, sets, NOW).daysHit).toBe(1)
   })
 
+  it('the campaign summary scores a sets focus in working sets, like the streak', () => {
+    const onePass = [drop('2021-03-01', 1), drop('2021-03-01', 1), drop('2021-03-01', 1)]
+    expect(summarizeFocusCampaigns([FOCUS], FOCUS.exercise, onePass, NOW)?.daysHit).toBe(0)
+    const three = [...rackRun('2021-03-01'), row('2021-03-01')]
+    expect(summarizeFocusCampaigns([FOCUS], FOCUS.exercise, three, NOW)?.daysHit).toBe(1)
+  })
+
+  it('the variant breakdown scopes sessionless groups by the Pacific day', () => {
+    // 23:30Z and 00:30Z the next UTC day are the same Pacific afternoon.
+    const loose = (at: string): StrengthSet =>
+      row('2021-03-01', { logged_at: at, reps: null, to_failure: true, set_group: 1 })
+    const slices = variantBreakdown([loose('2021-03-01T23:30:00Z'), loose('2021-03-02T00:30:00Z')])
+    expect(slices[0].sets).toBe(1)
+  })
+
   it('a reps-based focus is unchanged: uncounted drops add nothing', () => {
     const reps: MonthlyFocus = { ...FOCUS, target_kind: 'reps', daily_target: 10 }
     expect(computeFocusAdherence(reps, rackRun('2021-03-01'), NOW).daysHit).toBe(0)
@@ -124,5 +139,17 @@ describe('aggregates count working sets, not drops (#457)', () => {
     const eras = buildLogEras([...rackRun('2021-03-01'), ...rackRun('2023-03-01')])
     expect(eras?.then.sets).toBe(2)
     expect(eras?.now.sets).toBe(2)
+  })
+
+  it('counts a pass as loaded once, so the loaded share cannot pass 100%', () => {
+    const loaded = (day: string): StrengthSet[] => [
+      drop(day, 1, { weight_lbs: 35 }),
+      drop(day, 1, { weight_lbs: 30 }),
+      // One drop of the second pass recorded no load; the pass is still loaded.
+      drop(day, 2),
+      drop(day, 2, { weight_lbs: 25 }),
+    ]
+    const eras = buildLogEras([...loaded('2021-03-01'), ...loaded('2023-03-01')])
+    expect(eras?.now).toMatchObject({ sets: 2, loadedSets: 2 })
   })
 })

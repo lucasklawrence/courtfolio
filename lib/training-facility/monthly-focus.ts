@@ -507,13 +507,15 @@ export function summarizeFocusCampaigns(
   // a nested window covers belongs to the nested window alone, and a day
   // another exercise's window holds the lane belongs to neither.
   const volumeByDay = new Map<string, { reps: number; sets: number }>()
+  // Working sets, the unit the adherence streak beside this summary counts in.
+  const tally = createWorkingSetTally()
   for (const s of sets) {
     if (s.exercise !== exercise) continue
     const day = clock.safeDayKey(s.logged_at)
     if (day === '') continue
     const entry = volumeByDay.get(day) ?? { reps: 0, sets: 0 }
     entry.reps += countedReps(s)
-    entry.sets += 1
+    entry.sets += tally(s, day)
     volumeByDay.set(day, entry)
   }
   let daysHit = 0
