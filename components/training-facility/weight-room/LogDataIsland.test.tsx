@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import type { WeightRoomData } from '@/types/weight-room'
+import type { WeightRoomData, WorkoutTemplate } from '@/types/weight-room'
 
 import { LogDataIsland } from './LogDataIsland'
 
@@ -382,11 +382,11 @@ describe('LogDataIsland — correcting a set (#522)', () => {
     await user.click(within(row).getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/edit rejected by the API/i)
-    expect(within(row).getByLabelText('reps')).toHaveValue(20)
+    expect(within(row).getByLabelText('reps')).toHaveValue('20')
     expect(getWeightRoomDataMock).toHaveBeenCalledTimes(1)
   })
 
-  it('corrects a set from the live workout panel, and removes one from its form', async () => {
+  it('corrects an extra-work set from the live workout panel', async () => {
     const user = userEvent.setup()
     const WORKOUT_ID = 'workout-1'
     fetchMock.mockImplementation(async (url: string) => ({
@@ -414,7 +414,7 @@ describe('LogDataIsland — correcting a set (#522)', () => {
     const live = await screen.findByRole('region', { name: 'Live workout' })
     await user.click(await within(live).findByRole('button', { name: /^edit pullups set$/i }))
     const weight = within(live).getByLabelText('lb')
-    expect(weight).toHaveValue(25)
+    expect(weight).toHaveValue('25')
     await user.clear(weight)
     await user.type(weight, '15')
     await user.click(within(live).getByRole('button', { name: 'Save' }))
@@ -422,6 +422,71 @@ describe('LogDataIsland — correcting a set (#522)', () => {
     await waitFor(() => expect(getWeightRoomDataMock).toHaveBeenCalledTimes(2))
     expect(setPatchCall()).toEqual(['/api/admin/weight-room/sets/live-1', { weight_lbs: 15 }])
     await waitFor(() => expect(within(live).queryByRole('form')).not.toBeInTheDocument())
+  })
+  it('removes a slot set from its form in the live panel, not on the chip tap', async () => {
+    const user = userEvent.setup()
+    const WORKOUT_ID = 'workout-1'
+    const template: WorkoutTemplate = {
+      id: 'template-1',
+      name: 'Pull Day',
+      position: 0,
+      slots: [
+        {
+          id: 'slot-1',
+          position: 0,
+          exercise: 'pullups',
+          target_sets: 3,
+          steps: [],
+          alternates: [],
+        },
+      ],
+    }
+    fetchMock.mockImplementation(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url === '/api/admin/weight-room/workouts?open=true'
+          ? {
+              id: WORKOUT_ID,
+              started_at: `${PAST_DAY}T19:00:00Z`,
+              location: 'gym',
+              template_id: template.id,
+            }
+          : {},
+    }))
+    const data = fixture()
+    data.sets = [
+      {
+        id: 'slot-set-1',
+        logged_at: `${PAST_DAY}T19:05:00Z`,
+        exercise: 'pullups',
+        reps: 5,
+        workout_id: WORKOUT_ID,
+        position: 0,
+        template_slot_id: 'slot-1',
+      },
+    ]
+    getWeightRoomDataMock.mockResolvedValue(data)
+    render(<LogDataIsland templates={[template]} />)
+
+    const live = await screen.findByRole('region', { name: 'Live workout' })
+    await user.click(await within(live).findByRole('button', { name: 'Edit set 1' }))
+    // Opening the set must not have written anything.
+    expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method)).toBe(
+      false
+    )
+
+    await user.click(within(live).getByRole('button', { name: 'Remove' }))
+
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([url, init]) =>
+            url === '/api/admin/weight-room/sets/slot-set-1' &&
+            (init as RequestInit | undefined)?.method === 'DELETE'
+        )
+      ).toBe(true)
+    )
+    expect(within(live).queryByTestId('set-edit-form')).not.toBeInTheDocument()
   })
 })
 

@@ -193,7 +193,7 @@ describe('SetList — correcting a set (#522)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Save failed (500)')
-    expect(screen.getByLabelText('reps')).toHaveValue(12)
+    expect(screen.getByLabelText('reps')).toHaveValue('12')
   })
 
   it('opens one row at a time', async () => {
@@ -207,7 +207,7 @@ describe('SetList — correcting a set (#522)', () => {
     await userEvent.click(screen.getByRole('button', { name: /edit set of 5 pushups/i }))
     await userEvent.click(screen.getByRole('button', { name: /edit set of 7 pushups/i }))
     expect(screen.getAllByRole('form')).toHaveLength(1)
-    expect(screen.getByLabelText('reps')).toHaveValue(7)
+    expect(screen.getByLabelText('reps')).toHaveValue('7')
   })
 
   it('shows a set’s load beside its reps', () => {

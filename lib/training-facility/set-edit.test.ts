@@ -72,6 +72,16 @@ describe('buildSetPatch', () => {
     ).toEqual({ ok: true, patch: { variant: null } })
   })
 
+  it('does not send a stored mixed-case grip as a change', () => {
+    expect(
+      buildSetPatch(
+        { reps: 8, variant: 'Wide' },
+        { reps: '8', weight: '', variant: 'wide' },
+        { includeVariant: true }
+      )
+    ).toEqual({ ok: true, patch: null })
+  })
+
   it('never touches the grip when the form does not show it', () => {
     expect(buildSetPatch(WEIGHTED, { reps: '9', weight: '25', variant: '' })).toEqual({
       ok: true,

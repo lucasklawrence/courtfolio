@@ -25,8 +25,8 @@ function renderForm(overrides: Partial<SetEditFormProps> = {}): {
 describe('SetEditForm', () => {
   it('opens with the set’s current values', () => {
     renderForm({ set: { reps: 8, weight_lbs: 25, variant: 'wide' }, showVariant: true })
-    expect(screen.getByLabelText('reps')).toHaveValue(8)
-    expect(screen.getByLabelText('lb')).toHaveValue(25)
+    expect(screen.getByLabelText('reps')).toHaveValue('8')
+    expect(screen.getByLabelText('lb')).toHaveValue('25')
     expect(screen.getByLabelText('grip')).toHaveValue('wide')
   })
 
@@ -51,7 +51,7 @@ describe('SetEditForm', () => {
 
     expect(onSave).toHaveBeenCalledWith({ weight_lbs: 20 })
     expect(onClose).not.toHaveBeenCalled()
-    expect(screen.getByLabelText('lb')).toHaveValue(20)
+    expect(screen.getByLabelText('lb')).toHaveValue('20')
   })
 
   it('clears the weight when the field is emptied', async () => {
@@ -76,6 +76,35 @@ describe('SetEditForm', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/enter the reps/i)
     expect(onSave).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('rejects a mistyped weight instead of reading it as cleared', async () => {
+    const { onSave, onClose } = renderForm()
+    const weight = screen.getByLabelText('lb')
+    await userEvent.clear(weight)
+    await userEvent.type(weight, '27..5')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/weight must be/i)
+    expect(screen.getByLabelText('lb')).toHaveValue('27..5')
+    expect(onSave).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('diffs against the set as it was when the form opened', async () => {
+    const onSave = vi.fn<SetEditFormProps['onSave']>().mockResolvedValue(true)
+    const props = { label: 'Edit set', onSave, onClose: vi.fn() }
+    const { rerender } = render(<SetEditForm set={{ reps: 5, weight_lbs: 25 }} {...props} />)
+    // The same set is corrected elsewhere while this form is open.
+    rerender(<SetEditForm set={{ reps: 8, weight_lbs: 25 }} {...props} />)
+
+    const weight = screen.getByLabelText('lb')
+    await userEvent.clear(weight)
+    await userEvent.type(weight, '30')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Only what was typed here: the reps field still shows 5 but is not sent.
+    expect(onSave).toHaveBeenCalledWith({ weight_lbs: 30 })
   })
 
   it('submits from the keyboard', async () => {

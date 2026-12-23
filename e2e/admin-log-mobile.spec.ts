@@ -68,8 +68,12 @@ test('logs a set with one tap, corrects it, then deletes it', async ({ page }) =
   // Correct the reps and tag a grip (#522). The row is edited in place: same
   // id and timestamp, which delete-and-relog would not keep.
   await row.getByRole('button', { name: /^Edit set of 5/ }).tap()
-  const form = row.getByRole('form', { name: /^Edit set of 5/ })
+  // By test id, not by name: the form is named after the set's reps, so a
+  // name-based locator would stop matching once the edit lands whether or not
+  // the form actually closed.
+  const form = row.getByTestId('set-edit-form')
   await expect(form).toBeVisible()
+  await expect(form).toHaveAccessibleName(/^Edit set of 5/)
   // The form has to fit the phone: every field and both buttons tappable
   // without scrolling sideways.
   for (const control of [form.getByLabel('reps'), form.getByRole('button', { name: 'Cancel' })]) {
@@ -147,7 +151,7 @@ test('starts a workout from a template, logs into it, corrects a set, and ends i
 
   // Correct that set from its chip (#522): wrong reps, and it was weighted.
   await slot.getByRole('button', { name: 'Edit set 1' }).tap()
-  const form = slot.getByRole('form', { name: 'Edit set 1' })
+  const form = slot.getByTestId('set-edit-form')
   await expect(form).toBeVisible()
   await form.getByLabel('reps').fill('6')
   await form.getByLabel('lb').fill('10')

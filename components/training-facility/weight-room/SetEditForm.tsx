@@ -53,7 +53,8 @@ const FIELD_NAME = 'font-mono uppercase tracking-[0.14em]'
  * {@link buildSetPatch}); the caller owns the request, so each surface keeps
  * its own busy flag, refetch and error line.
  *
- * A save with nothing changed closes without a request. Blank weight means
+ * Changes are measured against the set as it was when the form opened. A save
+ * with nothing changed closes without a request. Blank weight means
  * bodyweight and blank grip means untagged, and both are sent as clears only
  * when the set had a value to clear.
  */
@@ -68,6 +69,11 @@ export function SetEditForm({
   onRemove,
 }: SetEditFormProps): JSX.Element {
   const listId = useId()
+  // The set as it was when the form opened. The draft is diffed against this,
+  // not the live prop: the same set can be corrected from another surface while
+  // this form is open, and diffing a stale field against the fresh value would
+  // send the stale one back as if it had been typed.
+  const [opened] = useState<EditableSet>(() => set)
   const [draft, setDraft] = useState<SetEditDraft>(() => draftFromSet(set))
   const [error, setError] = useState<string | null>(null)
 
@@ -78,7 +84,7 @@ export function SetEditForm({
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>): Promise<void> {
     e.preventDefault()
-    const result = buildSetPatch(set, draft, { includeVariant: showVariant })
+    const result = buildSetPatch(opened, draft, { includeVariant: showVariant })
     if (!result.ok) {
       setError(result.error)
       return
@@ -101,10 +107,12 @@ export function SetEditForm({
       <label className={FIELD_LABEL}>
         <span className={FIELD_NAME}>reps</span>
         <input
-          type="number"
+          // Text, not `type="number"`: a number input reports '' for anything
+          // it can't parse, which would make a mistyped value look like a
+          // cleared field. `inputMode` still brings up the number pad.
+          type="text"
           inputMode="numeric"
-          min={1}
-          step={1}
+          pattern="[0-9]*"
           value={draft.reps}
           onChange={e => change('reps', e.target.value)}
           disabled={disabled}
@@ -115,10 +123,8 @@ export function SetEditForm({
       <label className={FIELD_LABEL}>
         <span className={FIELD_NAME}>lb</span>
         <input
-          type="number"
+          type="text"
           inputMode="decimal"
-          min={0}
-          step="any"
           value={draft.weight}
           onChange={e => change('weight', e.target.value)}
           disabled={disabled}

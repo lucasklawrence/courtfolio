@@ -98,12 +98,12 @@ export function buildSetPatch(
   }
 
   if (options.includeVariant === true) {
-    // Lowercased here as well as by the route, so an unchanged grip typed in a
-    // different case isn't sent as a change.
+    // Both sides lowercased, as the route does on write, so a grip that differs
+    // only in case isn't sent as a change.
     const variant = draft.variant.trim().toLowerCase()
     if (variant === '') {
       if (set.variant !== undefined) patch.variant = null
-    } else if (variant !== set.variant) {
+    } else if (variant !== set.variant?.toLowerCase()) {
       patch.variant = variant
     }
   }
