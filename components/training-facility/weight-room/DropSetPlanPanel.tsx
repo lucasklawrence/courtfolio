@@ -37,9 +37,9 @@ function passText(pass: PerformedPass): string {
 /** How a session's heaviest load sat against the heaviest planned one. */
 function gapText(run: DropSetRun): string | null {
   if (run.topLoadGap === null) return null
-  if (run.topLoadGap === 0) return 'started at plan'
+  if (run.topLoadGap === 0) return 'top load at plan'
   const pounds = `${Math.abs(run.topLoadGap)} lb`
-  return run.topLoadGap < 0 ? `started ${pounds} under plan` : `started ${pounds} over plan`
+  return run.topLoadGap < 0 ? `top load ${pounds} under plan` : `top load ${pounds} over plan`
 }
 
 /**

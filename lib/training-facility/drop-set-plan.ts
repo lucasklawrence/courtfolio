@@ -68,11 +68,16 @@ export interface DropSetRun {
   loadedDrops: number
   /** How many drops recorded no load at all. */
   unloadedDrops: number
-  /** Heaviest load picked up in the session, or `null` when no drop recorded one. */
+  /**
+   * Heaviest load picked up in the session, or `null` when no drop recorded
+   * one. The heaviest, not the first: the first drop is sometimes the one whose
+   * load went unrecorded.
+   */
   topLoad: number | null
   /**
-   * {@link topLoad} minus the heaviest planned load: negative when the session
-   * started lighter than planned. `null` when either side is unknown.
+   * {@link topLoad} minus the heaviest planned load: negative when nothing as
+   * heavy as the plan's top rung was picked up. `null` when either side is
+   * unknown.
    */
   topLoadGap: number | null
 }
@@ -134,7 +139,14 @@ function compareRows(a: StrengthSet, b: StrengthSet): number {
  *
  * Rows that carry a `set_group` are grouped by it. Rows without one were logged
  * step by step through the app, so a new pass starts whenever the step position
- * stops climbing. A row with neither joins the pass in progress.
+ * stops climbing.
+ *
+ * A row can lose its step: saving a template's steps replaces them, and the
+ * link on every set logged against the old ones is nulled. For such a row the
+ * only evidence left is the load, so a new pass starts where the load goes back
+ * up, since a drop set only descends. That is an inference, and it is the one
+ * place this module makes one. A row with no step and no load joins the pass in
+ * progress.
  */
 function splitPasses(
   rows: readonly StrengthSet[],
@@ -144,12 +156,15 @@ function splitPasses(
   const byGroup = new Map<number, PerformedPass>()
   let open: PerformedPass | null = null
   let lastPosition = -1
+  let lastLoad: number | null = null
 
   for (const row of [...rows].sort(compareRows)) {
     const drop: PerformedDrop = {
       setId: row.id,
       weightLbs: row.weight_lbs ?? null,
-      reps: row.reps,
+      // A to-failure row from before reps were nullable stored a placeholder 1.
+      // It is not a count, so it is not carried as one.
+      reps: row.to_failure === true ? null : row.reps,
     }
     if (row.set_group !== undefined) {
       const pass = byGroup.get(row.set_group)
@@ -165,13 +180,18 @@ function splitPasses(
       row.template_slot_step_id === undefined
         ? undefined
         : stepPosition.get(row.template_slot_step_id)
-    if (open === null || (position !== undefined && position <= lastPosition)) {
+    const restarts =
+      position !== undefined
+        ? position <= lastPosition
+        : drop.weightLbs !== null && lastLoad !== null && drop.weightLbs > lastLoad
+    if (open === null || restarts) {
       open = { drops: [] }
       passes.push(open)
       lastPosition = -1
     }
     open.drops.push(drop)
     if (position !== undefined) lastPosition = position
+    if (drop.weightLbs !== null) lastLoad = drop.weightLbs
   }
   return passes
 }
@@ -235,7 +255,11 @@ export function buildDropSetComparisons(
       const frozen: PrescribedSlot | undefined = workout.prescription?.slots.find(
         prescribed => prescribed.id === slot.id
       )
-      const sessionPlan = frozen === undefined ? planned : plannedLoads(frozen.steps)
+      // A snapshot taken before steps were captured has the slot and no rack.
+      // That is not a plan to compare with, so it falls back to today's.
+      const frozenPlan = plannedLoads(frozen?.steps)
+      const isPlanFromSnapshot = frozenPlan.length > 0
+      const sessionPlan = isPlanFromSnapshot ? frozenPlan : planned
       const passes = splitPasses(rows, stepPosition)
       const loads = passes.flatMap(pass =>
         pass.drops.flatMap(drop => (drop.weightLbs === null ? [] : [drop.weightLbs]))
@@ -245,7 +269,7 @@ export function buildDropSetComparisons(
         workoutId: workout.id,
         dayKey,
         planned: sessionPlan,
-        isPlanFromSnapshot: frozen !== undefined,
+        isPlanFromSnapshot,
         passes,
         loadedDrops: loads.length,
         unloadedDrops: rows.length - loads.length,

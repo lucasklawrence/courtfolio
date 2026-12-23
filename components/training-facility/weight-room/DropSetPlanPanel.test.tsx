@@ -71,7 +71,7 @@ describe('DropSetPlanPanel', () => {
     expect(row).toHaveTextContent('pass 1')
     expect(row).toHaveTextContent('35 → 20')
     expect(row).toHaveTextContent('pass 2')
-    expect(row).toHaveTextContent('started 5 lb under plan')
+    expect(row).toHaveTextContent('top load 5 lb under plan')
     expect(within(row).getByRole('link', { name: 'Mar 1, 2021' })).toHaveAttribute(
       'href',
       '/workouts/w1'
@@ -125,7 +125,7 @@ describe('DropSetPlanPanel', () => {
     const row = screen.getByTestId('drop-set-run-w1')
     expect(row).toHaveTextContent('40 × 8 → 35')
     expect(row).not.toHaveTextContent('× 0')
-    expect(row).toHaveTextContent('started at plan')
+    expect(row).toHaveTextContent('top load at plan')
     expect(row).toHaveTextContent(/^Mar 1, 2021/)
   })
 

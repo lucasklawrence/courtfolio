@@ -232,6 +232,60 @@ describe('buildDropSetComparisons', () => {
     expect(comparison.runs[0]).toMatchObject({ topLoad: 40, topLoadGap: 0 })
   })
 
+  it('splits rows that lost their step where the load goes back up', () => {
+    // Saving a template's steps replaces them and nulls the link on old sets.
+    const orphan = (index: number, weight: number): StrengthSet => ({
+      id: `orphan-${index}`,
+      logged_at: `2021-03-01T19:${String(10 + index).padStart(2, '0')}:00Z`,
+      exercise: 'dumbbell-curl',
+      reps: 8,
+      weight_lbs: weight,
+      workout_id: 'w1',
+      position: index,
+      template_slot_id: RACK_SLOT,
+    })
+    const sets = [35, 30, 25, 20, 35, 30].map((weight, index) => orphan(index, weight))
+    const [comparison] = buildDropSetComparisons(TEMPLATE, [workout('w1', '2021-03-01')], sets)
+    expect(loads(comparison)).toEqual([
+      [35, 30, 25, 20],
+      [35, 30],
+    ])
+  })
+
+  it('does not carry the placeholder count of an old to-failure row', () => {
+    const [comparison] = buildDropSetComparisons(
+      TEMPLATE,
+      [workout('w1', '2021-03-01')],
+      [drop('w1', 1, 35, { reps: 1, to_failure: true })]
+    )
+    expect(comparison.runs[0].passes[0].drops[0].reps).toBeNull()
+  })
+
+  it('falls back to today’s plan when the frozen slot has no rack', () => {
+    const frozen = workout('w1', '2021-03-01', {
+      prescription: {
+        template_id: TEMPLATE.id,
+        name: 'Pull Day',
+        slots: [{ id: RACK_SLOT, position: 1, exercise: 'dumbbell-curl', target_sets: 2 }],
+      },
+    })
+    const [comparison] = buildDropSetComparisons(TEMPLATE, [frozen], [drop('w1', 1, 35)])
+    expect(comparison.runs[0]).toMatchObject({
+      planned: [40, 35, 30, 25],
+      isPlanFromSnapshot: false,
+      topLoadGap: -5,
+    })
+  })
+
+  it('measures the gap from the heaviest load, since the first may be unrecorded', () => {
+    const [comparison] = buildDropSetComparisons(
+      TEMPLATE,
+      [workout('w1', '2021-03-01')],
+      [drop('w1', 1, null), drop('w1', 1, 30), drop('w1', 1, 25)]
+    )
+    expect(comparison.runs[0]).toMatchObject({ topLoad: 30, topLoadGap: -10 })
+  })
+
   it('compares against the session’s frozen plan when it has one', () => {
     const frozen = workout('w1', '2021-03-01', {
       prescription: {

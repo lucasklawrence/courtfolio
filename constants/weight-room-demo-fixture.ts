@@ -471,7 +471,7 @@ export function buildWorkoutDemoData(now: Date = new Date()): WorkoutDemoData {
   const evening = (daysAgo: number): Date => new Date(pacificIsoDaysAgo(now, daysAgo, 18))
 
   const previous = buildDemoWorkout('demo-workout-1', evening(9), 58, DEMO_PREVIOUS_SETS)
-  const latest = buildDemoWorkout('demo-workout-2', evening(2), 52, DEMO_LATEST_SETS)
+  const latest = buildDemoWorkout('demo-workout-2', evening(2), 56, DEMO_LATEST_SETS)
 
   const imported: WeightRoomWorkout[] = DEMO_IMPORTED.map(
     ([daysAgo, durationMinutes, avgHr, maxHr], index) => {
