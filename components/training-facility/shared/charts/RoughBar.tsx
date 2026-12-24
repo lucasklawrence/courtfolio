@@ -75,7 +75,15 @@ export function RoughBar<T>({
   const xScale = scaleBand<string>().domain(categories).range([0, innerW]).padding(padding)
 
   const yMax = Math.max(0, ...data.map(y))
-  const yScale = scaleLinear().domain([0, yMax]).nice().range([innerH, 0])
+  // With nothing above zero the domain would be [0, 0], which d3 maps to the
+  // middle of the range, so every zero bar would draw at half height. Any
+  // positive top puts zero back on the baseline. That top is a placeholder, so
+  // zero is the only value the axis names.
+  const hasVolume = yMax > 0
+  const yScale = scaleLinear()
+    .domain([0, hasVolume ? yMax : 1])
+    .nice()
+    .range([innerH, 0])
 
   const gen = getGenerator()
 
@@ -85,7 +93,8 @@ export function RoughBar<T>({
     return [{ value: label, offset: (xScale(c) ?? 0) + xScale.bandwidth() / 2 }]
   })
 
-  const yTicks: AxisTick[] = yScale.ticks(yTickCount).map(tick => ({
+  const yTickValues = hasVolume ? yScale.ticks(yTickCount) : [0]
+  const yTicks: AxisTick[] = yTickValues.map(tick => ({
     value: yTickFormat ? yTickFormat(tick) : String(tick),
     offset: yScale(tick),
   }))

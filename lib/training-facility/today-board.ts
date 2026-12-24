@@ -4,6 +4,7 @@ import { exerciseLabel } from './exercise-labels'
 import {
   type VolumeUnit,
   dailyVolumeByExercise,
+  goalColorOnDay,
   goalDayTargetResolver,
   volumeIn,
 } from './focus-scoring'
@@ -15,7 +16,7 @@ import { PACIFIC_CLOCK } from './clock'
 
 /** One goal's standing on the public Today board. */
 export interface TodayBoardRow {
-  /** The goal, with `daily_target` already resolved to the target live today, in {@link unit}. */
+  /** The goal, with `daily_target` (in {@link unit}) and `color` already resolved to today's. */
   goal: ExerciseGoal
   /** Display name to draw; `goal.exercise` stays the identity for keys and test ids. */
   label: string
@@ -68,7 +69,11 @@ export function buildTodayBoard(
     const days = volumeByExercise.get(goal.exercise) ?? new Map()
     return [
       {
-        goal: { ...goal, daily_target: today.target },
+        goal: {
+          ...goal,
+          daily_target: today.target,
+          color: goalColorOnDay(goal, focuses, dayKey),
+        },
         label: exerciseLabel(goal),
         total: volumeIn(days.get(dayKey), today.unit),
         unit: today.unit,

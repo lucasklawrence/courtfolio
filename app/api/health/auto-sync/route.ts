@@ -18,6 +18,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { ZodError } from 'zod'
 
 import { validateApiKey } from '@/lib/api/validate-api-key'
+import { fetchAllRows } from '@/lib/data/paged-read'
 import {
   CARDIO_METRIC_TABLES,
   CardioSyncBatchSchema,
@@ -93,16 +94,25 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   // Body mass is multi-source: the log-weight skill writes manual morning
   // weigh-ins (`source='manual'`), which always win over an Apple Health scale
   // reading. Fetch the manual dates once (only when this batch actually carries
-  // body mass) so those days can be skipped below and never overwritten.
+  // body mass) so those days can be skipped below and never overwritten. Paged,
+  // because a date lost to PostgREST's row cap would be overwritten.
   const manualBodyMassDates = new Set<string>()
   const hasBodyMass = batch.data.some(
     entry => entry.body_mass_lbs !== null && entry.body_mass_lbs !== undefined
   )
   if (hasBodyMass) {
-    const { data: manualRows, error: manualErr } = await supabase
-      .from('cardio_body_mass_trend')
-      .select('date')
-      .eq('source', 'manual')
+    const { data: manualRows, error: manualErr } = await fetchAllRows(
+      () =>
+        supabase
+          .from('cardio_body_mass_trend')
+          .select('date')
+          .eq('source', 'manual')
+          .order('date', { ascending: true }),
+      'cardio_body_mass_trend'
+    ).then(
+      data => ({ data, error: null }),
+      (error: Error) => ({ data: null, error })
+    )
     if (manualErr) {
       return NextResponse.json(
         { error: `Database error reading manual weigh-ins: ${manualErr.message}` },

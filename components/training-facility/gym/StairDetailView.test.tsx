@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 import { CARDIO_DEMO_DATA } from '@/constants/cardio-demo-fixture'
 import type { CardioData } from '@/types/cardio'
@@ -145,5 +146,46 @@ describe('StairDetailView preview wiring (#162)', () => {
     // fixture has stair sessions to thread (regression: if the fixture
     // ever loses stair entries the demo would render empty).
     expect(CARDIO_DEMO_DATA.sessions.some(s => s.activity === 'stair')).toBe(true)
+  })
+})
+
+describe('StairDetailView session log', () => {
+  const withZones: CardioData = {
+    ...populatedStair,
+    sessions: [
+      {
+        ...populatedStair.sessions[0],
+        hr_seconds_in_zone: { 1: 0, 2: 600, 3: 900, 4: 0, 5: 0 },
+      },
+    ],
+  }
+
+  it('keeps table semantics, with the zone panel behind a button and the date link its own', async () => {
+    const user = userEvent.setup()
+    render(<StairDetailView cardio={withZones} />)
+    fireEvent.click(screen.getByRole('radio', { name: 'All' }))
+
+    const table = within(screen.getByRole('table'))
+    const row = table.getAllByRole('row')[1]
+    // One cell per header, or the columns stop lining up for a screen reader.
+    expect(within(row).getAllByRole('cell')).toHaveLength(table.getAllByRole('columnheader').length)
+
+    const toggle = within(row).getByRole('button', { name: /heart-rate zones for/i })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+    // Following the link must not also open the row.
+    const link = within(row).getByRole('link')
+    link.addEventListener('click', e => e.preventDefault())
+    await user.click(link)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const panel = screen.getByTestId('session-row-expansion')
+    expect(toggle).toHaveAttribute('aria-controls', panel.id)
+    expect(panel.querySelector('td')).toHaveAttribute(
+      'colspan',
+      String(table.getAllByRole('columnheader').length)
+    )
   })
 })

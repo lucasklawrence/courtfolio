@@ -1,10 +1,13 @@
+import { Fragment } from 'react'
+
 import { describe, expect, it } from 'vitest'
-import { act, render, screen, renderHook } from '@testing-library/react'
+import { act, render, screen, renderHook, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import type { CardioSession, HrZone } from '@/types/cardio'
 import {
   ExpandedHrZoneRow,
+  RowExpansionButton,
   getRowExpansionProps,
   hasZoneData,
   useSessionRowExpansion,
@@ -76,20 +79,17 @@ describe('getRowExpansionProps', () => {
   it('returns inert props when the session has no zone data', () => {
     const { result } = renderHook(() => useSessionRowExpansion())
     const props = getRowExpansionProps('row-a', result.current, false, baseClassName)
-    expect(props.role).toBeUndefined()
-    expect(props.tabIndex).toBeUndefined()
-    expect(props['aria-expanded']).toBeUndefined()
     expect(props.onClick).toBeUndefined()
-    expect(props.onKeyDown).toBeUndefined()
+    expect(props['data-expanded']).toBeUndefined()
     expect(props.className).toBe(baseClassName)
   })
 
-  it('marks the row interactive when zone data is present', () => {
+  it('styles an expandable row without overriding its role or tab order', () => {
     const { result } = renderHook(() => useSessionRowExpansion())
     const props = getRowExpansionProps('row-a', result.current, true, baseClassName)
-    expect(props.role).toBe('button')
-    expect(props.tabIndex).toBe(0)
-    expect(props['aria-expanded']).toBe(false)
+    // A role or tab stop here would stop the row being a table row (#168).
+    expect(Object.keys(props).sort()).toEqual(['className', 'data-expanded', 'onClick'])
+    expect(props['data-expanded']).toBeUndefined()
     expect(props.className).toContain(baseClassName)
     expect(props.className).toContain('cursor-pointer')
   })
@@ -98,16 +98,16 @@ describe('getRowExpansionProps', () => {
     const { result } = renderHook(() => useSessionRowExpansion())
     act(() => result.current.toggle('row-a'))
     const props = getRowExpansionProps('row-a', result.current, true, baseClassName)
-    expect(props['aria-expanded']).toBe(true)
+    expect(props['data-expanded']).toBe(true)
   })
 })
 
 describe('row interaction (click + keyboard)', () => {
   /**
-   * Tiny harness that mounts a 2-row table using the helper. Lets us assert
+   * Tiny harness that mounts a 3-row table using the helpers. Lets us assert
    * the click/keyboard flow without standing up the full `AllCardioOverview`
-   * (which would require mocking `getCardioData`, `MaxHrControl` storage,
-   * `ResizeObserver`, etc.).
+   * (which would require mocking `MaxHrControl` storage, `ResizeObserver`,
+   * etc.). `StairDetailView.test` covers the real table.
    */
   function Harness() {
     const state = useSessionRowExpansion()
@@ -119,59 +119,95 @@ describe('row interaction (click + keyboard)', () => {
     return (
       <table>
         <tbody>
-          {rows.map(r => {
-            const props = getRowExpansionProps(r.key, state, r.hasZones, '')
-            return (
-              <tr key={r.key} data-testid={r.key} {...props}>
+          {rows.map(r => (
+            <Fragment key={r.key}>
+              <tr data-testid={r.key} {...getRowExpansionProps(r.key, state, r.hasZones, '')}>
                 <td>{r.key}</td>
+                <td>
+                  {r.hasZones && (
+                    <RowExpansionButton rowKey={r.key} state={state} sessionLabel={r.key} />
+                  )}
+                </td>
               </tr>
-            )
-          })}
+              {state.expandedKey === r.key && (
+                <ExpandedHrZoneRow id={state.panelId} session={session()} colSpan={2} />
+              )}
+            </Fragment>
+          ))}
         </tbody>
       </table>
     )
   }
 
-  it('click toggles the row open and closed', async () => {
+  const toggleFor = (key: string) =>
+    screen.getByRole('button', { name: `Heart-rate zones for ${key}` })
+
+  it('keeps each row a table row, with the toggle inside a cell', () => {
+    render(<Harness />)
+    const rows = screen.getAllByRole('row')
+    expect(rows).toHaveLength(3)
+    expect(within(rows[0]).getAllByRole('cell')).toHaveLength(2)
+    expect(within(rows[0]).getByRole('button')).toBe(toggleFor('row-a'))
+  })
+
+  it('a click anywhere on the row toggles it open and closed', async () => {
     const user = userEvent.setup()
     render(<Harness />)
-    const rowA = screen.getByTestId('row-a')
-    expect(rowA).toHaveAttribute('aria-expanded', 'false')
-    await user.click(rowA)
-    expect(rowA).toHaveAttribute('aria-expanded', 'true')
-    await user.click(rowA)
-    expect(rowA).toHaveAttribute('aria-expanded', 'false')
+    expect(toggleFor('row-a')).toHaveAttribute('aria-expanded', 'false')
+    await user.click(screen.getByText('row-a'))
+    expect(toggleFor('row-a')).toHaveAttribute('aria-expanded', 'true')
+    await user.click(screen.getByText('row-a'))
+    expect(toggleFor('row-a')).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('a click on the button toggles once, not twice through the row', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(toggleFor('row-a'))
+    expect(toggleFor('row-a')).toHaveAttribute('aria-expanded', 'true')
+    await user.click(toggleFor('row-a'))
+    expect(toggleFor('row-a')).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('points aria-controls at the open panel, and nowhere while closed', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    expect(toggleFor('row-a')).not.toHaveAttribute('aria-controls')
+    await user.click(toggleFor('row-a'))
+    expect(toggleFor('row-a')).toHaveAttribute(
+      'aria-controls',
+      screen.getByTestId('session-row-expansion').id
+    )
+    expect(toggleFor('row-b')).not.toHaveAttribute('aria-controls')
   })
 
   it('opening a second row collapses the first', async () => {
     const user = userEvent.setup()
     render(<Harness />)
-    const rowA = screen.getByTestId('row-a')
-    const rowB = screen.getByTestId('row-b')
-    await user.click(rowA)
-    expect(rowA).toHaveAttribute('aria-expanded', 'true')
-    await user.click(rowB)
-    expect(rowA).toHaveAttribute('aria-expanded', 'false')
-    expect(rowB).toHaveAttribute('aria-expanded', 'true')
+    await user.click(toggleFor('row-a'))
+    await user.click(toggleFor('row-b'))
+    expect(toggleFor('row-a')).toHaveAttribute('aria-expanded', 'false')
+    expect(toggleFor('row-b')).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('Enter and Space toggle expansion via keyboard', async () => {
+  it('Tab reaches the toggle, and Enter and Space work it', async () => {
     const user = userEvent.setup()
     render(<Harness />)
-    const rowA = screen.getByTestId('row-a')
-    rowA.focus()
+    await user.tab()
+    expect(toggleFor('row-a')).toHaveFocus()
     await user.keyboard('{Enter}')
-    expect(rowA).toHaveAttribute('aria-expanded', 'true')
+    expect(toggleFor('row-a')).toHaveAttribute('aria-expanded', 'true')
     await user.keyboard(' ')
-    expect(rowA).toHaveAttribute('aria-expanded', 'false')
+    expect(toggleFor('row-a')).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('rows without zone data have no interactive affordance', () => {
+  it('rows without zone data have no interactive affordance', async () => {
+    const user = userEvent.setup()
     render(<Harness />)
     const rowC = screen.getByTestId('row-c')
-    expect(rowC).not.toHaveAttribute('role', 'button')
-    expect(rowC).not.toHaveAttribute('tabindex')
-    expect(rowC).not.toHaveAttribute('aria-expanded')
+    expect(within(rowC).queryByRole('button')).not.toBeInTheDocument()
+    await user.click(screen.getByText('row-c'))
+    expect(screen.queryByTestId('session-row-expansion')).not.toBeInTheDocument()
   })
 })
 

@@ -264,50 +264,110 @@ describe('upsertHrSamples', () => {
   })
 })
 
+/** One stored `cardio_body_mass_trend` row. */
+interface BodyMassRow {
+  date: string
+  value: number
+  source: 'manual' | 'apple_health'
+  updated_at: string
+}
+
+/** PostgREST's hosted `max_rows`: no response is longer, and nothing says it was cut. */
+const SERVER_MAX_ROWS = 1000
+
+/** Before any batch timestamp `upsertCardioData` can stamp. */
+const EARLIER = '2026-01-01T00:00:00.000Z'
+
+/** A row an earlier import or weigh-in left behind. */
+function stored(date: string, source: BodyMassRow['source'], value = 230): BodyMassRow {
+  return { date, value, source, updated_at: EARLIER }
+}
+
+/** `count` consecutive `YYYY-MM-DD` keys starting at `first`. */
+function consecutiveDays(first: string, count: number): string[] {
+  const start = Date.parse(`${first}T00:00:00Z`)
+  return Array.from({ length: count }, (_, i) =>
+    new Date(start + i * 86_400_000).toISOString().slice(0, 10)
+  )
+}
+
 /**
- * Build a Supabase double for a body-mass-only `upsertCardioData` batch. It
- * records every `upsert(rows)` and every prune (`delete().lt()[.eq()]`) so a
- * test can assert that manual weigh-ins are excluded from the apple_health
- * upsert and that the prune is scoped to `source='apple_health'`. `manualDates`
- * is what the manual-lookup (`select('date').eq('source','manual')`) returns.
+ * An in-memory `cardio_body_mass_trend` for a body-mass-only `upsertCardioData`
+ * batch. It applies the filters it is given and caps reads the way PostgREST
+ * does, so a test asserts on which rows are left rather than on which calls
+ * were made. A manual row lost to a wrong filter shows up as a missing row.
+ *
+ * @param readError When set, every read fails with this message.
  */
-function makeBodyMassFakeSupabase(manualDates: string[]): {
+function makeBodyMassFakeSupabase(
+  seed: BodyMassRow[],
+  readError?: string
+): {
   supabase: { from: ReturnType<typeof vi.fn> }
-  upserts: Array<{ table: string; rows: Array<Record<string, unknown>> }>
-  prunes: Array<{ table: string; source: string | null }>
+  /** The table as it stands, oldest day first. */
+  rows: () => BodyMassRow[]
+  /** How many prunes reached the table, whether or not they matched a row. */
+  prunes: () => number
 } {
-  const upserts: Array<{ table: string; rows: Array<Record<string, unknown>> }> = []
-  const prunes: Array<{ table: string; source: string | null }> = []
-  const supabase = {
-    from: vi.fn((table: string) => ({
-      upsert: (rows: unknown) => {
-        upserts.push({
-          table,
-          rows: (Array.isArray(rows) ? rows : [rows]) as Array<Record<string, unknown>>,
-        })
+  let table = [...seed]
+  let pruneCount = 0
+  const byDate = (x: BodyMassRow, y: BodyMassRow) => (x.date < y.date ? -1 : 1)
+
+  const from = vi.fn((name: string) => {
+    // Every other section of the payload is empty, so nothing else is touched.
+    if (name !== 'cardio_body_mass_trend') throw new Error(`Unexpected table ${name}`)
+    return {
+      upsert: (incoming: BodyMassRow[]) => {
+        const dates = new Set(incoming.map(row => row.date))
+        table = [...table.filter(row => !dates.has(row.date)), ...incoming]
         return Promise.resolve({ error: null })
       },
-      // manual-weigh-in lookup: from(bodyMass).select('date').eq('source','manual')
-      select: () => ({
-        eq: () => Promise.resolve({ data: manualDates.map(d => ({ date: d })), error: null }),
-      }),
-      // prune chain: delete({count}).lt('updated_at', ts) then optional .eq('source', src)
-      delete: () => {
-        const chain: Record<string, unknown> = { source: null }
-        chain.lt = () => chain
-        chain.eq = (_col: string, value: string) => {
-          chain.source = value
-          return chain
+      select: () => {
+        let matched = [...table]
+        const query = {
+          eq: (column: keyof BodyMassRow, value: unknown) => {
+            matched = matched.filter(row => row[column] === value)
+            return query
+          },
+          order: () => {
+            matched.sort(byDate)
+            return query
+          },
+          range: (first: number, last: number) => {
+            matched = matched.slice(first, last + 1)
+            return query
+          },
+          then: (resolve: (result: unknown) => void) =>
+            resolve(
+              readError === undefined
+                ? { data: matched.slice(0, SERVER_MAX_ROWS), error: null }
+                : { data: null, error: { message: readError } }
+            ),
         }
-        chain.then = (resolve: (r: unknown) => void) => {
-          prunes.push({ table, source: chain.source as string | null })
-          resolve({ error: null, count: 0 })
-        }
-        return chain
+        return query
       },
-    })),
-  }
-  return { supabase, upserts, prunes }
+      delete: () => {
+        let doomed = [...table]
+        const query = {
+          lt: (column: keyof BodyMassRow, value: string) => {
+            doomed = doomed.filter(row => String(row[column]) < value)
+            return query
+          },
+          eq: (column: keyof BodyMassRow, value: unknown) => {
+            doomed = doomed.filter(row => row[column] === value)
+            return query
+          },
+          then: (resolve: (result: unknown) => void) => {
+            pruneCount += 1
+            table = table.filter(row => !doomed.includes(row))
+            resolve({ error: null, count: doomed.length })
+          },
+        }
+        return query
+      },
+    }
+  })
+  return { supabase: { from }, rows: () => [...table].sort(byDate), prunes: () => pruneCount }
 }
 
 /** Minimal valid CardioData with no sessions/HR/VO2max — body mass only. */
@@ -319,36 +379,85 @@ const EMPTY_CARDIO = {
 }
 
 describe('upsertCardioData body-mass source handling', () => {
-  it('excludes manual days from the apple_health upsert and scopes the prune to apple_health', async () => {
-    const { supabase, upserts, prunes } = makeBodyMassFakeSupabase(['2026-06-30'])
-    const counts = await upsertCardioData(supabase, {
-      ...EMPTY_CARDIO,
-      body_mass_trend: [
-        { date: '2026-06-30', value: 232 }, // manual day — must be skipped
-        { date: '2026-07-03', value: 234.4 }, // apple_health-only — must be written
-      ],
-    })
-    const bmUpsert = upserts.find(u => u.table === 'cardio_body_mass_trend')
-    // The manual day is dropped from the batch; only the apple_health-only day
-    // is written, tagged source='apple_health'.
-    expect(bmUpsert?.rows.map(r => r.date)).toEqual(['2026-07-03'])
-    expect(bmUpsert?.rows.every(r => r.source === 'apple_health')).toBe(true)
+  /** Run an import whose only section is body mass. */
+  const importBodyMass = (
+    supabase: { from: ReturnType<typeof vi.fn> },
+    points: Array<{ date: string; value: number }>
+  ) => upsertCardioData(supabase, { ...EMPTY_CARDIO, body_mass_trend: points })
+
+  /** `date source value` per row, enough to see an overwrite or a deletion. */
+  const summary = (rows: BodyMassRow[]) => rows.map(r => `${r.date} ${r.source} ${r.value}`)
+
+  it('writes the days that have no manual weigh-in, and keeps the manual ones', async () => {
+    const { supabase, rows } = makeBodyMassFakeSupabase([stored('2026-06-30', 'manual', 232)])
+    const counts = await importBodyMass(supabase, [
+      { date: '2026-06-30', value: 240 },
+      { date: '2026-07-03', value: 234.4 },
+    ])
+    expect(summary(rows())).toEqual(['2026-06-30 manual 232', '2026-07-03 apple_health 234.4'])
     expect(counts.body_mass_trend).toBe(1)
-    // The prune must carry the source filter — this is what stops a full import
-    // from deleting manually-logged days that aren't in the Apple Health export.
-    expect(prunes.find(p => p.table === 'cardio_body_mass_trend')?.source).toBe('apple_health')
   })
 
   it('writes every body-mass day when none are manual', async () => {
-    const { supabase, upserts } = makeBodyMassFakeSupabase([])
-    await upsertCardioData(supabase, {
-      ...EMPTY_CARDIO,
-      body_mass_trend: [
-        { date: '2026-07-02', value: 233 },
-        { date: '2026-07-03', value: 234 },
-      ],
-    })
-    const bmUpsert = upserts.find(u => u.table === 'cardio_body_mass_trend')
-    expect(bmUpsert?.rows.map(r => r.date)).toEqual(['2026-07-02', '2026-07-03'])
+    const { supabase, rows } = makeBodyMassFakeSupabase([])
+    await importBodyMass(supabase, [
+      { date: '2026-07-02', value: 233 },
+      { date: '2026-07-03', value: 234 },
+    ])
+    expect(summary(rows())).toEqual(['2026-07-02 apple_health 233', '2026-07-03 apple_health 234'])
+  })
+
+  it('prunes scale readings gone from the export, but no manual weigh-in', async () => {
+    const { supabase, rows } = makeBodyMassFakeSupabase([
+      stored('2026-06-01', 'apple_health'), // no longer in the export
+      stored('2026-06-02', 'manual'), // never was in it
+    ])
+    const counts = await importBodyMass(supabase, [{ date: '2026-07-03', value: 234 }])
+    expect(summary(rows())).toEqual(['2026-06-02 manual 230', '2026-07-03 apple_health 234'])
+    expect(counts.pruned).toBe(1)
+  })
+
+  it('still prunes stale scale readings when every payload day is manual (#288)', async () => {
+    const { supabase, rows } = makeBodyMassFakeSupabase([
+      stored('2026-06-01', 'apple_health'),
+      stored('2026-06-02', 'manual', 231),
+      stored('2026-06-03', 'manual', 232),
+    ])
+    const counts = await importBodyMass(supabase, [{ date: '2026-06-03', value: 250 }])
+    expect(summary(rows())).toEqual(['2026-06-02 manual 231', '2026-06-03 manual 232'])
+    expect(counts.body_mass_trend).toBe(0)
+    expect(counts.pruned).toBe(1)
+  })
+
+  it.each([
+    ['an empty body-mass section', { ...EMPTY_CARDIO, body_mass_trend: [] }],
+    ['no body-mass section at all', EMPTY_CARDIO],
+  ])('prunes nothing for a payload with %s', async (_label, payload) => {
+    const seed = [stored('2026-06-01', 'apple_health'), stored('2026-06-02', 'manual')]
+    const { supabase, rows, prunes } = makeBodyMassFakeSupabase(seed)
+    const counts = await upsertCardioData(supabase, payload)
+    expect(rows()).toEqual(seed)
+    expect(prunes()).toBe(0)
+    expect(counts.pruned).toBe(0)
+  })
+
+  it('sees manual weigh-ins past the 1000-row response cap (#288)', async () => {
+    // The newest day sorts last, so it is the first one a capped read drops.
+    const days = consecutiveDays('2023-01-01', SERVER_MAX_ROWS + 1)
+    const newest = days[days.length - 1]
+    const { supabase, rows } = makeBodyMassFakeSupabase(days.map(day => stored(day, 'manual')))
+    await importBodyMass(supabase, [{ date: newest, value: 999 }])
+    expect(rows()).toHaveLength(days.length)
+    expect(rows().every(row => row.source === 'manual' && row.value === 230)).toBe(true)
+  })
+
+  it('writes and prunes nothing when the manual lookup fails', async () => {
+    const seed = [stored('2026-06-01', 'apple_health'), stored('2026-06-02', 'manual')]
+    const { supabase, rows, prunes } = makeBodyMassFakeSupabase(seed, 'timeout')
+    await expect(importBodyMass(supabase, [{ date: '2026-06-02', value: 250 }])).rejects.toThrow(
+      /Failed to read manual body-mass dates: timeout/
+    )
+    expect(rows()).toEqual(seed)
+    expect(prunes()).toBe(0)
   })
 })

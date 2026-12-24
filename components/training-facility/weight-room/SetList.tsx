@@ -5,7 +5,9 @@ import { useState, type JSX } from 'react'
 import type { ExerciseGoal, StrengthSet } from '@/types/weight-room'
 import { slugLabel, type ExerciseLabels } from '@/lib/training-facility/exercise-labels'
 import type { SetPatch } from '@/lib/training-facility/set-edit'
+import type { VolumeUnit } from '@/lib/training-facility/focus-scoring'
 import { countedReps, repsLabel } from '@/lib/training-facility/set-reps'
+import { countWorkingSets } from '@/lib/training-facility/working-sets'
 
 import { GRIP_OPTIONS } from './QuickLog'
 import { SetEditForm } from './SetEditForm'
@@ -28,6 +30,12 @@ export interface SetListProps {
    * usually disappear together).
    */
   goalsByExercise: Readonly<Record<string, ExerciseGoal | undefined>>
+  /**
+   * What each goal's `daily_target` counts, keyed by exercise. The running
+   * total of a `'sets'` goal counts working sets, to match its target. An
+   * exercise that isn't listed counts reps.
+   */
+  targetUnits?: Readonly<Record<string, VolumeUnit | undefined>>
   /**
    * Catalog slug → label lookup (#384). Preferred over the goal's joined
    * label, because a set outlives its goal by design — deleting a goal keeps
@@ -75,6 +83,7 @@ export interface SetListProps {
 export function SetList({
   setsToday,
   goalsByExercise,
+  targetUnits = {},
   labels,
   onDelete,
   onEdit,
@@ -162,7 +171,11 @@ export function SetList({
           data-testid="set-list-totals"
           className="flex flex-wrap gap-3 rounded-2xl border border-white/10 bg-white/5 p-3"
         >
-          {Array.from(totals.entries()).map(([exercise, total]) => {
+          {Array.from(totals.entries()).map(([exercise, reps]) => {
+            const inSets = targetUnits[exercise] === 'sets'
+            const total = inSets
+              ? countWorkingSets(setsToday.filter(s => s.exercise === exercise))
+              : reps
             const goal = goalsByExercise[exercise]
             const color = goal?.color ?? '#fbbf24'
             const target = goal?.daily_target
@@ -187,6 +200,7 @@ export function SetList({
                 {target ? (
                   <span className="text-[10px] uppercase tracking-[0.18em] text-white/50">
                     / {target}
+                    {inSets ? ' sets' : null}
                   </span>
                 ) : null}
               </span>

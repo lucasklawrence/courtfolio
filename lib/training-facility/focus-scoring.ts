@@ -122,6 +122,28 @@ export function goalDayTargetResolver(
 }
 
 /**
+ * The color to draw a goal in on one day.
+ *
+ * A focus goal takes the color of the rotation {@link goalDayTargetResolver}
+ * scores it by. Its own row is written once, by the exercise's first rotation,
+ * so a later one with a new color would otherwise never show it (#258). A
+ * permanent goal, or a focus goal on a day no rotation covers, keeps its own.
+ *
+ * @param goal The goal to color.
+ * @param focuses Every configured rotation, across exercises and lanes.
+ * @param dayKey `YYYY-MM-DD` key for the viewed day.
+ */
+export function goalColorOnDay(
+  goal: ExerciseGoal,
+  focuses: readonly MonthlyFocus[],
+  dayKey: string
+): string {
+  if (goal.kind !== 'focus') return goal.color
+  const active = activeFocusesForDay(focuses, dayKey).find(f => f.exercise === goal.exercise)
+  return active?.color ?? goal.color
+}
+
+/**
  * The target a stats card labels a goal with today.
  *
  * Today's rule when the goal has a bar today. Otherwise, for a focus exercise

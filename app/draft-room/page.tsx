@@ -6,11 +6,32 @@ import { LiveDraftRoom } from '@/components/draft-room/LiveDraftRoom'
 import { isDraftRoomEnabled, isPanelLiveEnabled } from '@/lib/feature-flags'
 import { courtfolioPanelResult, PANEL_RESULT_IS_ILLUSTRATIVE } from './panelResult'
 
-/** Page metadata for the Draft Room showcase. */
+/** Shared by the meta description and both social cards. */
+const DESCRIPTION =
+  'A multi-persona LLM judge panel grades Courtfolio as a prospect: independent verdicts, an agreement/disagreement map, and a meta-judge synthesis.'
+
+/** The page title as the root layout's `'%s | Lucas Lawrence'` template renders it. */
+const SOCIAL_TITLE = 'The Draft Room — Court Vision | Lucas Lawrence'
+
+/**
+ * Page metadata for the Draft Room showcase. The canonical URL and both social
+ * cards are set here because the ones inherited from the root layout describe
+ * the home page.
+ */
 export const metadata: Metadata = {
   title: 'The Draft Room — Court Vision',
-  description:
-    'A multi-persona LLM judge panel grades Courtfolio as a prospect: independent verdicts, an agreement/disagreement map, and a meta-judge synthesis.',
+  description: DESCRIPTION,
+  alternates: { canonical: '/draft-room' },
+  openGraph: {
+    title: SOCIAL_TITLE,
+    description: DESCRIPTION,
+    url: '/draft-room',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: SOCIAL_TITLE,
+    description: DESCRIPTION,
+  },
 }
 
 /**
@@ -31,8 +52,9 @@ export default function DraftRoomPage() {
   // data swapped in + nav wired). See lib/feature-flags.ts.
   if (!isDraftRoomEnabled()) notFound()
 
+  // A div, not a <main>: the root layout already wraps every route in one.
   return (
-    <main className="relative min-h-screen bg-gradient-to-b from-black via-neutral-900 to-black text-white">
+    <div className="relative min-h-screen bg-gradient-to-b from-black via-neutral-900 to-black text-white">
       {/* Orange spotlight wash behind the content — purely decorative. */}
       <div
         aria-hidden="true"
@@ -52,6 +74,6 @@ export default function DraftRoomPage() {
           <BackToCourtButton />
         </div>
       </div>
-    </main>
+    </div>
   )
 }

@@ -27,8 +27,9 @@ export default async function AdminLoginPage(props: {
   searchParams: Promise<{ error?: string; next?: string }>
 }): Promise<JSX.Element> {
   const { error, next } = await props.searchParams
+  // A div, not a <main>: the root layout already wraps every route in one.
   return (
-    <main className="mx-auto flex min-h-[60vh] max-w-md flex-col justify-center px-6 py-16">
+    <div className="mx-auto flex min-h-[60vh] max-w-md flex-col justify-center px-6 py-16">
       <h1 className="font-mono text-[11px] uppercase tracking-[0.32em] text-amber-300/80">
         Admin · Sign in
       </h1>
@@ -44,6 +45,6 @@ export default async function AdminLoginPage(props: {
         </p>
       )}
       <LoginForm next={typeof next === 'string' ? next : undefined} />
-    </main>
+    </div>
   )
 }

@@ -86,6 +86,21 @@ describe('goalsVisibleOnDay', () => {
 })
 
 describe('buildTodayBoard', () => {
+  it('draws a repeat focus in its own color, not its first rotation’s (#258)', () => {
+    const november: MonthlyFocus = {
+      ...OCTOBER_SHRUGS,
+      id: 'focus-2',
+      color: '#22CC88',
+      start_date: '2026-11-01',
+      end_date: '2026-11-30',
+    }
+    const data = makeData({ monthly_focus: [OCTOBER_SHRUGS, november] })
+    const colorOn = (dayKey: string) =>
+      buildTodayBoard(data, noonOn(dayKey)).find(r => r.goal.exercise === 'shrugs')?.goal.color
+    expect(colorOn('2026-10-15')).toBe(OCTOBER_SHRUGS.color)
+    expect(colorOn('2026-11-15')).toBe('#22CC88')
+  })
+
   it('restores the outer rotation target for streak days after a nested window ends', () => {
     const nested: MonthlyFocus = {
       ...OCTOBER_SHRUGS,

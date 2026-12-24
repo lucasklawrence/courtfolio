@@ -223,6 +223,8 @@ function sessionToRow(session, importedAt) {
  * the import drops any payload day that already has a manual row and scopes its
  * prune to `source='apple_health'` — so a full import never overwrites or
  * deletes a manually-logged day, even one absent from the Apple Health export.
+ * That prune still runs when every payload day is manual: the payload had body
+ * mass, so it is authoritative for the Apple Health rows.
  *
  * Idempotent — re-running on the same payload is a series of no-op
  * upserts (which still bump `updated_at` to the new batch timestamp)
@@ -257,6 +259,42 @@ const LIFESTYLE_TREND_TABLES = [
   ['sleep_trend', 'cardio_sleep_trend'],
   ['active_energy_trend', 'cardio_active_energy_trend'],
 ]
+
+/**
+ * Rows per page when reading manual weigh-in dates. Below Supabase's default
+ * `max_rows` of 1000 so a page is never server-truncated.
+ */
+const READ_PAGE_SIZE = 500
+
+/**
+ * Every day that has a manual weigh-in, paging until a short page ends it.
+ *
+ * Pagination is not optional: PostgREST caps an unbounded `select` and returns
+ * the first page with no error. A manual day missing from this set would have
+ * its weigh-in overwritten by the import's `onConflict: 'date'` upsert. Ordered
+ * by the primary key so pages can't overlap or skip.
+ *
+ * @param {ReturnType<createServiceRoleClient>} supabase Service-role client.
+ * @returns {Promise<Set<string>>} `YYYY-MM-DD` keys.
+ * @throws {Error} on any Supabase read failure.
+ */
+async function readManualBodyMassDates(supabase) {
+  const dates = new Set()
+  for (let from = 0; ; from += READ_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from('cardio_body_mass_trend')
+      .select('date')
+      .eq('source', 'manual')
+      .order('date', { ascending: true })
+      .range(from, from + READ_PAGE_SIZE - 1)
+    if (error) {
+      throw new Error(`Failed to read manual body-mass dates: ${error.message}`)
+    }
+    const page = data ?? []
+    for (const row of page) dates.add(String(row.date).slice(0, 10))
+    if (page.length < READ_PAGE_SIZE) return dates
+  }
+}
 
 export async function upsertCardioData(supabase, data) {
   // Defense-in-depth schema check at the write boundary. Both production
@@ -303,17 +341,8 @@ export async function upsertCardioData(supabase, data) {
   // mass) and drop those days from the batch; the prune below is likewise
   // scoped to `source='apple_health'`.
   const bodyMassPayload = parsed.body_mass_trend ?? []
-  let manualBodyMassDates = new Set()
-  if (bodyMassPayload.length > 0) {
-    const { data: manualRows, error: manualErr } = await supabase
-      .from('cardio_body_mass_trend')
-      .select('date')
-      .eq('source', 'manual')
-    if (manualErr) {
-      throw new Error(`Failed to read manual body-mass dates: ${manualErr.message}`)
-    }
-    manualBodyMassDates = new Set((manualRows ?? []).map(r => String(r.date).slice(0, 10)))
-  }
+  const manualBodyMassDates =
+    bodyMassPayload.length > 0 ? await readManualBodyMassDates(supabase) : new Set()
   const bodyMassRows = bodyMassPayload
     .filter(point => !manualBodyMassDates.has(point.date))
     .map(point => ({
@@ -386,12 +415,15 @@ export async function upsertCardioData(supabase, data) {
     lifestylePruned += await pruneStaleRows(supabase, table, importedAt, rows.length > 0)
   }
   // Scope the body-mass prune to apple_health so manual weigh-ins survive a
-  // full import that doesn't include them (see bodyMassRows above).
+  // full import that doesn't include them (see bodyMassRows above). The guard
+  // looks at the payload, not at bodyMassRows: when every incoming day is
+  // manual nothing is upserted, but the export still says which scale readings
+  // exist, so ones it no longer has are stale.
   const bodyMassPruned = await pruneStaleRows(
     supabase,
     'cardio_body_mass_trend',
     importedAt,
-    bodyMassRows.length > 0,
+    bodyMassPayload.length > 0,
     'apple_health'
   )
 
@@ -495,13 +527,13 @@ export async function upsertHrSamples(supabase, sessions) {
  * server-side `timestamptz < timestamptz` comparison — no SELECT, no
  * pagination, no PK-format gotchas, no 1000-row cap.
  *
- * **Empty-payload guard.** When `hadAnyUpserts` is `false`, this is a
+ * **Empty-payload guard.** When `payloadHadRows` is `false`, this is a
  * no-op (returns 0 without touching the DB). An import with no rows
  * for a table is interpreted as "this import has no opinion on that
  * table," not "delete everything in it" — protects parser bugs,
  * empty-table payloads, and mis-typed inputs from silently wiping
  * the dataset. Note this does *not* protect partial-but-non-empty
- * payloads: if `hadAnyUpserts` is true and the batch contains, say,
+ * payloads: if `payloadHadRows` is true and the batch contains, say,
  * 5 of the 100 sessions actually in HealthKit, the other 95 will be
  * pruned. Pass full-archive payloads only. To genuinely empty a
  * table, use manual SQL.
@@ -516,9 +548,10 @@ export async function upsertHrSamples(supabase, sessions) {
  * @param {string} importedAt ISO 8601 batch timestamp; every row
  *   upserted in this batch has `updated_at = importedAt`, so the strict
  *   `<` keeps them and removes only earlier-batch rows.
- * @param {boolean} hadAnyUpserts True iff at least one row was
- *   upserted into `table` in this batch. When false the prune is
- *   skipped entirely (see Empty-payload guard above).
+ * @param {boolean} payloadHadRows True iff the import payload carried at
+ *   least one row for `table`, even if none of them were written because
+ *   manual rows own those days. When false the prune is skipped entirely
+ *   (see Empty-payload guard above).
  * @param {string|null} source When non-null, restrict the prune to rows
  *   with this `source` value. Used for multi-source tables like
  *   `cardio_body_mass_trend`, where a full Apple Health import
@@ -527,8 +560,8 @@ export async function upsertHrSamples(supabase, sessions) {
  *   default) prunes regardless of source, preserving the original
  *   single-source behavior for every other table.
  */
-export async function pruneStaleRows(supabase, table, importedAt, hadAnyUpserts, source = null) {
-  if (!hadAnyUpserts) return 0
+export async function pruneStaleRows(supabase, table, importedAt, payloadHadRows, source = null) {
+  if (!payloadHadRows) return 0
   let query = supabase.from(table).delete({ count: 'exact' }).lt('updated_at', importedAt)
   if (source !== null) query = query.eq('source', source)
   const { error, count } = await query

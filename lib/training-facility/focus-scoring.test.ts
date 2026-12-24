@@ -4,6 +4,7 @@ import type { ExerciseGoal, MonthlyFocus, StrengthSet } from '@/types/weight-roo
 
 import {
   dailyVolumeByExercise,
+  goalColorOnDay,
   goalDayTargetResolver,
   labelTargetForToday,
   volumeIn,
@@ -59,6 +60,25 @@ const SEPTEMBER_SETS: MonthlyFocus = {
 function set(exercise: string, dayKey: string, reps: number | null, id = dayKey): StrengthSet {
   return { id: `${exercise}-${id}`, exercise, reps, logged_at: `${dayKey}T19:00:00.000Z` }
 }
+
+describe('goalColorOnDay', () => {
+  const recolored: MonthlyFocus = { ...SEPTEMBER_SETS, color: '#22CC88' }
+
+  it('uses the color of the rotation active that day', () => {
+    expect(goalColorOnDay(SHRUGS, [JULY, recolored], '2026-07-15')).toBe(JULY.color)
+    expect(goalColorOnDay(SHRUGS, [JULY, recolored], '2026-09-15')).toBe('#22CC88')
+  })
+
+  it('keeps the goal’s own color on a day no rotation covers', () => {
+    expect(goalColorOnDay(SHRUGS, [recolored], '2026-08-15')).toBe(SHRUGS.color)
+    expect(goalColorOnDay(SHRUGS, [], '2026-09-15')).toBe(SHRUGS.color)
+  })
+
+  it('never recolors a permanent goal', () => {
+    const pushupsFocus = { ...recolored, exercise: 'pushups' }
+    expect(goalColorOnDay(PUSHUPS, [pushupsFocus], '2026-09-15')).toBe(PUSHUPS.color)
+  })
+})
 
 describe('goalDayTargetResolver', () => {
   it('holds a permanent goal to its own target, even while its exercise has a rotation', () => {

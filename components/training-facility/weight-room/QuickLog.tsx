@@ -3,6 +3,7 @@
 import { useEffect, useId, useState, type FormEvent, type JSX } from 'react'
 
 import type { ExerciseGoal } from '@/types/weight-room'
+import type { VolumeUnit } from '@/lib/training-facility/focus-scoring'
 import { exerciseLabel, slugLabel } from '@/lib/training-facility/exercise-labels'
 
 /** Props for {@link QuickLog}. */
@@ -13,6 +14,12 @@ export interface QuickLogProps {
    * one-tap log against any configured exercise.
    */
   goals: readonly ExerciseGoal[]
+  /**
+   * What each goal's `daily_target` counts, keyed by exercise. A `'sets'`
+   * target is labelled as sets so it can't be read as reps. An exercise that
+   * isn't listed counts reps.
+   */
+  targetUnits?: Readonly<Record<string, VolumeUnit | undefined>>
   /**
    * Last-logged rep count per exercise — used to seed the "Custom"
    * input with a sensible default. Defaults to {@link DEFAULT_PRESETS}'s
@@ -94,6 +101,7 @@ const CUSTOM_GRIP = '__custom__'
  */
 export function QuickLog({
   goals,
+  targetUnits = {},
   lastReps = {},
   variantSuggestions = {},
   onLog,
@@ -148,6 +156,7 @@ export function QuickLog({
           <QuickLogRow
             key={goal.exercise}
             goal={goal}
+            targetUnit={targetUnits[goal.exercise]}
             lastReps={lastReps[goal.exercise]}
             variantSuggestions={variantSuggestions[goal.exercise]}
             // Disable every row's chips while any request is in flight,
@@ -168,6 +177,7 @@ export function QuickLog({
 
 interface QuickLogRowProps {
   goal: ExerciseGoal
+  targetUnit: VolumeUnit | undefined
   lastReps: number | undefined
   variantSuggestions: readonly string[] | undefined
   disabled: boolean
@@ -177,6 +187,7 @@ interface QuickLogRowProps {
 
 function QuickLogRow({
   goal,
+  targetUnit,
   lastReps,
   variantSuggestions,
   disabled,
@@ -265,6 +276,7 @@ function QuickLogRow({
         </span>
         <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-white/45">
           target {goal.daily_target}
+          {targetUnit === 'sets' ? ' sets' : null}
         </span>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
