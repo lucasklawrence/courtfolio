@@ -231,6 +231,51 @@ function withDefaults(row, columns) {
 }
 
 /**
+ * The two constraints a caller can rely on for correctness, answered the way
+ * PostgREST does: a 409 carrying the Postgres error code.
+ *
+ * - A repeated `id` is a primary-key violation (`23505`). A client that picks
+ *   its own row id depends on this to make a retried insert harmless.
+ * - A set whose `exercise` is not in the roster is a foreign-key violation
+ *   (`23503`), which the set routes translate into "not in the catalog".
+ *
+ * Nothing else is enforced; the fake is not a database.
+ *
+ * @param {string} table
+ * @param {Array<Record<string, unknown>>} inserted Rows about to be added.
+ * @param {Record<string, Array<Record<string, unknown>>>} tables
+ * @returns {{ code: string, message: string, details: null, hint: null } | null}
+ */
+export function constraintViolation(table, inserted, tables) {
+  const seen = new Set(tables[table].map(row => row.id).filter(id => id != null))
+  for (const row of inserted) {
+    if (row.id == null) continue
+    if (seen.has(row.id)) {
+      return {
+        code: '23505',
+        message: `duplicate key value violates unique constraint "${table}_pkey"`,
+        details: null,
+        hint: null,
+      }
+    }
+    seen.add(row.id)
+  }
+  if (table === 'weight_room_sets') {
+    const roster = new Set((tables.weight_room_exercises ?? []).map(row => row.slug))
+    if (inserted.some(row => !roster.has(row.exercise))) {
+      return {
+        code: '23503',
+        message:
+          'insert or update on table "weight_room_sets" violates foreign key constraint "weight_room_sets_exercise_fkey"',
+        details: null,
+        hint: null,
+      }
+    }
+  }
+  return null
+}
+
+/**
  * Create the fake. Returned separately from `listen` so a unit test can drive
  * it on an ephemeral port.
  */
@@ -335,6 +380,8 @@ export function createFakeSupabase() {
           withDefaults(r, columnsOf[table])
         )
         if (notSingle(inserted.length)) return reply(201, inserted)
+        const violation = constraintViolation(table, inserted, tables)
+        if (violation) return send(409, violation)
         tables[table].push(...inserted)
         return reply(201, inserted, { always: representation })
       }
@@ -343,6 +390,18 @@ export function createFakeSupabase() {
         const changes = JSON.parse(raw || '{}')
         const matched = tables[table].filter(filter)
         if (notSingle(matched.length)) return reply(200, matched)
+        if (table === 'weight_room_sets' && typeof changes.exercise === 'string' && matched.length) {
+          const roster = new Set((tables.weight_room_exercises ?? []).map(row => row.slug))
+          if (!roster.has(changes.exercise)) {
+            return send(409, {
+              code: '23503',
+              message:
+                'insert or update on table "weight_room_sets" violates foreign key constraint "weight_room_sets_exercise_fkey"',
+              details: null,
+              hint: null,
+            })
+          }
+        }
         const updated = []
         tables[table] = tables[table].map(row => {
           if (!filter(row)) return row
