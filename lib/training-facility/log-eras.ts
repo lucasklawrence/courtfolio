@@ -19,6 +19,7 @@ import type { StrengthSet, WeightRoomExercise } from '@/types/weight-room'
 import { PACIFIC_CLOCK, type DayClock } from './clock'
 import { DEFAULT_MIN_GAP_DAYS, daysBetween } from './era-comparison'
 import { countedReps } from './set-reps'
+import { createWorkingSetTally } from './working-sets'
 import { effectiveSetLoad, loadMultipliersBySlug } from './workout-stats'
 
 /** One stretch of training, described on its own terms. */
@@ -157,10 +158,16 @@ function describeEra(
   let reps = 0
   let loadedSets = 0
   const movements = new Set<string>()
+  // Working sets, not rows: the drops of one pass down a rack are one set.
+  const tally = createWorkingSetTally()
+  // A second tally for the loaded count, so it is in the same unit as
+  // `setCount`: a pass counts as loaded once, when any of its drops carried
+  // weight. Counting loaded rows against working sets gave a share over 100%.
+  const loadedTally = createWorkingSetTally()
 
   for (const dayKey of dayKeys) {
     for (const set of byDay.get(dayKey) ?? []) {
-      setCount += 1
+      setCount += tally(set, dayKey)
       reps += countedReps(set)
       movements.add(set.exercise)
       // "Loaded" means the set carried external weight at all — a weighted
@@ -168,7 +175,7 @@ function describeEra(
       // per-implement weight into pounds actually moved; it is an implement
       // count, not a bodyweight flag, so it never changes whether a set
       // qualifies, only by how much.
-      if (effectiveSetLoad(set, multipliers) > 0) loadedSets += 1
+      if (effectiveSetLoad(set, multipliers) > 0) loadedSets += loadedTally(set, dayKey)
     }
   }
 

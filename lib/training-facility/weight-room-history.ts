@@ -20,6 +20,7 @@ import {
 } from './focus-scoring'
 import { type StreakCounts, streakFromDailyReps, streakFromDailyVolume } from './hit-day-streaks'
 import { countedReps } from './set-reps'
+import { createWorkingSetTally } from './working-sets'
 import { type FocusCampaignSummary, summarizeFocusCampaigns } from './monthly-focus'
 
 /**
@@ -281,13 +282,14 @@ export function buildStrengthHeatmap(
   // accumulation reads symmetrically; the trailing `lookup.set` is a
   // no-op on a hit because we mutate the same object reference.
   const lookup = new Map<string, { reps: number; setCount: number }>()
+  const tally = createWorkingSetTally()
   for (const s of sets) {
     if (s.exercise !== goal.exercise) continue
     const key = clock.safeDayKey(s.logged_at)
     if (key === '') continue
     const entry = lookup.get(key) ?? { reps: 0, setCount: 0 }
     entry.reps += countedReps(s)
-    entry.setCount += 1
+    entry.setCount += tally(s, key)
     lookup.set(key, entry)
   }
 
@@ -453,6 +455,7 @@ export function computeStrengthStats(
     let lastWeekReps = 0
     let thisMonthReps = 0
     let lastMonthReps = 0
+    const tally = createWorkingSetTally()
 
     for (const s of sets) {
       if (s.exercise !== goal.exercise) continue
@@ -461,11 +464,14 @@ export function computeStrengthStats(
 
       // All-time + active-day rollups.
       const volume = dailyVolume.get(key) ?? { reps: 0, sets: 0 }
+      // One tally for both, so a row is judged once: the drops of one pass
+      // are a single working set in the day's volume and in the all-time count.
+      const workingSet = tally(s, key)
       volume.reps += countedReps(s)
-      volume.sets += 1
+      volume.sets += workingSet
       dailyVolume.set(key, volume)
       allTimeReps += countedReps(s)
-      validSetCount += 1
+      validSetCount += workingSet
 
       // Period buckets — string-compare against pre-computed boundary
       // keys. Each set falls into at most one week bucket and at most
@@ -542,6 +548,7 @@ export function buildWeeklyVolume(
 
   // weekKey (Monday YYYY-MM-DD, Pacific) → reps + set tallies for this exercise.
   const lookup = new Map<string, { reps: number; setCount: number }>()
+  const tally = createWorkingSetTally()
   for (const s of sets) {
     if (s.exercise !== goal.exercise) continue
     const dayKey = clock.safeDayKey(s.logged_at)
@@ -549,7 +556,7 @@ export function buildWeeklyVolume(
     const key = mondayOfDayKey(dayKey)
     const entry = lookup.get(key) ?? { reps: 0, setCount: 0 }
     entry.reps += countedReps(s)
-    entry.setCount += 1
+    entry.setCount += tally(s, dayKey)
     lookup.set(key, entry)
   }
 

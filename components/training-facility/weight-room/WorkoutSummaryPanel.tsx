@@ -12,6 +12,7 @@ import type {
   WorkoutSummary,
 } from '@/lib/training-facility/workout-stats'
 import { countedReps, hasRecordedReps } from '@/lib/training-facility/set-reps'
+import { countWorkingSets } from '@/lib/training-facility/working-sets'
 import { describeSetOrHold, formatLbs } from '@/lib/training-facility/strength-format'
 import type { StrengthSet } from '@/types/weight-room'
 
@@ -454,7 +455,7 @@ function ExtraWorkCard({ sets, exerciseLabels }: ExtraWorkCardProps): JSX.Elemen
           <li key={exercise} data-testid={`workout-extra-${exercise}`}>
             <span className="font-semibold">{exerciseLabels[exercise] ?? exercise}</span>{' '}
             <span className="text-[#d8cada]">
-              {exSets.length} set{exSets.length === 1 ? '' : 's'} ·{' '}
+              {countWorkingSets(exSets)} set{countWorkingSets(exSets) === 1 ? '' : 's'} ·{' '}
               {/* Summing unrecorded counts as zero is right; *printing* the
                   zero would assert a set of no reps (#440). */}
               {exSets.some(hasRecordedReps)

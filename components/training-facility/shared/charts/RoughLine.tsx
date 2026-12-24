@@ -14,7 +14,14 @@ export interface RoughLineProps<T> extends ChartCommonProps {
    * reads differently per timezone and would mismatch on hydration.
    */
   x: (d: T) => number | Date
-  y: (d: T) => number
+  /**
+   * The y value of a point, or `null` when the point has no value to plot.
+   *
+   * A `null` point keeps its place on the x axis but draws no dot, and the line
+   * breaks across it instead of joining its neighbours. Use it for "nothing was
+   * measured here", which is a different statement from zero.
+   */
+  y: (d: T) => number | null
   /** Line color. Defaults to rim-orange. */
   stroke?: string
   strokeWidth?: number
@@ -101,7 +108,11 @@ export function RoughLine<T>({
   const innerW = width - m.left - m.right
   const innerH = height - m.top - m.bottom
 
-  if (data.length === 0) {
+  const yValuesOrGaps = data.map(y)
+  const yValues = yValuesOrGaps.filter((value): value is number => value !== null)
+
+  // No data, or nothing but gaps: either way there is no value to scale to.
+  if (yValues.length === 0) {
     return (
       <EmptyChart
         width={width}
@@ -116,7 +127,6 @@ export function RoughLine<T>({
   }
 
   const xValues = data.map(x)
-  const yValues = data.map(y)
   const overlayXValues = overlay?.map(d => d.x) ?? []
   const overlayYValues = overlay?.map(d => d.y) ?? []
   const usingTime = isDateValue(xValues[0])
@@ -155,11 +165,26 @@ export function RoughLine<T>({
     .nice()
     .range([innerH, 0])
 
-  const points: [number, number][] = data.map(d => [scaleX(x(d)), yScale(y(d))])
+  // Runs of consecutive plotted points. A gap ends a run, so the line is drawn
+  // per run and never across a point with no value.
+  const runs: [number, number][][] = [[]]
+  data.forEach((d, i) => {
+    const value = yValuesOrGaps[i]
+    if (value === null) {
+      if (runs[runs.length - 1].length > 0) runs.push([])
+      return
+    }
+    runs[runs.length - 1].push([scaleX(x(d)), yScale(value)])
+  })
+  const points = runs.flat()
   const overlayPoints: [number, number][] = overlay?.map(d => [scaleX(d.x), yScale(d.y)]) ?? []
 
   const gen = getGenerator()
-  const linePath = gen.linearPath(points, { stroke, strokeWidth, roughness, seed })
+  // A run of one point has no line to draw, only its dot. The first run keeps
+  // the caller's seed, so a series with no gaps renders exactly as before.
+  const linePaths = runs
+    .filter(run => run.length >= 2)
+    .map((run, i) => gen.linearPath(run, { stroke, strokeWidth, roughness, seed: seed + i * 1000 }))
 
   const yTicks: AxisTick[] = yScale.ticks(yTickCount).map(tick => ({
     value: yTickFormat ? yTickFormat(tick) : String(tick),
@@ -201,17 +226,20 @@ export function RoughLine<T>({
           roughness={roughness}
           seed={seed + 200}
         />
-        {drawableToPaths(linePath).map((p, i) => (
-          <path
-            key={`line-${i}`}
-            d={p.d}
-            stroke={p.stroke}
-            strokeWidth={p.strokeWidth}
-            fill="none"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        ))}
+        {linePaths.map((linePath, run) =>
+          drawableToPaths(linePath).map((p, i) => (
+            <path
+              key={`line-${run}-${i}`}
+              data-testid="rough-line-segment"
+              d={p.d}
+              stroke={p.stroke}
+              strokeWidth={p.strokeWidth}
+              fill="none"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          ))
+        )}
         {overlayPoints.length >= 2 && (
           <path
             data-testid="rough-line-overlay"

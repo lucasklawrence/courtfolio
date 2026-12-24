@@ -1,6 +1,7 @@
 import type { ExerciseGoal, FocusCategory, MonthlyFocus, StrengthSet } from '@/types/weight-room'
 import { PACIFIC_CLOCK, inclusiveDaySpan, shiftDayKey, type DayClock } from './clock'
 import { countedReps } from './set-reps'
+import { createWorkingSetTally } from './working-sets'
 
 export type { FocusCategory }
 
@@ -186,11 +187,14 @@ export function computeFocusAdherence(
 
   // Bucket this focus's in-window volume by day.
   const volumeByDay = new Map<string, number>()
+  // A sets target counts working sets: three drops of one pass down a rack
+  // advance it once, not three times.
+  const tally = createWorkingSetTally()
   for (const s of sets) {
     if (s.exercise !== focus.exercise) continue
     const day = clock.safeDayKey(s.logged_at)
     if (day === '' || day < focus.start_date || day > lastElapsed) continue
-    const increment = focus.target_kind === 'sets' ? 1 : countedReps(s)
+    const increment = focus.target_kind === 'sets' ? tally(s, day) : countedReps(s)
     volumeByDay.set(day, (volumeByDay.get(day) ?? 0) + increment)
   }
 
@@ -390,12 +394,13 @@ export function buildFocusLaneCells(
   // Pre-bucket sets by `${exercise}|${dayKey}` for O(sets + days) performance.
   const repsByKey = new Map<string, number>()
   const setCountByKey = new Map<string, number>()
+  const tally = createWorkingSetTally()
   for (const s of sets) {
     const day = clock.safeDayKey(s.logged_at)
     if (day === '') continue
     const k = `${s.exercise}|${day}`
     repsByKey.set(k, (repsByKey.get(k) ?? 0) + countedReps(s))
-    setCountByKey.set(k, (setCountByKey.get(k) ?? 0) + 1)
+    setCountByKey.set(k, (setCountByKey.get(k) ?? 0) + tally(s, day))
   }
 
   const cells: FocusDayCell[] = []
@@ -502,13 +507,15 @@ export function summarizeFocusCampaigns(
   // a nested window covers belongs to the nested window alone, and a day
   // another exercise's window holds the lane belongs to neither.
   const volumeByDay = new Map<string, { reps: number; sets: number }>()
+  // Working sets, the unit the adherence streak beside this summary counts in.
+  const tally = createWorkingSetTally()
   for (const s of sets) {
     if (s.exercise !== exercise) continue
     const day = clock.safeDayKey(s.logged_at)
     if (day === '') continue
     const entry = volumeByDay.get(day) ?? { reps: 0, sets: 0 }
     entry.reps += countedReps(s)
-    entry.sets += 1
+    entry.sets += tally(s, day)
     volumeByDay.set(day, entry)
   }
   let daysHit = 0

@@ -2,7 +2,11 @@ import type { JSX } from 'react'
 
 import { RoughLine, chartPalette } from '@/components/training-facility/shared/charts'
 import { formatDayKey, pacificWallClock } from '@/lib/training-facility/day-keys'
-import type { TemplateHistory, TemplateRunPoint } from '@/lib/training-facility/template-history'
+import {
+  runHasNoRecordedReps,
+  type TemplateHistory,
+  type TemplateRunPoint,
+} from '@/lib/training-facility/template-history'
 
 /** Cream axis ink that reads on the Weight Room's dark page surface. */
 const AXIS_COLOR = 'rgba(247, 234, 217, 0.55)'
@@ -57,7 +61,8 @@ export function TemplateRunCharts({ history, accentColor }: TemplateRunChartsPro
       >
         <RunChart
           data={runs}
-          y={run => run.tonnage}
+          // Tonnage is reps × load, so a run with no counted reps has none to plot.
+          y={run => (runHasNoRecordedReps(run) ? null : run.tonnage)}
           stroke={stroke}
           yLabel="lb"
           yTickFormat={value => `${Math.round(value / 1000)}k`}
@@ -76,7 +81,7 @@ export function TemplateRunCharts({ history, accentColor }: TemplateRunChartsPro
         <div className="flex flex-col gap-4">
           <RunChart
             data={runs}
-            y={run => run.totalReps}
+            y={run => (runHasNoRecordedReps(run) ? null : run.totalReps)}
             stroke={stroke}
             yLabel="reps"
             yTickFormat={value => String(Math.round(value))}
@@ -172,8 +177,8 @@ function ChartCard({ title, subtitle, children }: ChartCardProps): JSX.Element {
 interface RunChartProps {
   /** Runs to plot, oldest first. */
   data: readonly TemplateRunPoint[]
-  /** The value to plot for a run. */
-  y: (run: TemplateRunPoint) => number
+  /** The value to plot for a run, or `null` to leave a gap at that run. */
+  y: (run: TemplateRunPoint) => number | null
   /** Line color. */
   stroke: string
   /** Left-axis unit label. */

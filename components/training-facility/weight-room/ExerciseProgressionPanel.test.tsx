@@ -230,4 +230,57 @@ describe('exerciseTrendHref', () => {
       '/training-facility/weight-room/exercises/pullups?preview=demo'
     )
   })
+
+  describe('a day with no recorded rep count (#457)', () => {
+    /** Pull-up days where the middle one's only set was never counted. */
+    const withUncountedDay = (reps: (number | null)[]): ExerciseProgression =>
+      progressionFor(
+        reps.map((count, i) => ({
+          id: `pullups-gap-${i}`,
+          logged_at: `2026-06-${String(1 + i * 5).padStart(2, '0')}T19:00:00-07:00`,
+          exercise: 'pullups',
+          reps: count,
+          ...(count === null ? { to_failure: true } : {}),
+        })),
+        'pullups'
+      )
+    const bestSetChart = (name: RegExp): HTMLElement => screen.getByRole('img', { name })
+    const segmentsIn = (chart: HTMLElement): number =>
+      chart.querySelectorAll('[data-testid="rough-line-segment"]').length
+
+    it('leaves a gap in the best-set line instead of a point at zero', () => {
+      const { unmount } = render(
+        <ExerciseProgressionPanel
+          progression={withUncountedDay([8, 9, 10, 11])}
+          displayName="Pullups"
+          coverage={NO_COVERAGE}
+        />
+      )
+      const unbroken = segmentsIn(bestSetChart(/pullups best set in reps across 4 training days/i))
+      unmount()
+
+      render(
+        <ExerciseProgressionPanel
+          progression={withUncountedDay([8, 9, null, 10, 11])}
+          displayName="Pullups"
+          coverage={NO_COVERAGE}
+        />
+      )
+      // Four counted days, named as four, drawn as two runs with no zero tick.
+      const chart = bestSetChart(/pullups best set in reps across 4 training days/i)
+      expect(segmentsIn(chart)).toBe(unbroken * 2)
+      expect([...chart.querySelectorAll('text')].map(t => t.textContent)).not.toContain('0')
+    })
+
+    it('shows the empty state when fewer than two days have a count', () => {
+      render(
+        <ExerciseProgressionPanel
+          progression={withUncountedDay([8, null, null])}
+          displayName="Pullups"
+          coverage={NO_COVERAGE}
+        />
+      )
+      expect(screen.getByText(/not enough pullups training days yet/i)).toBeInTheDocument()
+    })
+  })
 })

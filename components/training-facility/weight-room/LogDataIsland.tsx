@@ -15,6 +15,7 @@ import { targetForDay } from '@/lib/training-facility/goal-targets'
 import type { SetPatch } from '@/lib/training-facility/set-edit'
 import { countedReps } from '@/lib/training-facility/set-reps'
 import { computeStrengthStreaks } from '@/lib/training-facility/strength-streaks'
+import { countWorkingSets } from '@/lib/training-facility/working-sets'
 import {
   filterSetsForDay,
   formatDayLabel,
@@ -202,7 +203,8 @@ export function LogDataIsland({ templates = [] }: LogDataIslandProps = {}): JSX.
     }
     return {
       goal: { ...goal, daily_target: bar.target },
-      totalReps: setsForDay.filter(s => s.exercise === goal.exercise).length,
+      // Working sets, so one pass down a rack fills the ring once (#457).
+      totalReps: countWorkingSets(setsForDay.filter(s => s.exercise === goal.exercise)),
       unit: 'sets',
     }
   })
@@ -516,7 +518,7 @@ function buildFocusCardProps(
   const focusSetsToday = setsForDay.filter(s => s.exercise === focus.exercise)
   const todayProgress =
     focus.target_kind === 'sets'
-      ? focusSetsToday.length
+      ? countWorkingSets(focusSetsToday)
       : focusSetsToday.reduce((n, s) => n + countedReps(s), 0)
   return {
     focus,
