@@ -9,6 +9,7 @@ import { notFound } from 'next/navigation'
 
 import { TrainingPage } from '@/components/training-facility/TrainingPage'
 import { PreviewModeBadge } from '@/components/training-facility/shared/PreviewModeBadge'
+import { DropSetPlanPanel } from '@/components/training-facility/weight-room/DropSetPlanPanel'
 import {
   ExerciseProgressionPanel,
   exerciseTrendHref,
@@ -18,6 +19,7 @@ import { TemplateRunCharts } from '@/components/training-facility/weight-room/Te
 import { WeightRoomSubNav } from '@/components/training-facility/weight-room/WeightRoomSubNav'
 import { isWeightRoomEnabled } from '@/lib/feature-flags'
 import { formatDayKey } from '@/lib/training-facility/day-keys'
+import { buildDropSetComparisons } from '@/lib/training-facility/drop-set-plan'
 import {
   buildExerciseProgression,
   buildSetDetailCoverage,
@@ -55,6 +57,9 @@ const MIN_PANEL_DAYS = 2
  * them: "how is Chest Day 1 going" meant opening four movement pages and doing
  * the joining by eye.
  *
+ * A template with a drop-set slot also gets its prescribed rack beside what each
+ * session ran (#440).
+ *
  * Two halves. The whole-workout charts treat each run as one point — tonnage,
  * volume, duration — and the per-movement panels below reuse the #412 trend,
  * narrowed to the sets logged *in this workout*, so a lift that also appears
@@ -90,6 +95,9 @@ export default async function WeightRoomTemplatePage({
     set => set.workout_id !== undefined && runIds.has(set.workout_id)
   )
   const exerciseLabels = buildExerciseLabels(exercises)
+  // Prescribed rack against what each session ran (#440). Empty for a template
+  // with no drop-set slot, which is most of them.
+  const dropSets = buildDropSetComparisons(template, workouts, sets)
 
   const panels = templateHistory.movements
     .map(movement => ({
@@ -146,6 +154,18 @@ export default async function WeightRoomTemplatePage({
           exerciseLabels={exerciseLabels}
           exerciseHref={slug => exerciseTrendHref(slug, isPreviewMode)}
         />
+
+        {dropSets.map(comparison => (
+          <DropSetPlanPanel
+            key={comparison.slotId}
+            comparison={comparison}
+            displayName={slugLabel(comparison.exercise, undefined, exerciseLabels)}
+            exerciseName={slug => slugLabel(slug, undefined, exerciseLabels)}
+            workoutHref={id =>
+              isPreviewMode ? `${WORKOUTS_ROUTE}/${id}?preview=demo` : `${WORKOUTS_ROUTE}/${id}`
+            }
+          />
+        ))}
 
         {panels.length > 0 ? (
           <section className="flex flex-col gap-8" data-testid="template-movement-panels">

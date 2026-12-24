@@ -206,7 +206,15 @@ const DEMO_SLOT_IDS = {
   incline: 'demo-slot-incline',
   fly: 'demo-slot-fly',
   dips: 'demo-slot-dips',
+  flyRack: 'demo-slot-fly-rack',
 } as const
+
+/** The finishing drop set's rungs, heaviest first, with stable step ids. */
+const DEMO_RACK_STEPS = [30, 25, 20].map((load, position) => ({
+  id: `demo-step-fly-rack-${position}`,
+  position,
+  target_weight_lbs: load,
+}))
 
 /** Catalog rows behind the demo template. Multipliers are what make the dumbbell tonnage honest. */
 const DEMO_EXERCISES: WeightRoomExercise[] = [
@@ -237,10 +245,20 @@ const DEMO_EXERCISES: WeightRoomExercise[] = [
     muscle_group: 'chest',
   },
   { slug: 'dips', display_name: 'Dips', equipment: 'bodyweight', muscle_group: 'chest' },
+  {
+    slug: 'dumbbell-fly',
+    display_name: 'Dumbbell Fly',
+    equipment: 'dumbbell',
+    muscle_group: 'chest',
+    load_multiplier: 2,
+  },
   { slug: 'pushups', display_name: 'Pushups', equipment: 'bodyweight', muscle_group: 'chest' },
 ]
 
-/** The demo template — four slots, one of which declares the swap the newer session takes. */
+/**
+ * The demo template — four straight slots, one of which declares the swap the
+ * newer session takes, then a drop set down the dumbbell rack to finish.
+ */
 const DEMO_TEMPLATE: WorkoutTemplate = {
   id: DEMO_TEMPLATE_ID,
   name: 'Chest Day 1',
@@ -286,6 +304,15 @@ const DEMO_TEMPLATE: WorkoutTemplate = {
       steps: [],
       alternates: [],
     },
+    {
+      id: DEMO_SLOT_IDS.flyRack,
+      position: 4,
+      exercise: 'dumbbell-fly',
+      target_sets: 1,
+      notes: 'Down the rack to failure',
+      steps: DEMO_RACK_STEPS,
+      alternates: [],
+    },
   ],
 }
 
@@ -297,9 +324,26 @@ const DEMO_TEMPLATE: WorkoutTemplate = {
  */
 interface DemoSetPlan {
   exercise: string
-  reps: number
+  /** `null` for a drop taken to failure, where no count was recorded. */
+  reps: number | null
   weight?: number
   slot?: string
+  /** Index into {@link DEMO_RACK_STEPS} for a drop of the finishing drop set. */
+  step?: number
+  /** Drops sharing a group are one pass, so they count as one set. */
+  group?: number
+}
+
+/** One drop of the finishing drop set: to failure, so no rep count. */
+function demoDrop(step: number, weight?: number): DemoSetPlan {
+  return {
+    exercise: 'dumbbell-fly',
+    reps: null,
+    ...(weight === undefined ? {} : { weight }),
+    slot: DEMO_SLOT_IDS.flyRack,
+    step,
+    group: 0,
+  }
 }
 
 /** The older session: everything prescribed, done as prescribed. */
@@ -318,12 +362,17 @@ const DEMO_PREVIOUS_SETS: DemoSetPlan[] = [
   { exercise: 'dips', reps: 12, slot: DEMO_SLOT_IDS.dips },
   { exercise: 'dips', reps: 10, slot: DEMO_SLOT_IDS.dips },
   { exercise: 'dips', reps: 9, slot: DEMO_SLOT_IDS.dips },
+  // The drop set as prescribed: every rung, at the planned loads.
+  demoDrop(0, 30),
+  demoDrop(1, 25),
+  demoDrop(2, 20),
 ]
 
 /**
  * The newer session: the rack was taken, so the bench slot ran on dumbbells and
  * came up a set short, the incline went up 5 lb a hand (a load PR), and a few
- * pushup sets went in off-template.
+ * pushup sets went in off-template. The drop set started a rung light and its
+ * last drop recorded no load, which is what plan-vs-performed exists to show.
  */
 const DEMO_LATEST_SETS: DemoSetPlan[] = [
   { exercise: 'dumbbell-bench-press', reps: 8, weight: 65, slot: DEMO_SLOT_IDS.bench },
@@ -339,6 +388,9 @@ const DEMO_LATEST_SETS: DemoSetPlan[] = [
   { exercise: 'dips', reps: 14, slot: DEMO_SLOT_IDS.dips },
   { exercise: 'dips', reps: 11, slot: DEMO_SLOT_IDS.dips },
   { exercise: 'dips', reps: 10, slot: DEMO_SLOT_IDS.dips },
+  demoDrop(0, 25),
+  demoDrop(1, 20),
+  demoDrop(2),
   { exercise: 'pushups', reps: 25 },
   { exercise: 'pushups', reps: 25 },
 ]
@@ -365,6 +417,10 @@ function buildDemoWorkout(
       workout_id: workoutId,
       position: index,
       ...(entry.slot === undefined ? {} : { template_slot_id: entry.slot }),
+      ...(entry.step === undefined
+        ? {}
+        : { template_slot_step_id: DEMO_RACK_STEPS[entry.step].id, to_failure: true }),
+      ...(entry.group === undefined ? {} : { set_group: entry.group }),
     } satisfies StrengthSet
   })
 
@@ -415,7 +471,7 @@ export function buildWorkoutDemoData(now: Date = new Date()): WorkoutDemoData {
   const evening = (daysAgo: number): Date => new Date(pacificIsoDaysAgo(now, daysAgo, 18))
 
   const previous = buildDemoWorkout('demo-workout-1', evening(9), 58, DEMO_PREVIOUS_SETS)
-  const latest = buildDemoWorkout('demo-workout-2', evening(2), 52, DEMO_LATEST_SETS)
+  const latest = buildDemoWorkout('demo-workout-2', evening(2), 56, DEMO_LATEST_SETS)
 
   const imported: WeightRoomWorkout[] = DEMO_IMPORTED.map(
     ([daysAgo, durationMinutes, avgHr, maxHr], index) => {

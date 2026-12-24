@@ -66,6 +66,18 @@ test.describe('per-template view', () => {
       timeout: RENDER_TIMEOUT,
     })
 
+    // The demo template ends in a drop set, so its plan-vs-performed panel
+    // (#440) must render there: the prescribed rack, and the run that recorded
+    // no load for one drop saying so rather than showing a number.
+    if ((href as string).includes('preview=demo')) {
+      const dropSet = page.locator('[data-testid^="drop-set-plan-"]').first()
+      await expect(dropSet.getByTestId('drop-set-plan-prescribed')).toContainText('30 → 25 → 20 lb')
+      await expect(dropSet).toContainText('no load recorded')
+      await expect(dropSet.getByTestId('drop-set-plan-caveats')).toContainText(
+        '1 of 6 drops recorded no load'
+      )
+    }
+
     // A chart is meant to scroll inside its own card; the document must not.
     const doc = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
