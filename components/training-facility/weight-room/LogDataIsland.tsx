@@ -431,7 +431,12 @@ async function deleteSet(
   refetch: () => Promise<void>,
   label: string = set.exercise
 ): Promise<void> {
-  const ok = window.confirm(`Delete this set of ${set.reps} ${label}?`)
+  // A set with no recorded count (#440) must not read "set of null".
+  const ok = window.confirm(
+    set.reps === null
+      ? `Delete this ${label} set? Its rep count was not recorded.`
+      : `Delete this set of ${set.reps} ${label}?`
+  )
   if (!ok) return
   setBusy(true)
   try {

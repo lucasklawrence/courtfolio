@@ -276,6 +276,45 @@ describe('LogDataIsland — write orchestration', () => {
   })
 })
 
+describe('LogDataIsland — delete confirmation', () => {
+  it('names the rep count when there is one', async () => {
+    const confirm = vi.fn().mockReturnValue(false)
+    vi.stubGlobal('confirm', confirm)
+    render(<LogDataIsland />)
+    await selectDay(PAST_DAY)
+    await userEvent.click(await screen.findByRole('button', { name: /^delete set of 30/i }))
+    expect(confirm).toHaveBeenCalledWith('Delete this set of 30 pullups?')
+  })
+
+  it('never says "set of null" for a set whose reps were not recorded (#457)', async () => {
+    const confirm = vi.fn().mockReturnValue(false)
+    vi.stubGlobal('confirm', confirm)
+    const data = fixture()
+    data.sets = [
+      {
+        id: 'drop-1',
+        logged_at: `${PAST_DAY}T19:00:00Z`,
+        exercise: 'pullups',
+        reps: null,
+        weight_lbs: 30,
+        to_failure: true,
+      },
+    ]
+    getWeightRoomDataMock.mockResolvedValue(data)
+    render(<LogDataIsland />)
+    await selectDay(PAST_DAY)
+    await userEvent.click(await screen.findByRole('button', { name: /^delete set/i }))
+
+    expect(confirm).toHaveBeenCalledWith('Delete this pullups set? Its rep count was not recorded.')
+    // Declined, so nothing was deleted.
+    expect(
+      fetchMock.mock.calls.some(
+        ([, init]) => (init as RequestInit | undefined)?.method === 'DELETE'
+      )
+    ).toBe(false)
+  })
+})
+
 describe('LogDataIsland — stale response guard', () => {
   it('ignores a stale read that lands after a newer one', async () => {
     // The mount read's interleaving is React's double-invoked mount effect:

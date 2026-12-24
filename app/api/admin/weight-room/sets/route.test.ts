@@ -18,7 +18,7 @@ vi.mock('@/lib/auth/require-admin', () => ({
 const insertMock = vi.fn()
 const supabaseChain = {
   from: vi.fn(() => supabaseChain),
-  insert: vi.fn(() => supabaseChain),
+  insert: vi.fn((_row: Record<string, unknown>) => supabaseChain),
   select: vi.fn(() => supabaseChain),
   single: vi.fn(() => insertMock()),
 }
@@ -169,6 +169,83 @@ describe('POST /api/admin/weight-room/sets', () => {
       }) as never
     )
     expect(res.status).toBe(400)
+    expect(supabaseChain.insert).not.toHaveBeenCalled()
+  })
+
+  it('stores a set whose rep count was never recorded as null, not as a number (#457)', async () => {
+    requireAdminMock.mockResolvedValue({ ok: true, email: 'a@b.com' })
+    insertMock.mockResolvedValueOnce({ data: { id: 'x' }, error: null })
+    const res = await POST(
+      makeRequest({
+        exercise: 'dumbbell-curl',
+        reps: null,
+        weight_lbs: 30,
+        to_failure: true,
+        workout_id: '44444444-4444-4444-8444-444444444444',
+        set_group: 1,
+      }) as never
+    )
+    expect(res.status).toBe(201)
+    const inserted = supabaseChain.insert.mock.calls[0][0]
+    expect(inserted).toMatchObject({ reps: null, weight_lbs: 30, to_failure: true, set_group: 1 })
+  })
+
+  it('writes set group 0, the first pass, rather than dropping it as falsy (#457)', async () => {
+    requireAdminMock.mockResolvedValue({ ok: true, email: 'a@b.com' })
+    insertMock.mockResolvedValueOnce({ data: { id: 'x' }, error: null })
+    await POST(
+      makeRequest({
+        exercise: 'dumbbell-curl',
+        reps: null,
+        workout_id: '44444444-4444-4444-8444-444444444444',
+        set_group: 0,
+      }) as never
+    )
+    expect(supabaseChain.insert.mock.calls[0][0]).toMatchObject({ set_group: 0 })
+  })
+
+  it('leaves the group and failure columns out for an ordinary set (#457)', async () => {
+    requireAdminMock.mockResolvedValue({ ok: true, email: 'a@b.com' })
+    insertMock.mockResolvedValueOnce({ data: { id: 'x' }, error: null })
+    await POST(makeRequest({ exercise: 'pushups', reps: 25, to_failure: false }) as never)
+    const inserted = supabaseChain.insert.mock.calls[0][0]
+    expect(inserted).not.toHaveProperty('set_group')
+    expect(inserted).not.toHaveProperty('to_failure')
+  })
+
+  it('still rejects a body with no reps key at all (#457)', async () => {
+    // `null` has to be said out loud: a forgotten key must not become a set
+    // stored as unrecorded.
+    requireAdminMock.mockResolvedValue({ ok: true, email: 'a@b.com' })
+    const res = await POST(makeRequest({ exercise: 'dumbbell-curl', weight_lbs: 30 }) as never)
+    expect(res.status).toBe(400)
+    expect(supabaseChain.insert).not.toHaveBeenCalled()
+  })
+
+  it('rejects a set group that is negative, fractional or too large for the column (#457)', async () => {
+    requireAdminMock.mockResolvedValue({ ok: true, email: 'a@b.com' })
+    for (const set_group of [-1, 1.5, 40000]) {
+      const res = await POST(
+        makeRequest({
+          exercise: 'pushups',
+          reps: 5,
+          workout_id: '44444444-4444-4444-8444-444444444444',
+          set_group,
+        }) as never
+      )
+      expect(res.status).toBe(400)
+    }
+    expect(supabaseChain.insert).not.toHaveBeenCalled()
+  })
+
+  it('rejects a group with no workout, and to_failure with a rep count (#457)', async () => {
+    requireAdminMock.mockResolvedValue({ ok: true, email: 'a@b.com' })
+    const loose = await POST(makeRequest({ exercise: 'pushups', reps: 5, set_group: 0 }) as never)
+    expect(loose.status).toBe(400)
+    const counted = await POST(
+      makeRequest({ exercise: 'pushups', reps: 5, to_failure: true }) as never
+    )
+    expect(counted.status).toBe(400)
     expect(supabaseChain.insert).not.toHaveBeenCalled()
   })
 

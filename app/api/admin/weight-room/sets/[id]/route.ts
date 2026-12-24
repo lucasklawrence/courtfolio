@@ -77,8 +77,13 @@ async function handleDELETE(_request: NextRequest, ctx: Context): Promise<NextRe
  * required.
  *
  * `weight_lbs` and `variant` accept an explicit `null` to clear them, so a set
- * logged as weighted by mistake can become a bodyweight set again. An omitted
- * key always means "leave alone".
+ * logged as weighted by mistake can become a bodyweight set again. `reps: null`
+ * sets a count back to "not recorded", and `set_group: null` takes a row out of
+ * its pass. An omitted key always means "leave alone".
+ *
+ * Recording a count on a set clears `to_failure` unless the patch says
+ * otherwise: that flag means the count was not recorded, and a set carrying
+ * both would add its reps to totals while still rendering as "to failure".
  *
  * Deliberately cannot move a set between workouts or slots: those links are
  * the record of where the set was performed, and a typo in the reps is not a
@@ -131,6 +136,10 @@ async function handlePATCH(request: NextRequest, ctx: Context): Promise<NextResp
   const changes: Record<string, unknown> = { updated_at: new Date().toISOString() }
   for (const [key, value] of Object.entries(patch)) {
     if (value !== undefined) changes[key] = value
+  }
+
+  if (typeof patch.reps === 'number' && patch.to_failure === undefined) {
+    changes.to_failure = false
   }
 
   const supabase = createAdminSupabaseClient()

@@ -74,6 +74,22 @@ const positiveInt = (): z.ZodType<number> =>
  * {@link positiveInt}: the Turbopack dev bundler mis-transpiles
  * `z.number().int()` when this module is pulled into a client bundle.
  */
+/** Largest value a Postgres `smallint` column holds. */
+const SMALLINT_MAX = 32767
+
+/**
+ * `set_group` on a write (#440): a non-negative integer that fits the column,
+ * which is `smallint`. Without the upper bound an oversized value passes
+ * validation and comes back from Postgres as a 500 instead of a 400.
+ */
+const setGroupWriteField = (): z.ZodType<number> =>
+  z
+    .number()
+    .refine(
+      n => Number.isInteger(n) && n >= 0 && n <= SMALLINT_MAX,
+      `must be an integer from 0 to ${SMALLINT_MAX}`
+    )
+
 const nonNegativeInt = (): z.ZodType<number> =>
   z.number().refine(n => Number.isInteger(n) && n >= 0, 'must be a non-negative integer')
 
@@ -248,11 +264,16 @@ export type WeightRoomGoalUpsert = z.infer<typeof WeightRoomGoalUpsertSchema>
  * the exercise + reps pair; `logged_at` is optional (the API defaults
  * to `now()` when omitted, matching the Today View's "log this set
  * now" UX) and `id` is server-generated.
+ *
+ * `reps` is required but may be `null` (#457): a set whose count was never
+ * recorded, such as a rack-run drop taken to failure. The key has to be sent
+ * either way, so a caller that simply forgot it gets a 400 rather than a set
+ * stored as unrecorded.
  */
 export const WeightRoomSetCreateSchema = z
   .object({
     exercise: exerciseWriteField(),
-    reps: positiveInt(),
+    reps: positiveInt().nullable(),
     logged_at: z.string().min(1).optional(),
     // Optional grip / width / tempo (#254). Lowercased + trimmed;
     // empty / whitespace / null all normalize to `undefined` so the
@@ -277,6 +298,13 @@ export const WeightRoomSetCreateSchema = z
     // below, which rejects a step with no slot rather than storing a set that
     // claims to belong to a sequence in no slot.
     template_slot_step_id: z.string().uuid().optional(),
+    // Whether the set went to failure (#435). With `reps: null` this is what
+    // makes a logged drop read the same as an imported one, `30 lb to failure`.
+    to_failure: z.boolean().optional(),
+    // Rows sharing (workout_id, exercise, set_group) are one working set, the
+    // drops of one pass down a rack (#440). Omitted for an ordinary set. Zero
+    // is a valid group, so the route must not drop it on a falsy check.
+    set_group: setGroupWriteField().optional(),
   })
   // `.strict()` before `.refine()`, not after: refine returns an effects
   // wrapper, and chaining strict onto that is at best ambiguous — the
@@ -286,6 +314,19 @@ export const WeightRoomSetCreateSchema = z
   .refine(body => body.template_slot_step_id === undefined || body.template_slot_id !== undefined, {
     message: 'template_slot_step_id requires template_slot_id — a step belongs to a slot.',
     path: ['template_slot_step_id'],
+  })
+  // A group is identified within a session. Two unrelated loose rows that
+  // happened to share a number on one day would otherwise read as one set.
+  .refine(body => body.set_group === undefined || body.workout_id !== undefined, {
+    message: 'set_group requires workout_id — a pass belongs to a session.',
+    path: ['set_group'],
+  })
+  // `to_failure` means the count was not recorded, and every reader takes it
+  // that way: the set renders as "to failure" with no number. A count sent
+  // alongside it would be added to totals and shown nowhere.
+  .refine(body => body.to_failure !== true || body.reps === null, {
+    message: 'to_failure means the rep count was not recorded — send reps: null with it.',
+    path: ['to_failure'],
   })
 
 /** Validated body of `POST /api/admin/weight-room/sets`. */
@@ -301,11 +342,17 @@ export type WeightRoomSetCreate = z.infer<typeof WeightRoomSetCreateSchema>
  * `weight_lbs` and `variant` accept an explicit `null` to *clear* them: a set
  * logged as weighted by mistake has to be able to become a bodyweight set
  * again, which an omitted key can't express under PATCH semantics.
+ *
+ * `reps` and `set_group` accept `null` the same way (#457): `reps: null` turns
+ * a count typed by mistake back into "not recorded", and `set_group: null`
+ * takes a row out of its pass so it counts as a set on its own.
  */
 export const WeightRoomSetUpdateSchema = z
   .object({
     exercise: exerciseWriteField(),
-    reps: positiveInt(),
+    reps: positiveInt().nullable(),
+    to_failure: z.boolean(),
+    set_group: setGroupWriteField().nullable(),
     logged_at: z.string().min(1),
     weight_lbs: z.number().nonnegative().nullable(),
     variant: z.union([z.string(), z.null()]).transform(v => {
@@ -316,8 +363,15 @@ export const WeightRoomSetUpdateSchema = z
   })
   .strict()
   .partial()
+  // Same rule as on create. Only what the patch itself says can be checked
+  // here; the route handles a count arriving on a row already marked.
+  .refine(patch => !(patch.to_failure === true && typeof patch.reps === 'number'), {
+    message: 'to_failure means the rep count was not recorded — send reps: null with it.',
+    path: ['to_failure'],
+  })
   .refine(patch => Object.values(patch).some(v => v !== undefined), {
-    message: 'At least one field (exercise, reps, logged_at, weight_lbs, or variant) is required.',
+    message:
+      'At least one field (exercise, reps, to_failure, set_group, logged_at, weight_lbs, or variant) is required.',
   })
 
 /** Validated body of `PATCH /api/admin/weight-room/sets/[id]`. */
