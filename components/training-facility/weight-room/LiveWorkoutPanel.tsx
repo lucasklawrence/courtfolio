@@ -12,6 +12,8 @@ import {
   stepExercise,
   type SlotProgress,
 } from '@/lib/training-facility/live-workout'
+import type { SetPatch } from '@/lib/training-facility/set-edit'
+import { repsLabel } from '@/lib/training-facility/set-reps'
 import { formatSlotPrescription } from '@/lib/training-facility/template-format'
 import { workoutDurationMinutes } from '@/lib/training-facility/workout-sessions'
 import type {
@@ -20,6 +22,8 @@ import type {
   WeightRoomWorkout,
   WorkoutTemplate,
 } from '@/types/weight-room'
+
+import { SetEditForm } from './SetEditForm'
 
 /** Props for {@link LiveWorkoutPanel}. */
 export interface LiveWorkoutPanelProps {
@@ -40,8 +44,8 @@ export interface LiveWorkoutPanelProps {
 }
 
 /**
- * The live workout surface (#376) — start from a template, then log, swap, add,
- * and end.
+ * The live workout surface (#376) — start from a template, then log, correct,
+ * swap, add, and end.
  *
  * Sits **above** the grease-the-groove dashboard rather than replacing it, so a
  * desk pushup set mid-session is still one tap. That matters more than it
@@ -65,6 +69,8 @@ export function LiveWorkoutPanel({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [templateId, setTemplateId] = useState<string>('')
+  /** The extra-work set whose edit form is open, if any. */
+  const [editingExtraId, setEditingExtraId] = useState<string | null>(null)
 
   // Built from the roster rather than from goals: a gym movement has no daily
   // goal at all, so a goal-derived lookup would render every one of them as a
@@ -249,6 +255,19 @@ export function LiveWorkoutPanel({
     )
   }
 
+  /**
+   * Correct a logged set in place (#522). PATCH rather than remove-and-relog,
+   * so the set keeps its `position`, its slot and its `logged_at`.
+   */
+  async function editSet(id: string, patch: SetPatch): Promise<boolean> {
+    return post(
+      `/api/admin/weight-room/sets/${id}`,
+      { method: 'PATCH', body: JSON.stringify(patch) },
+      'Could not save the change',
+      onChanged
+    )
+  }
+
   async function deleteSet(id: string): Promise<void> {
     const ok = await post(
       `/api/admin/weight-room/sets/${id}`,
@@ -348,6 +367,7 @@ export function LiveWorkoutPanel({
               lastElsewhere={lastByExercise.get(entry.performedExercise) ?? null}
               disabled={disabled || busy}
               onLog={logSet}
+              onEditSet={editSet}
               onDeleteSet={deleteSet}
             />
           ))}
@@ -364,27 +384,48 @@ export function LiveWorkoutPanel({
             Extra work
           </h4>
           <ul className="mt-1 space-y-1">
-            {extras.map(set => (
-              <li
-                key={set.id}
-                className="flex items-center gap-2 font-mono text-[11px] text-white/60"
-              >
-                <span>{slugLabel(set.exercise, undefined, labels)}</span>
-                <span className="text-white/40">
-                  {set.reps}
-                  {set.weight_lbs != null ? ` × ${set.weight_lbs} lb` : ''}
-                </span>
-                <button
-                  type="button"
-                  aria-label="Remove set"
-                  disabled={disabled || busy}
-                  onClick={() => void deleteSet(set.id)}
-                  className="ml-auto px-1 text-white/40 transition hover:text-rose-300 disabled:opacity-30"
-                >
-                  ✕
-                </button>
-              </li>
-            ))}
+            {extras.map(set => {
+              const name = slugLabel(set.exercise, undefined, labels)
+              const isEditing = editingExtraId === set.id
+              return (
+                <li key={set.id} className="font-mono text-[11px] text-white/60">
+                  <div className="flex items-center gap-2">
+                    <span>{name}</span>
+                    <span className="text-white/40">{setSummary(set, ' × ', ' lb')}</span>
+                    <button
+                      type="button"
+                      aria-label={`Edit ${name} set`}
+                      aria-expanded={isEditing}
+                      disabled={disabled || busy}
+                      onClick={() => setEditingExtraId(isEditing ? null : set.id)}
+                      className="ml-auto rounded border border-white/15 px-2 text-[10px] uppercase tracking-[0.14em] text-white/60 transition hover:bg-white/10 disabled:opacity-30"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Remove set"
+                      disabled={disabled || busy}
+                      onClick={() => void deleteSet(set.id)}
+                      className="px-1 text-white/40 transition hover:text-rose-300 disabled:opacity-30"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  {isEditing ? (
+                    <div className="mt-2 rounded border border-white/10 bg-black/25 p-2">
+                      <SetEditForm
+                        set={set}
+                        label={`Edit ${name} set`}
+                        disabled={disabled || busy}
+                        onSave={patch => editSet(set.id, patch)}
+                        onClose={() => setEditingExtraId(null)}
+                      />
+                    </div>
+                  ) : null}
+                </li>
+              )
+            })}
           </ul>
         </div>
       ) : null}
@@ -396,6 +437,14 @@ export function LiveWorkoutPanel({
       />
     </section>
   )
+}
+
+/**
+ * A logged set as short text: reps, then the load when it has one. An
+ * unrecorded rep count shows as a dash, never as nothing.
+ */
+function setSummary(set: StrengthSet, times: string, unit: string): string {
+  return `${repsLabel(set)}${set.weight_lbs != null ? `${times}${set.weight_lbs}${unit}` : ''}`
 }
 
 /** Inline, retryable failure line. Never escalates to a page-level error. */
@@ -428,6 +477,8 @@ interface SlotCardProps {
     slotId: string | null,
     stepId?: string | null
   ) => Promise<boolean>
+  /** Resolves `true` only when the server confirmed the correction. */
+  onEditSet: (id: string, patch: SetPatch) => Promise<boolean>
   onDeleteSet: (id: string) => Promise<void>
 }
 
@@ -438,6 +489,7 @@ function SlotCard({
   lastElsewhere,
   disabled,
   onLog,
+  onEditSet,
   onDeleteSet,
 }: SlotCardProps): JSX.Element {
   const { slot, sets, performedExercise, isSubstituted, isComplete, isStepped, steps, nextStep } =
@@ -450,6 +502,12 @@ function SlotCard({
   const stepIndex = nextStep === null ? -1 : steps.findIndex(st => st.id === nextStep.id)
   const defaults = nextSetDefaults(slot, sets, lastElsewhere, nextStep)
   const [swapOpen, setSwapOpen] = useState(false)
+  // The logged set being corrected. Looked up in `sets` on every render, so a
+  // set removed by a refetch closes its form instead of leaving one open
+  // against a row that is gone.
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const editingIndex = sets.findIndex(set => set.id === editingId)
+  const editing = editingIndex === -1 ? null : sets[editingIndex]
 
   // Edits are held against the step they were typed for, and *derived* during
   // render rather than synced in an effect (#407).
@@ -546,22 +604,51 @@ function SlotCard({
 
       {sets.length > 0 ? (
         <ul className="mt-2 flex flex-wrap gap-1.5">
-          {sets.map((set, index) => (
-            <li key={set.id}>
-              <button
-                type="button"
-                aria-label={`Remove set ${index + 1}`}
-                disabled={disabled}
-                onClick={() => void onDeleteSet(set.id)}
-                title="Tap to remove"
-                className="rounded border border-white/15 bg-white/5 px-2 py-1 font-mono text-[11px] text-white/70 transition hover:border-rose-300/40 hover:text-rose-200 disabled:opacity-30"
-              >
-                {set.reps}
-                {set.weight_lbs != null ? `×${set.weight_lbs}` : ''}
-              </button>
-            </li>
-          ))}
+          {sets.map((set, index) => {
+            const isEditing = editing?.id === set.id
+            return (
+              <li key={set.id}>
+                {/* Opens the set rather than removing it (#522): a chip is a
+                    small target next to the Log button, and a stray tap used
+                    to delete a set outright. Remove is inside the form. */}
+                <button
+                  type="button"
+                  aria-label={`Edit set ${index + 1}`}
+                  aria-expanded={isEditing}
+                  disabled={disabled}
+                  onClick={() => setEditingId(isEditing ? null : set.id)}
+                  title="Tap to edit or remove"
+                  className={`rounded border px-2 py-1 font-mono text-[11px] transition disabled:opacity-30 ${
+                    isEditing
+                      ? 'border-amber-300/60 bg-amber-300/10 text-amber-100'
+                      : 'border-white/15 bg-white/5 text-white/70 hover:border-amber-300/40 hover:text-amber-100'
+                  }`}
+                >
+                  {setSummary(set, '×', '')}
+                </button>
+              </li>
+            )
+          })}
         </ul>
+      ) : null}
+
+      {editing !== null ? (
+        <div className="mt-2 rounded border border-amber-300/25 bg-black/30 p-2">
+          <SetEditForm
+            // Keyed by set so switching chips reseeds the fields instead of
+            // carrying one set's typed values over to another.
+            key={editing.id}
+            set={editing}
+            label={`Edit set ${editingIndex + 1}`}
+            disabled={disabled}
+            onSave={patch => onEditSet(editing.id, patch)}
+            onClose={() => setEditingId(null)}
+            onRemove={() => {
+              setEditingId(null)
+              void onDeleteSet(editing.id)
+            }}
+          />
+        </div>
       ) : null}
 
       <div className="mt-2 flex flex-wrap items-end gap-2">

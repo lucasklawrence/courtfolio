@@ -12,6 +12,7 @@ import {
 } from '@/lib/training-facility/monthly-focus'
 import { goalDayTargetResolver } from '@/lib/training-facility/focus-scoring'
 import { targetForDay } from '@/lib/training-facility/goal-targets'
+import type { SetPatch } from '@/lib/training-facility/set-edit'
 import { countedReps } from '@/lib/training-facility/set-reps'
 import { computeStrengthStreaks } from '@/lib/training-facility/strength-streaks'
 import {
@@ -58,7 +59,7 @@ import {
  * computation regardless of the selected day.
  *
  * Always renders the admin-only surfaces (quick-log form + set-list
- * delete buttons) because the parent page is already admin-gated by
+ * edit and delete buttons) because the parent page is already admin-gated by
  * `requireAdminPage()`. No empty-state preview branch — admins log
  * real sets, not a demo fixture.
  *
@@ -337,6 +338,7 @@ export function LogDataIsland({ templates = [] }: LogDataIslandProps = {}): JSX.
                 slugLabel(s.exercise, goalsByExercise[s.exercise], exerciseLabels)
               )
             }
+            onEdit={(s, patch) => updateSet(s, patch, setBusy, refetch)}
             busy={busy}
             dayLabel={isBackfilling ? formatDayLabel(selectedDay) || selectedDay : 'Today'}
           />
@@ -375,6 +377,37 @@ async function logSet(
         ...(loggedAt ? { logged_at: loggedAt } : {}),
         ...(variant ? { variant } : {}),
       }),
+    })
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string }
+      throw new Error(body.error ?? `Save failed (${res.status})`)
+    }
+    await refetch()
+  } finally {
+    setBusy(false)
+  }
+}
+
+/**
+ * Correct one logged set through the admin PATCH endpoint, then refetch so the
+ * rings, totals and list reflect on-disk truth. The set keeps its id,
+ * `logged_at` and any workout position, which delete-and-relog would lose.
+ *
+ * @param patch Only the fields that changed; `null` clears a weight or grip.
+ * @throws with the server's message when the write is rejected.
+ */
+async function updateSet(
+  set: StrengthSet,
+  patch: SetPatch,
+  setBusy: (v: boolean) => void,
+  refetch: () => Promise<void>
+): Promise<void> {
+  setBusy(true)
+  try {
+    const res = await fetch(`/api/admin/weight-room/sets/${set.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
     })
     if (!res.ok) {
       const body = (await res.json().catch(() => ({}))) as { error?: string }
