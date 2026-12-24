@@ -283,6 +283,68 @@ describe('POST', () => {
   })
 })
 
+describe('sets with the same content', () => {
+  const TWINS = [
+    '3c9d2a10-5b1e-4f7a-8a2b-6d4e1f0c9b03',
+    '1a7e4b52-9c3d-4e6f-b1a0-2f8d7c6e5a01',
+    '2b8f5c63-0d4e-4f70-a2b1-3a9e8d7f6b02',
+  ]
+  const ids = async () => {
+    const body = await (await GET(request('', { query: RANGE }))).json()
+    return (body.sets as Array<{ id: string }>).map(s => s.id).filter(id => TWINS.includes(id))
+  }
+
+  it('keeps three sets that share exercise, reps and instant as three, in a stable order', async () => {
+    for (const id of TWINS) {
+      const res = await POST(request('', { method: 'POST', body: create({ id }) }))
+      expect(res.status).toBe(201)
+    }
+    expect((await stored()).filter(s => TWINS.includes(s.id as string))).toHaveLength(3)
+
+    const order = await ids()
+    expect([...order].sort()).toEqual([...TWINS].sort())
+    expect(await ids()).toEqual(order)
+    expect(await ids()).toEqual(order)
+
+    // A retry of one of them is still that one, not a fourth and not a clash with its twins.
+    const again = await POST(request('', { method: 'POST', body: create({ id: TWINS[1] }) }))
+    expect(again.status).toBe(200)
+    expect((await again.json()).id).toBe(TWINS[1])
+    expect(await ids()).toEqual(order)
+  })
+
+  it('edits and deletes one of them without touching its twins', async () => {
+    const made: Record<string, { updated_at: string }> = {}
+    for (const id of TWINS) {
+      made[id] = await (await POST(request('', { method: 'POST', body: create({ id }) }))).json()
+    }
+    const edited = await PATCH(
+      request(`/${TWINS[0]}`, {
+        method: 'PATCH',
+        body: { expected_updated_at: made[TWINS[0]].updated_at, reps: 9 },
+      }),
+      ctx(TWINS[0])
+    )
+    expect(edited.status).toBe(200)
+    const gone = await DELETE(
+      request(`/${TWINS[1]}`, {
+        method: 'DELETE',
+        query: `?expected_updated_at=${encodeURIComponent(made[TWINS[1]].updated_at)}`,
+      }),
+      ctx(TWINS[1])
+    )
+    expect(gone.status).toBe(200)
+
+    const left = (await stored()).filter(s => TWINS.includes(s.id as string))
+    expect(left.map(s => [s.id, s.reps]).sort()).toEqual(
+      [
+        [TWINS[0], 9],
+        [TWINS[2], 8],
+      ].sort()
+    )
+  })
+})
+
 describe('PATCH', () => {
   const patch = (id: string, body: unknown) =>
     PATCH(request(`/${id}`, { method: 'PATCH', body }), ctx(id))

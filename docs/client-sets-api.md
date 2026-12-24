@@ -44,7 +44,8 @@ days start and end.
 
 Sets are whole rows, oldest first, and include sets that belong to a workout.
 There are no delete markers: a set that is no longer in a range it used to be
-in has been deleted.
+in has been deleted. Sets that share an instant come back in the same order on
+every read.
 
 ## Create a set
 
@@ -61,12 +62,16 @@ identical. `logged_at` is required.
 `id` is chosen by the client and becomes the row's primary key. Generate it
 once per set and reuse it on every retry:
 
-| Situation | Answer |
-|---|---|
-| New id | `201` and the row |
-| Same id, same content (a retry) | `200` and the existing row; nothing is added |
-| Same id, different content | `409 id_conflict` with `current`; nothing changes |
-| Exercise not in the roster | `409 unknown_exercise` |
+| Situation                       | Answer                                            |
+| ------------------------------- | ------------------------------------------------- |
+| New id                          | `201` and the row                                 |
+| Same id, same content (a retry) | `200` and the existing row; nothing is added      |
+| Same id, different content      | `409 id_conflict` with `current`; nothing changes |
+| Exercise not in the roster      | `409 unknown_exercise`                            |
+
+A set is identified by its `id` and nothing else. Several sets with the same
+exercise, reps and `logged_at` are ordinary (three equal sets logged in one go)
+and each is stored: content is never used to merge, refuse or match sets.
 
 ## Correct or delete a set
 
