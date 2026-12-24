@@ -65,13 +65,32 @@ export function isWorkoutSet(row: Record<string, unknown>): boolean {
 }
 
 /**
+ * A full ISO-8601 timestamp: date, time to at least the second, and an explicit
+ * `Z` or numeric offset. Captures the date and time parts for a calendar check.
+ */
+const INSTANT_REGEX =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/
+
+/**
  * Parse a timestamp a client sent and return it as a UTC ISO string, or `null`
- * when it is not a date. Storing one canonical form keeps a retried create
- * comparable with the row it made.
+ * when it is not one this API accepts. Storing one canonical form keeps a
+ * retried create comparable with the row it made.
  *
- * @param value Any ISO-8601 timestamp with an offset or `Z`.
+ * Stricter than `Date.parse` on purpose. A timestamp with no offset would be
+ * read in the server's time zone, and a date that does not exist
+ * (`2026-02-30`) would roll over into the next month; either would store a
+ * different instant from the one the client meant, without saying so.
+ *
+ * @param value An ISO-8601 timestamp with seconds and an offset or `Z`.
  */
 export function canonicalInstant(value: string): string | null {
+  const match = INSTANT_REGEX.exec(value)
+  if (!match) return null
+  const [year, month, day, hour, minute, second] = match.slice(1, 7).map(Number)
+  if (hour > 23 || minute > 59 || second > 59) return null
+  // Reject a day the month does not have, which `Date` would roll forward.
+  const calendar = new Date(Date.UTC(year, month - 1, day))
+  if (calendar.getUTCMonth() !== month - 1 || calendar.getUTCDate() !== day) return null
   const time = Date.parse(value)
   return Number.isNaN(time) ? null : new Date(time).toISOString()
 }

@@ -190,6 +190,7 @@ describe('GET', () => {
     ['nothing', ''],
     ['one bound', '?from=2026-01-01T00:00:00Z'],
     ['text', '?from=yesterday&to=today'],
+    ['bounds with no offset', '?from=2026-01-01T00:00:00&to=2026-01-02T00:00:00'],
     ['a reversed range', '?from=2026-02-01T00:00:00Z&to=2026-01-01T00:00:00Z'],
     ['too long a range', '?from=2024-01-01T00:00:00Z&to=2026-01-01T00:00:00Z'],
   ])('answers 400 for %s', async (_name, query) => {
@@ -222,6 +223,17 @@ describe('POST', () => {
     expect((await stored()).filter(s => s.id === NEW_ID)).toHaveLength(1)
   })
 
+  it('accepts the stamp formats a database writes, to the microsecond', async () => {
+    const res = await POST(
+      request('', {
+        method: 'POST',
+        body: create({ logged_at: '2026-01-06T01:30:00.123456+00:00' }),
+      })
+    )
+    expect(res.status).toBe(201)
+    expect((await res.json()).logged_at).toBe('2026-01-06T01:30:00.123Z')
+  })
+
   it('treats the same instant written with another offset as the same create', async () => {
     await POST(request('', { method: 'POST', body: create() }))
     const again = await POST(
@@ -241,7 +253,9 @@ describe('POST', () => {
   })
 
   it('answers 409 unknown_exercise for an exercise the roster lacks', async () => {
-    const res = await POST(request('', { method: 'POST', body: create({ exercise: 'cartwheels' }) }))
+    const res = await POST(
+      request('', { method: 'POST', body: create({ exercise: 'cartwheels' }) })
+    )
     expect(res.status).toBe(409)
     expect((await res.json()).code).toBe('unknown_exercise')
     expect((await stored()).some(s => s.id === NEW_ID)).toBe(false)
@@ -256,6 +270,9 @@ describe('POST', () => {
     ['zero reps', create({ reps: 0 })],
     ['no logged_at', { id: NEW_ID, exercise: 'pullups', reps: 8 }],
     ['a logged_at that is not a date', create({ logged_at: 'noon' })],
+    ['a logged_at with no offset', create({ logged_at: '2026-01-05T17:30:00' })],
+    ['a logged_at on a day that does not exist', create({ logged_at: '2026-02-30T12:00:00Z' })],
+    ['a logged_at with only a date', create({ logged_at: '2026-01-05' })],
     ['an unknown key', create({ note: 'x' })],
     ['a workout id', create({ workout_id: '3c2b1a00-1111-4222-8333-444455556666' })],
     ['to_failure', create({ reps: null, to_failure: true })],
@@ -316,14 +333,23 @@ describe('PATCH', () => {
     ['no changes', { expected_updated_at: '2026-01-02T18:00:00Z' }],
     ['an unknown key', { expected_updated_at: '2026-01-02T18:00:00Z', workout_id: null }],
     ['set_group', { expected_updated_at: '2026-01-02T18:00:00Z', set_group: 1 }],
-    ['a logged_at that is not a date', { expected_updated_at: '2026-01-02T18:00:00Z', logged_at: 'x' }],
+    [
+      'a logged_at that is not a date',
+      { expected_updated_at: '2026-01-02T18:00:00Z', logged_at: 'x' },
+    ],
+    [
+      'a logged_at with no offset',
+      { expected_updated_at: '2026-01-02T18:00:00Z', logged_at: '2026-01-05T17:30:00' },
+    ],
   ])('answers 400 for %s', async (_name, body) => {
     expect((await patch(SEEDED, body)).status).toBe(400)
     expect((await stored()).find(s => s.id === SEEDED)?.reps).toBe(20)
   })
 
   it('answers 400 for a malformed id', async () => {
-    expect((await patch('abc', { expected_updated_at: '2026-01-02T18:00:00Z', reps: 5 })).status).toBe(400)
+    expect(
+      (await patch('abc', { expected_updated_at: '2026-01-02T18:00:00Z', reps: 5 })).status
+    ).toBe(400)
   })
 })
 
@@ -412,7 +438,10 @@ describe('a set that belongs to a workout', () => {
       ctx(WORKOUT_SET)
     )
     expect(remove.status).toBe(403)
-    expect((await stored()).find(s => s.id === WORKOUT_SET)).toMatchObject({ reps: 10, position: 0 })
+    expect((await stored()).find(s => s.id === WORKOUT_SET)).toMatchObject({
+      reps: 10,
+      position: 0,
+    })
   })
 
   it('is not mistaken for a retried create of the same id', async () => {

@@ -51,7 +51,10 @@ async function explainMiss(
 ): Promise<NextResponse> {
   const current = await readSet(supabase, id)
   if (!current) {
-    return NextResponse.json({ error: `No set for id '${id}'.`, code: 'not_found' }, { status: 404 })
+    return NextResponse.json(
+      { error: `No set for id '${id}'.`, code: 'not_found' },
+      { status: 404 }
+    )
   }
   if (isWorkoutSet(current)) return workoutSetResponse()
   return NextResponse.json(
@@ -101,7 +104,10 @@ async function handlePATCH(request: NextRequest, ctx: Context): Promise<NextResp
   try {
     payload = await request.json()
   } catch {
-    return NextResponse.json({ error: 'Body must be valid JSON.', code: 'invalid' }, { status: 400 })
+    return NextResponse.json(
+      { error: 'Body must be valid JSON.', code: 'invalid' },
+      { status: 400 }
+    )
   }
   if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
     return NextResponse.json({ error: 'Body must be an object.', code: 'invalid' }, { status: 400 })

@@ -155,7 +155,10 @@ async function handlePOST(request: NextRequest): Promise<NextResponse> {
   try {
     payload = await request.json()
   } catch {
-    return NextResponse.json({ error: 'Body must be valid JSON.', code: 'invalid' }, { status: 400 })
+    return NextResponse.json(
+      { error: 'Body must be valid JSON.', code: 'invalid' },
+      { status: 400 }
+    )
   }
   if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
     return NextResponse.json({ error: 'Body must be an object.', code: 'invalid' }, { status: 400 })
