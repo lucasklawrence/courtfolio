@@ -44,7 +44,7 @@ export default defineConfig({
     {
       name: 'training-facility-enabled',
       testMatch:
-        /(?:training-facility-enabled|draft-room-enabled|draft-room-live|chart-overflow|heatmap-span|heatmap-details|hydration|touch-targets|workout-filters|template-detail|eras|weight-room-today|admin-stub-off)\.spec\.ts/,
+        /(?:training-facility-enabled|draft-room-enabled|draft-room-live|chart-overflow|heatmap-span|heatmap-details|hydration|touch-targets|workout-filters|template-detail|eras|weight-room-today|admin-stub-off|client-sets-api)\.spec\.ts/,
       use: {
         baseURL: TRAINING_FACILITY_BASE_URL,
       },

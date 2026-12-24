@@ -17,3 +17,10 @@ export const FAKE_SUPABASE_URL = 'http://127.0.0.1:54329'
  * the two match.
  */
 export const E2E_ADMIN_COOKIE_NAME = 'cv-e2e-admin'
+
+/**
+ * Bearer token the admin e2e server accepts on the client set routes. A fixed,
+ * made-up value set by `npm run e2e:dev:admin`; that server only ever talks to
+ * the in-memory fake.
+ */
+export const E2E_CLIENT_TOKEN = 'e2e-client-token-not-a-secret-0123456789'
