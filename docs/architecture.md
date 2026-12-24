@@ -3,11 +3,11 @@
 A [C4](https://c4model.com/) view of **Court Vision** (`lucasklawrence.com`) — a basketball‑themed personal
 portfolio that doubles as a private personal‑analytics dashboard for fitness data.
 
-**Stack:** Next.js 15 (App Router, RSC) · React 19 · TypeScript · Tailwind 4 · Supabase (Postgres + Auth) ·
+**Stack:** Next.js 16 (App Router, RSC) · React 19 · TypeScript · Tailwind 4 · Supabase (Postgres + Auth) ·
 framer‑motion · roughjs + d3‑scale · Zod · Vercel (hosting + Web Analytics). Ingestion/tooling in Node + Python;
 CI and scheduled jobs on GitHub Actions.
 
-**Snapshot:** `main` @ `b37fde1` (#279), July 2026.
+**Snapshot:** `main` @ `22bb835` (#582), December 2026. For running and fixing the system, see [operations.md](./operations.md).
 
 > **How to read this.** C4 describes software as four nested levels of zoom — **Context** (the system among its
 > users and neighbours), **Containers** (separately deployable/runnable things + data stores), **Components**
@@ -30,23 +30,27 @@ flowchart LR
   applehealth["Apple Health"]:::ext
   shortcut["iPhone Health Shortcut"]:::ext
   otf["OrangeTheory"]:::ext
+  tickets["Ticket platforms<br/>Gametime, Ticketmaster, Eventbrite"]:::ext
+  life["life repo<br/>Wrapped export"]:::ext
   gmail["Gmail"]:::ext
   cv["Court Vision<br/>Next.js site + fitness dashboard"]:::sys
   supabase[("Supabase<br/>Postgres + Auth")]:::store
   telemetry[("Pub/Sub to BigQuery<br/>telemetry")]:::store
   analytics["Vercel Web Analytics"]:::ext
-  aigw["Vercel AI Gateway<br/>(offline only)"]:::ext
+  aigw["Vercel AI Gateway"]:::ext
 
   visitor -->|"browses"| cv
   owner -->|"logs workouts, manages data"| cv
   applehealth -->|"on device"| shortcut
   shortcut -->|"POST daily metrics + secret"| cv
   otf -->|"emails summaries"| gmail
-  gmail -->|"read by daily cron"| cv
+  tickets -->|"emails receipts"| gmail
+  gmail -->|"read by daily crons"| cv
+  life -->|"year-in-review file"| cv
   cv -->|"reads / writes + auth"| supabase
   cv -->|"events & metrics"| telemetry
   cv -->|"page metrics"| analytics
-  cv -->|"grades projects (build-time)"| aigw
+  cv -->|"judge panel (offline, live behind a flag)"| aigw
 
   classDef person fill:#201b16,stroke:#000000,color:#f5efe1;
   classDef sys fill:#ea580c,stroke:#7c2d12,color:#ffffff;
@@ -66,20 +70,24 @@ flowchart LR
 **External systems**
 
 - **Supabase** — the single source of truth (Postgres) and the identity provider (passwordless magic‑link Auth).
-- **Gmail + OrangeTheory** — OTF has no public API; it emails per‑class summaries, which the app reads from Gmail.
+- **Gmail** — the way in for two services without a usable API. OrangeTheory emails a summary after each class, and
+  Gametime, Ticketmaster and Eventbrite email ticket receipts and transfers.
+- **life repo** — a separate private project that computes the yearly Wrapped numbers and hands them over as one JSON
+  file. This app stores and displays that file. It never recomputes it.
 - **Pub/Sub → BigQuery** — a personal telemetry sink (`koy-engineering`) fed best‑effort from server routes.
 - **Vercel Web Analytics** — client‑side RUM beacon.
-- **Vercel AI Gateway** — used **only offline** (build/authoring time) to generate the Draft Room's judge‑panel
-  result; the deployed app makes **no** LLM calls at request time.
+- **Vercel AI Gateway** — runs the Draft Room's judge panel. The page normally replays a stored result, so it makes no
+  model calls. The one exception is `POST /api/panel/run`, which starts a real run and exists only when
+  `NEXT_PUBLIC_ENABLE_PANEL_LIVE` is on.
 
 ---
 
 ## 2. Containers (L2)
 
-The separately runnable pieces and where data lives. Note the deliberate split: the **browser client reads
-Supabase directly** (anon key under RLS) — there is no read API — while **every write uses the service‑role
-key** — through an auth‑gated server route for app writes, or straight to Postgres from the batch ingestion
-jobs (§4). The browser never writes.
+The separately runnable pieces and where data lives. **Pages read on the server** and pass results down as props, so
+public routes ship no database key. Two surfaces still read Supabase from the browser with the anon key: the
+admin‑only Weight Room log and the flag‑gated Combine. **Every write uses the service‑role key**, either through an
+auth‑gated server route or straight from a batch job (§4). The browser never writes.
 
 ```mermaid
 flowchart LR
@@ -87,7 +95,7 @@ flowchart LR
   owner(["Owner / Admin"]):::person
   applehealth["Apple Health"]:::ext
   shortcut["iPhone Health Shortcut"]:::ext
-  gmail["Gmail<br/>(OTF emails)"]:::ext
+  gmail["Gmail<br/>(class + ticket emails)"]:::ext
   analytics["Vercel Web Analytics"]:::ext
   telemetry[("Pub/Sub to BigQuery")]:::store
   aigw["Vercel AI Gateway"]:::ext
@@ -98,8 +106,8 @@ flowchart LR
     server["Next.js Server<br/>App Router on Vercel"]:::sys
     postgres[("Supabase Postgres<br/>RLS")]:::store
     auth["Supabase Auth"]:::ext
-    ingest["OTbeat Ingestion Job<br/>GitHub Actions cron"]:::batch
-    importcli["Health Import CLI<br/>Node + Python"]:::batch
+    ingest["Email Ingestion Jobs<br/>GitHub Actions cron"]:::batch
+    importcli["Import CLIs<br/>Node + Python"]:::batch
     panelcli["Judge-Panel CLI<br/>offline"]:::batch
   end
 
@@ -111,14 +119,15 @@ flowchart LR
   gmail -->|"emails, read daily"| ingest
   server -->|"delivers SSR / RSC"| clientapp
   clientapp -->|"admin writes + check"| server
-  clientapp -->|"reads (anon, RLS)"| postgres
+  clientapp -->|"admin log + Combine reads (anon, RLS)"| postgres
   server -->|"reads + writes (service-role)"| postgres
-  ingest -->|"upserts otf_sessions"| postgres
-  importcli -->|"writes cardio tables"| postgres
+  ingest -->|"upserts classes + events"| postgres
+  importcli -->|"writes cardio, workouts, Wrapped"| postgres
   server -->|"magic-link / session"| auth
   clientapp -->|"page metrics"| analytics
   server -->|"events & metrics"| telemetry
   panelcli -->|"generates verdicts"| aigw
+  server -.->|"live runs, flag-gated"| aigw
   panelcli -.->|"bakes result"| clientapp
 
   classDef person fill:#201b16,stroke:#000000,color:#f5efe1;
@@ -130,13 +139,13 @@ flowchart LR
 
 | Container | Tech | Responsibility |
 |---|---|---|
-| **Interactive Client** | React 19 (browser) | The SVG "arena" UI and the fitness dashboards. Reads dashboard data straight from Supabase via the anon key (RLS‑limited); calls the server only for admin writes and the admin‑status probe. |
-| **Next.js Server** | Next.js 15 App Router on Vercel | SSR/RSC rendering, the `/api/admin/*` write endpoints, magic‑link auth (`/auth/*`), the token‑authed `/api/health/auto-sync` ingest, and the telemetry wrapper. |
-| **Application Database** | Supabase Postgres (RLS) | All persistent data. RLS grants `SELECT` to anon/authenticated; every mutation requires the service‑role key. |
+| **Interactive Client** | React 19 (browser) | The playable court, the themed rooms and the interactive parts of the dashboards. Receives data as props. Only the admin log and the Combine query Supabase themselves. Calls the server for admin writes and the admin‑status probe. |
+| **Next.js Server** | Next.js 16 App Router on Vercel | SSR/RSC rendering and data reads, the `/api/admin/*` write endpoints, magic‑link auth (`/auth/*`), the token‑authed `/api/health/auto-sync` ingest, and the telemetry wrapper. |
+| **Application Database** | Supabase Postgres (RLS) | All persistent data. Most tables allow public `SELECT`; private ones are limited to the owner or the service role (§5). Every mutation requires the service‑role key. |
 | **Auth** | Supabase Auth (managed) | Passwordless magic‑link (PKCE); session stored in cookies via `@supabase/ssr`. |
-| **OTbeat Ingestion Job** | Node on GitHub Actions | Daily cron: reads OrangeTheory emails from Gmail, parses HTML, classifies anomaly + class‑type, append‑upserts `otf_sessions`. |
-| **Health Import CLI** | Node + Python (local) | Manual full‑archive import of an Apple Health export → cardio tables (mirror‑and‑prune). |
-| **Judge‑Panel CLI** | Node + AI SDK (offline) | Runs a multi‑LLM "draft panel" and bakes a static result into the Draft Room. Not part of the request path. |
+| **Email Ingestion Jobs** | Node on GitHub Actions | Two daily crons. `otbeat-ingest` turns OrangeTheory emails into `otf_sessions`. `events-ingest` turns ticket emails into `events`. Both record a heartbeat in `ingest_runs` and file a GitHub issue when they fail. |
+| **Import CLIs** | Node + Python (local) | Run by hand: Apple Health export, OrangeTheory booking calendar, historical Apple Notes workouts, and the Wrapped file. |
+| **Judge‑Panel CLI** | Node + AI SDK (offline) | Runs a multi‑LLM "draft panel" and prints the verdict, which is committed as the Draft Room's stored replay. The same engine powers the optional live endpoint. |
 
 ---
 
@@ -185,7 +194,8 @@ flowchart TB
   publicui --> motion
   publicui --> svg
   fitui --> charts
-  fitui --> databrowser
+  fitui -->|"most pages"| dataserver
+  fitui -->|"admin log, Combine"| databrowser
   flags -->|"gates"| fitui
   databrowser --> datashared
   dataserver --> datashared
@@ -207,10 +217,14 @@ flowchart TB
 
 **UI**
 
-- **Public Arena UI** — the interactive SVG court homepage and the themed rooms (Locker Room, Project Binder,
-  Banners/The Rafters, Contact, and the Draft Room, which replays a pre‑baked panel result).
-- **Training Facility UI** — the flag‑gated fitness dashboards: Gym (cardio + OTF + HR‑zone reconciliation),
-  Weight Room (strength logging + trends), and Combine (movement benchmarks).
+- **Public Arena UI** — the playable court on the homepage and the themed rooms (Locker Room, Project Binder, the
+  Rafters, the Front Office and the Draft Room). `useCourtGame` runs movement, the ball and Zoë in one animation loop.
+  `courtMap.ts` holds the position of every stop. Rooms share their frame, captions and keys through `RoomFrame`,
+  `RoomControls` and `useRoomKeys`. See [sprite-movement-notes.md](./sprite-movement-notes.md).
+- **Training Facility UI** — the flag‑gated fitness dashboards: Gym (cardio, OrangeTheory and heart‑rate zones),
+  Weight Room (sets, workouts, templates, history, eras and achievements), and Combine (movement benchmarks).
+- **Wrapped** — an owner‑only year in review. `lib/wrapped/slides.ts` turns the stored file into slides, and a skin
+  (`court`, `keynote` or `openworld`) decides how they look.
 
 **Cross‑cutting client systems**
 
@@ -219,11 +233,15 @@ flowchart TB
   overlay), `RoughSparkline`, `RoughBar`, `RoughScatter`, hand‑drawn axes, shared palette; all `role="img"`.
 - **Motion System** — framer‑motion via the **LazyMotion + `m`** pattern (`domMax` features are code‑split out of
   the initial bundle; `strict` mode forbids the heavier `motion.*`). Honors `prefers-reduced-motion`.
-- **SVG Composition** — `SvgUse`, `SafeSvgHtml` (renders HTML in `<foreignObject>` for Safari), responsive
-  layout containers; content zones ship base/`Modern`/`Safari` render variants.
+- **Artwork** — two systems side by side. The arena uses pixel‑art sheets in `public/sprites`, generated by
+  `scripts/draw-lucas.mjs` and `scripts/arena/`. The Training Facility scenes use illustrated SVG symbols through
+  `SvgUse`.
 
 **Server‑side**
 
+- **Domain logic** (`lib/training-facility`) — pure functions for streaks, targets, eras, workout stats and
+  estimated maxes. They import no components and no database client. Day boundaries come from one shared toolkit
+  (`day-keys.ts`, `clock.ts`) that puts every timestamp on a Pacific calendar day.
 - **Data Access** — split by execution context into `*-server.ts` (server‑only), `*.ts` (browser), and a shared
   `*-shared.ts` pure assembler that imports **neither** Supabase client, so the two read paths can't drift.
   Rows are Zod‑validated against `lib/schemas`. A pager works around PostgREST's 1000‑row cap.
@@ -232,7 +250,7 @@ flowchart TB
 - **Auth & Authorization** — magic‑link login (`sendMagicLink` server action) → `/auth/callback`
   (`exchangeCodeForSession`) → cookie session. `requireAdmin()` guards API routes (401/403);
   `requireAdminPage()` guards Server‑Component pages (→ `notFound()`); both check the `ADMIN_EMAILS` allowlist.
-  **There is no `middleware.ts`** — protection is per‑route in application code.
+  **There is no `middleware.ts` or `proxy.ts`** — protection is per‑route in application code.
 - **Telemetry** — a `withTelemetry` wrapper emits one health event per request (plus domain metrics like
   `weight_room_set_logged`) to Pub/Sub; best‑effort and PII‑guarded, `TELEMETRY_DISABLED=1` no‑ops it.
 
@@ -240,90 +258,144 @@ flowchart TB
 
 ## 4. Data ingestion & flow
 
-Four independent write paths land in Supabase; everything is read back out under RLS. Reads are anon
-(browser **and** server); writes always use the service‑role key behind a gate (an auth check or a shared secret).
+Every path ends in the production Supabase project, and every write uses the service‑role key behind some gate: an auth
+check, a shared secret, or a credential that lives only in CI or on the owner's machine.
 
 ```mermaid
 flowchart LR
   ah["Apple Health"]
   otfsrc["OrangeTheory"]
+  tix["Ticket platforms"]
+  cal["Booking calendar"]
+  notes["Apple Notes"]
+  life["life repo"]
   shortcut["iPhone Shortcut"]
   gmail[("Gmail")]
-  importcli["Health Import CLI<br/>(Node + Python, manual)"]
-  autosync["auto-sync route<br/>(service-role upsert)"]
-  otbeat["OTbeat Ingest Job<br/>(GitHub Actions, daily)"]
-  adminapi["Admin write APIs<br/>(requireAdmin + service-role)"]
+  importcli["Import CLIs<br/>(manual)"]
+  autosync["auto-sync route"]
+  jobs["Ingest jobs<br/>(GitHub Actions, daily)"]
+  adminapi["Admin write APIs"]
+  skills["log-workout / log-weight<br/>agent skills"]
   owner["Owner / Admin"]
-  pg[("Supabase Postgres")]
-  dash["Dashboards<br/>Gym / Weight Room / Combine"]
+  pg[("Supabase Postgres<br/>production")]
+  staging[("Supabase staging")]
+  pages["Server-rendered pages"]
 
   ah -->|"export zip"| importcli
-  ah -->|"daily aggregates on device"| shortcut
-  otfsrc -->|"per-class summary email"| gmail
+  ah -->|"daily totals"| shortcut
+  cal -->|".ics export"| importcli
+  notes -->|"one-time archive"| importcli
+  life -->|"wrapped-year.json"| importcli
+  otfsrc -->|"class summary"| gmail
+  tix -->|"receipts, transfers"| gmail
   shortcut -->|"POST + secret key"| autosync
-  gmail -->|"Gmail REST + OAuth"| otbeat
-  owner -->|"log sets, goals, benchmarks"| adminapi
-  importcli -->|"mirror + prune"| pg
-  autosync -->|"upsert daily trends"| pg
-  otbeat -->|"parse, classify, append-upsert"| pg
+  gmail -->|"Gmail REST + OAuth"| jobs
+  owner -->|"web UI"| adminapi
+  owner -->|"plain language"| skills
+  importcli --> pg
+  autosync --> pg
+  jobs --> pg
   adminapi --> pg
-  pg -->|"anon RLS SELECT"| dash
+  skills --> pg
+  pg -->|"SELECT under RLS"| pages
+  pg -.->|"weekly copy"| staging
 ```
 
-| Path | Trigger | Source → destination | Idempotency |
+| Path | Trigger | Writes | If it runs twice |
 |---|---|---|---|
-| **Apple Health full import** | Manual CLI (`npm run import-health`) | Health export zip → Python preprocess → cardio session/HR/trend tables | Mirror‑and‑prune (deletes rows older than the batch; empty‑payload guard) |
-| **Apple Health auto‑sync** | iPhone Shortcut → `POST /api/health/auto-sync` (`X-Health-Sync-Key`) | Daily aggregates → 5 lifestyle trend tables (HRV, walking‑HR, steps, sleep, active‑energy) | Upsert one row per `date` |
-| **OTbeat ingest** | GitHub Actions cron `0 7 * * *` | Gmail (OTF emails) → parse/classify → `otf_sessions` | Append‑upsert, ~8‑day lookback so missed runs self‑heal |
-| **Admin writes** | Owner in the UI → `/api/admin/*` | Form input → `requireAdmin` → `weight_room_*`, `movement_benchmarks` | Insert / upsert / delete |
-
-*(Bodyweight trend is populated separately via the bodyweight‑logging flow, not the auto‑sync batch.)*
+| **Apple Health full import** | `npm run import-health` | `cardio_*`, plus strength sessions into `weight_room_workouts` | Safe. The export is the source of truth, so cardio rows missing from it are pruned. Manual weigh‑ins are kept |
+| **Apple Health auto‑sync** | iPhone Shortcut → `POST /api/health/auto-sync` | Daily trend tables | Safe. One row per date |
+| **OrangeTheory classes** | `otbeat-ingest`, daily | `otf_sessions` | Safe. Keyed on class start, 8‑day lookback |
+| **OrangeTheory bookings** | `npm run import-otf-bookings` | `otf_bookings`, class format on `otf_sessions` | Safe. Never overwrites a manual label |
+| **Ticket emails** | `events-ingest`, daily | `event_emails`, `events` | Safe. Keyed on Gmail message id, 14‑day lookback |
+| **Historical workouts** | `npm run import-icloud-notes` | `weight_room_workouts`, `weight_room_sets` | Safe. Every set has a stable `import_key` |
+| **Wrapped** | `npm run import-wrapped` | `wrapped_years` | Safe. Refuses to replace newer numbers with older ones |
+| **Web UI** | Owner → `/api/admin/*` | Weight Room, OrangeTheory awards, `movement_benchmarks`, trends | Each request is its own write |
+| **Agent skills** | "3 sets of 10 pushups" in Claude Code | `weight_room_sets`, `cardio_body_mass_trend` | Sets are added again. Bodyweight keeps one row per day |
+| **Staging copy** | `staging-sync`, weekly | The staging project only | Safe. Never writes to production |
 
 ---
 
 ## 5. Data model (Supabase schema)
 
-Every table follows the same RLS pattern — public `SELECT`, service‑role‑only writes.
+Thirty tables. The diagram shows how the main ones relate.
 
 ```mermaid
 flowchart TB
-  subgraph cardio["Cardio / Gym (Apple Health)"]
+  subgraph wr["Weight Room"]
+    ex["weight_room_exercises"]
+    goals["weight_room_goals"]
+    targets["weight_room_goal_targets"]
+    focus["weight_room_monthly_focus"]
+    sets["weight_room_sets"]
+    workouts["weight_room_workouts"]
+    ach["weight_room_achievements"]
+    tmpl["weight_room_workout_templates"]
+    slots["weight_room_template_slots"]
+    alts["weight_room_template_alternates"]
+    steps["weight_room_template_slot_steps"]
+    goals --> ex
+    targets --> goals
+    focus --> ex
+    sets --> ex
+    sets --> workouts
+    sets --> slots
+    workouts --> tmpl
+    slots --> tmpl
+    slots --> ex
+    alts --> slots
+    steps --> slots
+  end
+  subgraph cardio["Cardio (Apple Health)"]
     cs["cardio_sessions"]
     hrs["cardio_session_hr_samples"]
-    rhr["cardio_resting_hr"]
-    vo2["cardio_vo2max"]
-    hrs -->|"FK cascade"| cs
-  end
-  subgraph life["Lifestyle Trends (date to value)"]
-    hrv["cardio_hrv_trend"]
-    whr["cardio_walking_hr_trend"]
-    bm["cardio_body_mass_trend"]
-    steps["cardio_step_count_trend"]
-    sleep["cardio_sleep_trend"]
-    energy["cardio_active_energy_trend"]
+    trends["8 daily tables"]
+    hrs --> cs
   end
   subgraph otf["OrangeTheory"]
     otfs["otf_sessions"]
+    book["otf_bookings"]
+    awards["otf_mileage_awards"]
+    otfs --> book
   end
-  subgraph wr["Weight Room"]
-    goals["weight_room_goals"]
-    sets["weight_room_sets"]
-    focus["weight_room_monthly_focus"]
-    sets -->|"FK cascade"| goals
-    focus -->|"FK"| goals
+  subgraph ev["Events"]
+    events["events"]
+    emails["event_emails"]
+    emails --> events
   end
-  subgraph combine["Combine"]
+  subgraph other["Standalone"]
     mb["movement_benchmarks"]
+    wy["wrapped_years"]
+    pr["panel_runs"]
+    ir["ingest_runs"]
   end
 ```
 
 | Domain | Tables | Notes |
 |---|---|---|
-| **Cardio / Gym** | `cardio_sessions` (PK `started_at`), `cardio_session_hr_samples` (FK→sessions, cascade; ~2k samples/session), `cardio_resting_hr`, `cardio_vo2max` | Derived from Apple Health / Apple Watch. |
-| **Lifestyle trends** | `cardio_{hrv,walking_hr,body_mass,step_count,sleep,active_energy}_trend` | Six identical `(date PK, value)` tables. |
-| **OrangeTheory** | `otf_sessions` (PK `started_at`) | Per‑class metrics + `treadmill`/`rower` JSONB, `excluded` anomaly flag, inferred `class_type` (+ manual override). Append‑only. |
-| **Weight Room** | `weight_room_goals` (PK `exercise`), `weight_room_sets` (FK→goals), `weight_room_monthly_focus` | "Grease the groove" strength logging + rotating monthly focus. |
-| **Combine** | `movement_benchmarks` (PK `date`) | Athletic benchmarks. The only table maintaining `updated_at` with a `set_updated_at` trigger rather than the column default — the admin write path depends on it. |
+| **Weight Room: log** | `weight_room_exercises`, `weight_room_sets`, `weight_room_workouts` | The exercise catalog is the roster every other table points at. A set may belong to a workout or stand alone, and a null `workout_id` is normal. `reps` is null when nobody counted, which is different from zero. Rows sharing a `set_group` are one working set, such as the drops of a rack run. |
+| **Weight Room: goals** | `weight_room_goals`, `weight_room_goal_targets`, `weight_room_monthly_focus`, `weight_room_achievements` | Targets are dated, so raising a goal never re‑scores days already completed. |
+| **Weight Room: templates** | `weight_room_workout_templates`, `weight_room_template_slots`, `weight_room_template_alternates`, `weight_room_template_slot_steps` | A workout keeps a frozen copy of its template in `prescription`, so later edits don't rewrite history. |
+| **Cardio** | `cardio_sessions`, `cardio_session_hr_samples`, and one row per day in `cardio_{resting_hr,vo2max,hrv_trend,walking_hr_trend,body_mass_trend,step_count_trend,sleep_trend,active_energy_trend}` | `cardio_body_mass_trend.source` separates manual weigh‑ins from imported ones, so an import can't overwrite them. |
+| **OrangeTheory** | `otf_sessions`, `otf_bookings`, `otf_mileage_awards` | `class_type` is inferred from the email. `class_format` comes from the booking calendar. |
+| **Events** | `events`, `event_emails` | Status, ticket count and cost are worked out on read by the `events_with_status` view. Corrections go in `events.manual_override`. |
+| **Combine** | `movement_benchmarks` | The only table that maintains `updated_at` with a trigger. |
+| **Wrapped** | `wrapped_years` | One JSON document per year, stored as received. |
+| **System** | `panel_runs`, `ingest_runs` | The live panel's rate limiter and cache, and the heartbeat of the ingest jobs. |
+
+### Who can read what
+
+No client role can write to any table. Reads fall into four groups:
+
+| Access | Tables |
+|---|---|
+| **Public** (`anon` and signed in) | All Weight Room tables, `otf_sessions`, `otf_mileage_awards`, `movement_benchmarks`, and cardio apart from bodyweight and sleep |
+| **Public, past rows only** | `otf_bookings`. Future bookings stay hidden because they say where the owner will be |
+| **Owner only** | `cardio_body_mass_trend`, `cardio_sleep_trend`, `wrapped_years` |
+| **Service role only** | `events`, `event_emails`, `ingest_runs`, `panel_runs`, and the event views |
+
+Supabase grants client roles access to new tables by default, so every migration that adds one must enable row‑level
+security. For private data, copy the pattern in `20261128120000_wrapped_years.sql`.
 
 ---
 
@@ -331,9 +403,9 @@ flowchart TB
 
 | Decision | What & why |
 |---|---|
-| **Anon reads, gated writes** | Public dashboards read Supabase directly (anon key, RLS `SELECT`) — no bespoke read API to maintain. Writes are impossible with the anon key; they must pass through a server route holding the service‑role key. Security lives in RLS + one app‑layer gate. |
+| **Reads under RLS, gated writes** | Pages query Supabase as the visitor, so RLS decides what comes back and there is no separate read API to maintain. Writes are impossible with that role; they must go through a route or job holding the service‑role key. |
 | **Three Supabase clients** | browser (anon) · server (anon + cookie) · admin (service‑role, `server-only`). The service‑role key never reaches the browser and is only reachable behind `requireAdmin` or the auto‑sync secret. |
-| **Two Supabase projects** | production (`ryxbnvhxxkrmsrmocume`) is the source of truth and the target of every write — the OTbeat cron, the log‑workout/log‑weight skills, the Health import. Staging (`tztrsfefesacnbreerhp`) is a point‑in‑time **copy** for preview deploys and for rehearsing destructive migrations; nothing dual‑writes to it, so it is stale by design. Never read staging to answer a question about the data. |
+| **Two Supabase projects** | production (`ryxbnvhxxkrmsrmocume`) is the source of truth and the target of every write — the OTbeat cron, the log‑workout/log‑weight skills, the Health import. Staging (`tztrsfefesacnbreerhp`) is a point‑in‑time **copy** for preview deploys and for rehearsing destructive migrations; nothing dual‑writes to it, so it is stale by design. Never read staging to answer a question about the data. Staging is offline as of December 2026 ([operations.md](./operations.md#staging)). |
 | **`server / shared / browser` data split** | `*-shared.ts` holds the pure row→view logic and imports no client, guaranteeing the server and browser read paths produce identical shapes and neither bundle leaks into the other. |
 | **Feature flags for dark launch** | Flags in `lib/feature-flags.ts` (all default **off**) gate routes to 404, so in‑progress features ship to `main` without being publicly reachable. Granularity follows readiness rather than directory: the Training Facility split into `NEXT_PUBLIC_ENABLE_TF_GYM`, `NEXT_PUBLIC_ENABLE_TF_WEIGHT_ROOM`, and `NEXT_PUBLIC_ENABLE_TRAINING_FACILITY` (lobby + combine) once two of its three areas were publishable before the third (#345). |
 | **Public routes ship no Supabase key** | `NEXT_PUBLIC_SUPABASE_ANON_KEY` is inlined into any client chunk reaching `lib/supabase/browser.ts`, so a publicly reachable route with a client‑side Supabase import publishes a database credential. Public pages therefore read server‑side and pass results — and `isAdmin`, via `isAdminRequest()` — down as props; the client components keep `'use client'` for their pickers and observers but import no Supabase. Verified per route against the build manifests, not assumed. RLS is the second layer: bodyweight and sleep are scoped to the owner's `auth.uid()`, so the key alone would not reach them (#345). |
@@ -341,9 +413,10 @@ flowchart TB
 | **No middleware** | Route protection is per‑route (`requireAdmin` / `requireAdminPage`), keeping auth logic beside the code it protects and off the edge. |
 | **Hand‑drawn chart kit** | A custom roughjs + d3‑scale SVG library instead of a charting framework — matches the sketchy "scouting report" brand and keeps the bundle lean. |
 | **LazyMotion perf** | framer's `domMax` feature set is dynamically imported so animation code is code‑split out of the initial JS. |
-| **Offline judge panel** | The multi‑LLM "draft panel" runs at authoring time via a CLI; the Draft Room ships a **baked** result. Zero runtime AI cost, latency, or key exposure. |
+| **Offline judge panel** | The multi‑LLM "draft panel" runs at authoring time via a CLI; the Draft Room ships a **baked** result. Zero runtime AI cost or latency by default. A live run is possible behind its own flag, with per‑visitor and global limits that refuse the run if they can't be checked. |
+| **Failures become issues** | A failed scheduled job files one GitHub issue and closes it on recovery (#456). Emails about red runs had gone unnoticed for weeks. |
 | **GitHub Actions for cron** | Scheduled ingestion runs as a GitHub Action, not a Vercel cron — no `vercel.json`. Keeps secrets and the Node+Gmail toolchain in CI. |
-| **Idempotent ingestion** | Cardio import mirrors‑and‑prunes (full archive is source of truth); OTbeat append‑upserts with a wide lookback so a missed cron run self‑heals. |
+| **Idempotent ingestion** | Cardio import mirrors‑and‑prunes (full archive is source of truth). The email jobs upsert with a wide lookback, so a missed run heals itself. |
 | **Personal telemetry** | Server routes emit best‑effort events to a personal Pub/Sub → BigQuery pipeline for an external app‑health dashboard; disabled by an env flag. |
 
 ---
@@ -353,7 +426,10 @@ flowchart TB
 | Concern | Path |
 |---|---|
 | Routes (pages, API, auth) | `app/**` |
-| UI families | `components/**` (`court/`, `locker-room/`, `project-binder/`, `draft-room/`, `banners/`, `training-facility/`, `motion/`, `common/`) |
+| UI families | `components/**` (`court/`, `locker-room/`, `project-binder/`, `draft-room/`, `banners/`, `training-facility/`, `wrapped/`, `motion/`, `common/`) |
+| Court game and map | `components/court/useCourtGame.ts`, `components/court/courtMap.ts` |
+| Training domain logic | `lib/training-facility/**` |
+| Wrapped slides and skins | `lib/wrapped/**`, `components/wrapped/skins/**` |
 | Chart library | `components/training-facility/shared/charts/` |
 | Data access | `lib/data/**` (`*-server.ts` / `*.ts` / `*-shared.ts`) |
 | Supabase clients | `lib/supabase/{browser,server,admin,env}.ts` |
@@ -361,13 +437,12 @@ flowchart TB
 | Zod schemas | `lib/schemas/**` |
 | Feature flags | `lib/feature-flags.ts` |
 | Telemetry | `lib/telemetry/**`, `instrumentation.ts` |
-| Offline judge panel | `lib/panel/**`, `scripts/panel.ts`, `app/draft-room/panelResult.ts` |
+| Judge panel | `lib/panel/**`, `scripts/panel.ts`, `app/draft-room/panelResult.ts`; live runs in `lib/draft-room/**` and `app/api/panel/run/` |
 | Ingestion scripts | `scripts/*.mjs`, `scripts/lib/**` |
 | DB schema | `supabase/migrations/*.sql` — every file must also appear in the applied ledger; `npm run migrations:check` verifies both directions. Apply to **both** Supabase projects (see below) |
 | Staging refresh | `scripts/sync-staging.mjs` (`npm run staging:sync`), weekly via `.github/workflows/staging-sync.yml` |
-| CI + scheduled cron | `.github/workflows/**` (`otbeat-ingest.yml` is the daily cron) |
+| CI + scheduled jobs | `.github/workflows/**`; schedules are listed in [operations.md](./operations.md#scheduled-jobs) |
 
 ---
 
-*Generated as a C4 architecture snapshot. Diagrams validated with the Mermaid renderer; update alongside
-structural changes. See also [`design-system.md`](./design-system.md) for brand tokens.*
+*A snapshot, not generated from code. Update it alongside structural changes. See also [`design-system.md`](./design-system.md) for brand tokens.*

@@ -1,5 +1,7 @@
 # Training Facility — PRD
 
+> **Historical.** This is the plan the Training Facility was built from, last revised in May 2026. It still explains the ideas and the names, and code comments cite its section numbers. Several parts no longer describe the app: data lives in Supabase rather than JSON files, and the Weight Room logs individual sets and workouts, which section 3 rules out. For how it works today, read [architecture.md](architecture.md).
+
 **Owner:** Lucas
 **Status:** Draft v4 (data-access layer, edit/delete, package recommendations)
 **Last updated:** 2026-04-24

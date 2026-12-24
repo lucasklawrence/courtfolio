@@ -6,6 +6,17 @@ The full design system (tokens, typography, color palette, iconography, voice, c
 
 When working on visual or copy-related changes, read that bundle first — it's the single source of truth for the brand.
 
+## The pixel-art arena
+
+Since December 2026 the court and its rooms (Locker Room, Rafters, Project Binder, Front Office and the training hall) are drawn as pixel art. The skill bundle predates that. For those surfaces, these rules win over it:
+
+- **Artwork** comes from generated sprite sheets in `public/sprites`, not hand-drawn SVGs. See [`scripts/README.md`](../scripts/README.md#artwork-generators).
+- **Lettering** on signs uses Jersey 10 (`components/court/type.ts`). Body text stays in Geist.
+- **Motion** is a game loop and CSS sprite steps, not Framer springs. The rooms share a pause control and honor reduced motion.
+- **Color** is wider than the brand palette. The night scenes use navy, purple and teal.
+
+The skill bundle still applies to voice and copy, the core palette, and the illustrated Training Facility scenes.
+
 ## Quick reference
 
 - **Voice:** first-person, casual, basketball metaphor stitched into engineering language ("Starting 5 Principles", "Tech Stack Lineup", "The Rafters")

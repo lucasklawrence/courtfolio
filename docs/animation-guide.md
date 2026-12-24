@@ -1,8 +1,10 @@
 # Web Animation Guide — Court Vision
 
-A technical reference for the animation techniques used on this site (Next.js 15 App Router · React 19 · Framer Motion v12 · roughjs · SVG), plus modern approaches worth adopting. Organized by the four areas you asked about, with accessibility and 60fps performance woven through.
+A technical reference for the animation techniques used on this site (Next.js 16 App Router · React 19 · Framer Motion v12 · roughjs · SVG), plus modern approaches worth adopting. Organized by the four areas you asked about, with accessibility and 60fps performance woven through.
 
 > **Provenance.** Compiled from a fan-out research pass over authoritative 2025–2026 sources (official Motion docs, MDN, web.dev, Chrome/Next.js docs). The automated verification step in the harness malfunctioned (verifier agents abstained on every claim), so each claim below was instead hand-vetted against the cited primary source and known API behavior. Sources are linked inline. Where a claim needed nuance, it's flagged with ⚠️.
+
+> **Updated December 2026.** The court was rebuilt after this guide was written. `FreeRoamPlayer` is now a plain sprite, and movement lives in one `requestAnimationFrame` loop in `components/court/useCourtGame.ts`, which writes positions straight to the DOM with no Framer springs. The intro is CSS-driven. Where the text below describes `FreeRoamPlayer` using `useSpring`, or `TunnelHero` using staggered delays, read it as an example of the technique, not a description of the current code. For the court itself, see [sprite-movement-notes.md](sprite-movement-notes.md).
 
 ---
 
@@ -313,13 +315,7 @@ Honor the OS "reduce motion" setting everywhere. ([MDN — prefers-reduced-motio
 
 **Your foundations are right.** The rAF→`useSpring` bridge in `FreeRoamPlayer`, the seed-pinned roughjs, the snap-to-final reduced-motion handling, the transform/opacity-only animation, and the reusable entrance hooks are all best-practice.
 
-**Highest-value additions, in order:**
-1. **`AnimatePresence`** on the intro→court and any modal/overlay. *(The intro→court base already exists; #207 added directional polish. Remaining: modals/overlays that still hard-cut.)*
-2. **Native scroll-driven CSS** (`animation-timeline: view()`) behind `@supports` for section reveals — free and smooth. *(Issue #208)*
-3. **`layoutId` shared-element** morphs in the project gallery (thumbnail → detail). *(Issue #209)*
-4. **`LazyMotion` + `m`** to shrink the Framer bundle on the marketing pages. *(Issue #210)*
-5. **Variant `staggerChildren`** to replace hand-tuned per-element delays (e.g. `TunnelHero`). *(Issue #211)*
-6. **Off-screen loop pause** (IntersectionObserver) for `FreeRoamPlayer`. *(Issue #212)*
+**The six additions this guide recommended have all shipped:** exit animations (#213), native scroll-driven reveals (#216), shared-element morphs in the project gallery (#217), `LazyMotion` (#219), variant staggering (#214) and pausing the court loop off-screen (#215). The December court rebuild has since replaced the first and last of these on the homepage.
 
 **Skip for now:** GSAP, react-three-fiber, extra spring libraries — all redundant with what you have unless a specific 3D/timeline-heavy feature demands them.
 
