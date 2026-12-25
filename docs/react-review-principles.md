@@ -6,7 +6,6 @@ Purpose: be the checklist and context for reviewing this repo's React/Next code.
 - Before coding: skim sections relevant to the change (components, data fetching, styling, etc.).
 - During review: walk the checklist; add comments for any misses.
 - After review: propose small fixes or follow-up tasks.
-- For ongoing refactors, pair this with `docs/react-optimization-plan.md` to follow current checkpoints.
 
 ## Principles
 

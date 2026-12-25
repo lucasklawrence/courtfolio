@@ -1,5 +1,15 @@
 # scripts
 
+| Task | Section |
+|---|---|
+| Set up or remove a git worktree | [`worktree-init.ps1`](#worktree-initps1--make-a-fresh-worktree-usable), [`worktree-remove.ps1`](#worktree-removeps1--take-a-worktree-down-safely) |
+| Wait for a check, URL or log line | [`await-*.ps1`](#await-ps1--bounded-polling-helpers) |
+| Import data | [`import-health`](#import-health), [`import-otbeat`](#import-otbeat), [`import-otf-bookings`](#import-otf-bookings), [`import-events`](#import-events), [`import-icloud-notes`](#import-icloud-notes), [`import-wrapped`](#import-wrapped) |
+| Check migrations or refresh staging | [`migrations:check`](#migrationscheck), [`staging:sync`](#stagingsync) |
+| Redraw artwork or re-bake panel evidence | [Artwork generators](#artwork-generators), [`panel:bake`](#panel-and-panelbake) |
+
+For schedules, alerts and what to do when a job fails, see [docs/operations.md](../docs/operations.md).
+
 ## `worktree-init.ps1` — make a fresh worktree usable
 
 ```
@@ -172,9 +182,9 @@ Non-tracked workout types from the Apple Health export (cycling, rowing, etc.) a
 
 ### Privacy
 
-The intermediate `public/data/cardio.json` is **gitignored** because Apple Health exports include personal medical metrics. The `cardio_*` Supabase rows are **publicly readable** through the anon key — RLS allows `select` for `anon`/`authenticated` so the dashboard can render without sign-in, which means anyone with the public Supabase URL can hit the REST endpoint and download the cardio data. That's intentional for this single-user portfolio site (Lucas's data is the _content_), but worth knowing before pushing data you wouldn't put on a public résumé. To make rows private instead, replace the `using (true)` clause in `supabase/migrations/20260430120000_cardio_tables.sql` with an authenticated-user check and re-apply the migration.
+The intermediate `public/data/cardio.json` is **gitignored** because Apple Health exports include personal medical metrics.
 
-The same public-read RLS now applies to the slice C-data lifestyle tables — `cardio_hrv_trend`, `cardio_walking_hr_trend`, `cardio_body_mass_trend`, `cardio_step_count_trend`, `cardio_sleep_trend`, `cardio_active_energy_trend`. Body mass, sleep duration, and step count are arguably more personal than the cardio session data, so think twice before importing fresh metrics. The same `using (true)` → authenticated swap on the lifestyle tables' migration flips them private without touching the cardio side.
+Two of the tables are private. Since #346, row-level security limits `cardio_body_mass_trend` and `cardio_sleep_trend` to the owner's account. The rest (sessions, heart-rate samples, resting HR, VO2max, HRV, walking HR, steps and active energy) allow `select` for `anon`, so anyone holding the project URL and anon key could download them. That is intentional for this site, where the data is part of the content, but think before importing something you wouldn't publish. To make another table private, add a migration that follows `20260726150000_scope_private_health_trends_to_owner.sql`.
 
 ### Requirements
 
@@ -325,6 +335,71 @@ Test fixtures are synthetic for the same reason.
 category, top venue, cities, busiest month, free-ticket rate and cost figures
 for life's Wrapped builder. Service role only.
 
+## `import-icloud-notes`
+
+`npm run import-icloud-notes -- --dry-run`
+
+A one-time import of the 2022–2024 workouts that were logged in Apple Notes (#400). Already run. Keep it for corrections, because re-running converges instead of duplicating.
+
+It reads transcribed notes, matches each to an Apple Health session it overlaps, and writes sets to `weight_room_sets`. A note that matches nothing becomes its own workout.
+
+**Always start with `--dry-run`.** It does every read and match, prints the same report, and writes nothing. A real run also removes rows left behind by notes that are now classed as programme documents. It only ever touches rows this importer created.
+
+| Flag | Meaning |
+|---|---|
+| `--dry-run` | Report only |
+| `--extract-dir=<path>` | Transcribed notes as JSON. Defaults to `.notes-extract/` |
+| `--from-text=<path>` | Read a plain-text notes export instead of the JSON |
+| `--manifest=<path>` | Apple's `Notes Details.csv`, which holds each note's created and modified times |
+| `--tz=<zone>` | Timezone of the notes. Defaults to `America/Los_Angeles` |
+
+The source notes are personal and gitignored, so they exist only on the machine they were transcribed on. Needs `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
+
+## `import-wrapped`
+
+`npm run import-wrapped -- path/to/wrapped-<year>.json`
+
+Stores a year-in-review file from the private `life` repo in `wrapped_years`, which backs `/wrapped/<year>` (#528). Rows are readable only by the owner.
+
+- `--dry-run` checks the file and says what it would do.
+- It refuses a file the site couldn't read, and refuses to replace newer numbers with older ones. `--force` overrides the second check.
+- It prints chapter statuses only, never the numbers.
+
+Needs `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
+
+## `panel` and `panel:bake`
+
+The judge panel behind the Draft Room.
+
+- `npm run panel -- --target courtfolio --thesis path/to/thesis.txt` runs the full panel in the terminal. It calls paid models through the Vercel AI Gateway, so it needs `AI_GATEWAY_API_KEY`. The thesis can also be inline, with claims separated by `|`.
+- `npm run panel:bake` copies excerpts of the judged source files into `lib/panel/evidence/baked/`. It makes no network calls.
+
+**Run `panel:bake` after changing any file listed in `panel-projects.ts`**, and commit the result. CI fails when the baked copy is out of date.
+
+## Artwork generators
+
+The pixel art is drawn by code. Edit the script, run it from the repository root, and commit the PNG with it.
+
+| Script | Draws |
+|---|---|
+| `draw-lucas.mjs` | Lucas's sprite sheet |
+| `arena/gym.mjs`, `arena/landmarks.mjs` | The court, its walls and the landmarks |
+| `arena/office.mjs` | The Front Office |
+| `arena/binder.mjs` | The Project Binder desk and prints |
+| `arena/lockers.mjs`, `arena/gear.mjs` | The lockers and what's in them |
+| `arena/rafters.mjs`, `arena/patches.mjs` | The Rafters and the pennant patches |
+| `arena/facility.mjs`, `arena/training.mjs`, `arena/medals.mjs` | The training hall, its doorways and the medals |
+
+`arena/pixels.mjs` holds the shared drawing helpers. [docs/sprite-movement-notes.md](../docs/sprite-movement-notes.md) explains the sheets.
+
+For the illustrated SVGs, `npm run optimize:svg` runs SVGO in place. The [main README](../README.md#svg-assets) explains the settings.
+
+## `free-port.ps1`
+
+`powershell -File scripts/free-port.ps1 3010`
+
+Stops whichever process is listening on a local port, for when a dev server didn't shut down. It uses `Get-NetTCPConnection`, so it works on Windows only.
+
 ## Scheduled-job alerts: `ingest-alert.mjs` and `record-ingest-run.mjs`
 
 Unattended crons write to production with nobody watching. Red runs have gone unnoticed twice: three OTF sessions for 20 days (#334), and the staging sync for eleven weeks (#478). GitHub's "Run failed" emails were delivered both times. They just didn't get acted on. #456 adds two pieces.
@@ -436,7 +511,7 @@ Production often runs *ahead* of `main` (a branch's migration gets applied befor
 | Var | Why |
 |---|---|
 | `PROD_SUPABASE_URL` | Read source. |
-| `PROD_SUPABASE_ANON_KEY` | Anon suffices — every synced table has an RLS `using (true)` SELECT policy. The job must **never** hold production's service-role key; a workflow that can write production defeats the point of staging. |
+| `PROD_SUPABASE_ANON_KEY` | Anon suffices for every synced table except `cardio_body_mass_trend` and `cardio_sleep_trend`, which became owner-only in #346. Those two copy zero rows, and the sync does not report it. The job must **never** hold production's service-role key; a workflow that can write production defeats the point of staging. |
 | `STAGING_SUPABASE_URL` | Write target. |
 | `STAGING_SUPABASE_SECRET_KEY` | Staging RLS grants anon SELECT only, and the OpenAPI schema endpoint used for column discovery requires a secret key. |
 
@@ -459,6 +534,8 @@ In GitHub Actions the same line is also emitted as an `::error` annotation, so i
 `node scripts/sync-staging.mjs --keepalive` makes one cheap read against staging and does nothing else. It needs only the two `STAGING_*` variables. The `staging-keepalive` workflow runs it daily at 09:23 UTC.
 
 Staging is on Supabase's Free plan, which pauses a project after seven days without enough database activity. A weekly sync is one day of activity a week, and that is not enough. Staging was paused on 2026-08-23, seven days after the last successful sync on 2026-08-16 (#478). A paused project can be resumed from the dashboard for 90 days. After that, only its backup can be downloaded. The daily read keeps the project active. The alternative is a paid plan, which is never paused.
+
+**Staging has been offline since 2026-08-23**, so both workflows currently fail. See [docs/operations.md](../docs/operations.md#staging) for the rebuild steps.
 
 One limit: GitHub disables scheduled workflows in a public repo after 60 days without repository activity. A quiet stretch that long would stop the keepalive too, and staging would pause a week later with no failed run to point at it. Any push re-enables the schedules.
 
