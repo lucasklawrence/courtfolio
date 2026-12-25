@@ -46,7 +46,7 @@ Take the GitHub issue at `$ARGUMENTS` from open to PR-ready in one shot. Argumen
 
 ## Phase 3 — Push + open PR
 
-No user pause in this phase. Once Vercel comes back green, flow directly into Phase 4.
+No user pause in this phase. Once Vercel comes back green and you have the preview URL (step 5), flow directly into Phase 4.
 
 1. **Verify the base is current.** `git fetch origin main` then check that the worktree branch sits on top of `origin/main`. If it diverges from a stale ref, rebase onto `origin/main` *before* the first push. If you've already pushed to a branch with a stale base, push the rebased commit to a *new* branch name — never force-push (memory rule).
 2. Push to `feat/<number>-<slug>` (same `<slug>` as the worktree).
@@ -54,10 +54,10 @@ No user pause in this phase. Once Vercel comes back green, flow directly into Ph
    - **Title:** `<type>(<scope>): <summary> (#<issue>)`
    - **Body:** summary, "## Test plan" markdown checklist of concrete things to click/verify, `Closes #<issue>.`
 4. **Wait for Vercel.** Poll `gh pr view <pr> --json statusCheckRollup` every ~30s for up to 10 min total:
-   - On `SUCCESS` for the Vercel context: continue immediately to Phase 4.
+   - On `SUCCESS` for the Vercel context: go to step 5.
    - On `FAILURE` / `ERROR` / `CANCELED`: stop, surface the failure URL to the user. Do not enter the review loop until the build is fixed.
    - On 10-min timeout while still `PENDING`: stop and surface to the user.
-5. **Extract the preview URL** from the Vercel bot's PR comment (not `statusCheckRollup.targetUrl`, which points at the dashboard). Hold onto it — Phase 5 includes it in the final hand-off message.
+5. **Extract the preview URL** from the Vercel bot's PR comment (not `statusCheckRollup.targetUrl`, which points at the dashboard). Hold onto it — Phase 5 includes it in the final hand-off message. Then continue immediately to Phase 4.
 
 ## Phase 4 — Review loop (/review-led, CodeRabbit best-effort)
 

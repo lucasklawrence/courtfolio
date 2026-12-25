@@ -2,8 +2,6 @@
   "permissions": {
     "allow": [
       "Bash(gh api repos/lucasklawrence/courtfolio/compare/*)",
-      "Bash(gh api repos/lucasklawrence/courtfolio/contents/*)",
-      "Bash(gh api repos/lucasklawrence/courtfolio/git/refs*)",
       "Bash(gh api repos/lucasklawrence/courtfolio/issues/*/comments)",
       "Bash(gh api repos/lucasklawrence/courtfolio/issues/*/comments --jq*)",
       "Bash(gh api repos/lucasklawrence/courtfolio/pulls/*/comments)",
@@ -77,10 +75,7 @@
       "Bash(pwsh -File scripts/worktree-init.ps1 *)",
       "WebFetch(domain:github.com)",
       "WebSearch",
-      "mcp__claude-in-chrome__get_page_text",
       "mcp__claude-in-chrome__tabs_context_mcp",
-      "mcp__claude_ai_Gmail__get_thread",
-      "mcp__claude_ai_Gmail__search_threads",
       "mcp__claude_ai_Mermaid_Chart__validate_and_render_mermaid_diagram",
       "mcp__playwright__browser_click",
       "mcp__playwright__browser_close",

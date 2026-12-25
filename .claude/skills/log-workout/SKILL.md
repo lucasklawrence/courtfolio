@@ -18,7 +18,7 @@ The user casually reports completed bodyweight work. Triggers look like:
 - "1 set of 5 pullups" / "1x5 pullups"
 - "3x20 squats" / "did 50 squats" (bodyweight lower-body — no load)
 - "3x10 shrugs at 100lb" / "25 shrugs @ 95 lbs" (weighted — see step 1b)
-- "shrugs 15 db - 25 reps" / "15 db 25 reps" (dumbbell notation, load-first — see step 1b)
+- "shrugs 15 db - 25 reps" / "15 db shrugs 25 reps" (dumbbell notation, load-first — see step 1b)
 - "logged 12 dips this morning" / "20 pushups yesterday" (back-dating — see step 3)
 - "pushup round" / "pullup round 6 5 6" / "2 sets of 10 pushups, 10 of each"
   (round shorthand: each set gets its grip tag — see step 1c)
@@ -98,6 +98,12 @@ Turn the message into a flat list of `{exercise, reps}` rows:
 If reps or count are ambiguous, ask one quick clarifying question rather than
 guessing. The one deliberate exception is a bare "pushup round", which defaults
 to 10 a set (see the round shorthand in step 1c).
+
+**A set with no exercise is asked about, never guessed.** If the message names
+none ("15 db 25 reps"), use the exercise the conversation is already on, such as
+the shrugs just logged. If there isn't one, ask which movement it was before
+writing anything. Don't infer it from the load, the rep count or the monthly
+focus: a wrong guess lands in another movement's history.
 
 **Sanity-check the rep count before writing.** The DB CHECK (`reps > 0`) only
 rejects non-positive numbers — a fat-finger like `100` for `10`, or `15` for
@@ -202,7 +208,7 @@ carries a load, attach it to each set's `weight_lbs` (pounds). Accepted forms:
 
 - "3x10 shrugs **@ 100lb**" / "3 sets of 10 shrugs **at 100 lbs**" → each set `weight_lbs = 100`
 - "25 shrugs **100lb**" / "25 shrugs **at 95 pounds**" → `weight_lbs = 95`
-- "shrugs **15 db** - 25 reps" / "**15 db** 25 reps" → each set `weight_lbs = 15`
+- "shrugs **15 db** - 25 reps" / "**15 db** shrugs 25 reps" → each set `weight_lbs = 15`
   (dumbbell notation, load-first — see below)
 - no load mentioned → **omit** `weight_lbs` (null) — the bodyweight default, so
   pushups/pullups are unaffected.
@@ -481,23 +487,35 @@ goals; the session line is *additional* context, not a replacement.
 
 ### 2. Get local time
 
-Get the current local time **with UTC offset** — needed both to stamp
-`logged_at` correctly and to compute the day window in step 5. `Get-Date` is a
-PowerShell cmdlet, so on Windows you **must** invoke it with the `PowerShell`
-tool, **not** the `Bash` tool — `bash` routes to `/usr/bin/bash` where
-`Get-Date` is `command not found` (exit 127). Use the `PowerShell` tool with:
+Get the current **Pacific** time **with UTC offset** — needed both to stamp
+`logged_at` correctly and to compute the day window in step 5. Name the zone
+rather than reading the host clock's: the machine may be set to UTC (a cloud
+session) or to wherever Lucas is travelling, and the app's days are Pacific
+either way.
+
+On Windows, use the `PowerShell` tool, **not** the `Bash` tool, which routes to
+`/usr/bin/bash` and can't run this:
 
 ```powershell
-Get-Date -Format "yyyy-MM-ddTHH:mm:ssK"
+[TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTimeOffset]::UtcNow, 'Pacific Standard Time').ToString('yyyy-MM-ddTHH:mm:sszzz')
 ```
 
-(e.g. `2026-05-28T18:36:59-07:00`).
+(e.g. `2026-05-28T18:36:59-07:00`). `Pacific Standard Time` is Windows' id for
+the zone all year; it still returns `-07:00` during daylight time.
 
-On a POSIX shell instead, get the equivalent via the `Bash` tool with
-`date +%Y-%m-%dT%H:%M:%S%z | sed -E 's/([+-][0-9]{2})([0-9]{2})$/\1:\2/'`. The
-`sed` step inserts the colon in the offset (`-0700` → `-07:00`); don't use GNU's
-`%:z` specifier directly — BSD/macOS `date` doesn't support it and would emit a
-literal `%:z`.
+On macOS or Linux, use the `Bash` tool:
+
+```bash
+TZ=America/Los_Angeles date +%Y-%m-%dT%H:%M:%S%z | sed -E 's/([+-][0-9]{2})([0-9]{2})$/\1:\2/'
+```
+
+The `sed` step inserts the colon in the offset (`-0700` → `-07:00`); don't use
+GNU's `%:z` specifier directly — BSD/macOS `date` doesn't support it and would
+emit a literal `%:z`.
+
+**The offset must come back `-07:00` or `-08:00`.** A shell with no time-zone
+data ignores the zone name and prints UTC without an error, so anything else
+means the time isn't Pacific. Don't use it.
 
 ### 3. Determine `logged_at`
 

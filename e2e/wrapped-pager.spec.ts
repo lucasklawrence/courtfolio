@@ -20,6 +20,7 @@ test('a signed-out visit is sent to the login, set to come back', async ({ page 
   await page.goto(PAGE)
   await expect(page).toHaveURL(/\/admin\/login\?next=%2Fwrapped%2F2026$/)
   await expect(page.getByRole('button', { name: 'Send magic link' })).toBeVisible()
+  await expect(page.getByRole('main')).toHaveCount(1)
 })
 
 test.describe('signed in', () => {

@@ -17,6 +17,19 @@ test.describe('draft room showcase', () => {
     await expect(page.getByText('The thesis under test')).toBeVisible()
   })
 
+  test('sits inside the site’s one main landmark', async ({ page }) => {
+    await expect(page.getByRole('main')).toHaveCount(1)
+  })
+
+  test('describes itself, not the home page, to crawlers and social cards', async ({ page }) => {
+    // The host comes from `metadataBase` or the dev server, so only paths are pinned.
+    const content = (selector: string) => page.locator(selector).getAttribute('content')
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/draft-room$/)
+    expect(await content('meta[property="og:url"]')).toMatch(/\/draft-room$/)
+    expect(await content('meta[property="og:title"]')).toContain('The Draft Room')
+    expect(await content('meta[name="twitter:title"]')).toContain('The Draft Room')
+  })
+
   test('shows independent persona verdicts with grounded citations', async ({ page }) => {
     const verdicts = page.getByRole('region', { name: /panelist verdicts/i })
     await expect(verdicts.getByRole('heading', { name: 'Skeptical Hiring Manager' })).toBeVisible()

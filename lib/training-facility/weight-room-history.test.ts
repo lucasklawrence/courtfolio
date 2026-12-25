@@ -42,8 +42,11 @@ const PUSHUPS: ExerciseGoal = {
  * the boundary.
  */
 const ARCHIVE_START = new Date('2022-08-23T20:00:00Z')
-/** Mid-week and mid-month, so its Monday cannot slip into the previous year. */
-const SAME_YEAR_START = new Date('2026-02-04T20:00:00Z')
+/**
+ * Mid-January, so the window holds the one month that would carry a year, while
+ * its Monday (Jan 12) still can't slip into the previous one.
+ */
+const SAME_YEAR_START = new Date('2026-01-14T20:00:00Z')
 /** Shared end bound; also the fake "now" for these cases. */
 const WINDOW_END = new Date('2026-04-15T20:00:00Z')
 
@@ -149,7 +152,8 @@ describe('buildStrengthHeatmap', () => {
     vi.setSystemTime(WINDOW_END)
     const { monthLabels } = buildStrengthHeatmap([], PUSHUPS, SAME_YEAR_START, WINDOW_END)
     expect(monthLabels.every(m => m.pinned !== true)).toBe(true)
-    expect(monthLabels.map(m => m.label)).not.toContain("Jan '26")
+    // January is on this axis, so a year on it would show here.
+    expect(monthLabels.map(m => m.label)).toEqual(['Jan', 'Feb', 'Mar', 'Apr'])
   })
 
   it('draws the whole log for an all-time range, archive included (#438)', () => {

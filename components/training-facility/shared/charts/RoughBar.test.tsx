@@ -1,5 +1,5 @@
 /**
- * Tests for {@link RoughBar}'s axis labelling.
+ * Tests for {@link RoughBar}'s axis labelling and its all-zero domain.
  *
  * `xTickLabel` was added for a five-year monthly series whose category labels
  * would otherwise render as one illegible smear (#437). It is a prop on a
@@ -66,5 +66,56 @@ describe('RoughBar xTickLabel', () => {
     })
     expect(seen).toEqual([0, 1, 2])
     expect(screen.getByText('first')).toBeInTheDocument()
+  })
+})
+
+describe('RoughBar with nothing above zero', () => {
+  /** Unlike any axis color, so the bars can be told apart from the spines. */
+  const BAR_STROKE = '#123456'
+  const HEIGHT = 200
+  /** Explicit, so the baseline's y is known: 200 - 10 - 40 = 150. */
+  const MARGIN = { top: 10, right: 10, bottom: 40, left: 40 }
+  const BASELINE = HEIGHT - MARGIN.top - MARGIN.bottom
+
+  function renderValues(values: number[]) {
+    return render(
+      <RoughBar
+        data={values.map((value, i) => ({ key: `week-${i}`, value }))}
+        x={d => d.key}
+        y={d => d.value}
+        width={400}
+        height={HEIGHT}
+        margin={MARGIN}
+        stroke={BAR_STROKE}
+        fill={BAR_STROKE}
+        fillStyle="solid"
+        roughness={0}
+        ariaLabel="test chart"
+      />
+    ).container
+  }
+
+  /** The highest point any bar reaches, as a y coordinate (smaller is higher). */
+  function topOfBars(container: HTMLElement): number {
+    const outlines = [...container.querySelectorAll(`path[stroke="${BAR_STROKE}"]`)]
+    expect(outlines.length).toBeGreaterThan(0)
+    const ys = outlines.flatMap(path => {
+      const numbers = (path.getAttribute('d') ?? '').match(/-?\d+(\.\d+)?/g) ?? []
+      return numbers.map(Number).filter((_, i) => i % 2 === 1)
+    })
+    return Math.min(...ys)
+  }
+
+  it('draws every bar as the 1px baseline, not at half height', () => {
+    expect(topOfBars(renderValues([0, 0, 0]))).toBeCloseTo(BASELINE - 1)
+  })
+
+  it('names only zero on the value axis', () => {
+    const labels = [...renderValues([0, 0, 0]).querySelectorAll('text')].map(t => t.textContent)
+    expect(labels).toEqual(['week-0', 'week-1', 'week-2', '0'])
+  })
+
+  it('still scales to the data once anything is above zero', () => {
+    expect(topOfBars(renderValues([0, 10, 0]))).toBeCloseTo(0)
   })
 })

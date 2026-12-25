@@ -84,11 +84,20 @@ The user can report several days at once ("5/27 was 136.8, this morning 137.8")
 
 ### 2. Get the local date
 
-Bodyweight keys on the *local* calendar day, so resolve "today"/"yesterday"
-against Lucas's local clock, not the DB's UTC clock:
+Bodyweight keys on the **Pacific** calendar day, like the rest of the app, so
+resolve "today"/"yesterday" in that zone. Name it explicitly: neither the DB's
+clock nor the host's is reliably Pacific.
 
+On Windows, with the `PowerShell` tool:
+
+```powershell
+[TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTimeOffset]::UtcNow, 'Pacific Standard Time').ToString('yyyy-MM-dd')
 ```
-Get-Date -Format "yyyy-MM-dd"
+
+On macOS or Linux, with the `Bash` tool:
+
+```bash
+TZ=America/Los_Angeles date +%Y-%m-%d
 ```
 
 Subtract a day for "yesterday". Since the column is a bare `date`, there's no

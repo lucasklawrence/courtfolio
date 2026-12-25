@@ -10,7 +10,11 @@ import {
   computeFocusLoadStats,
   upcomingFocuses,
 } from '@/lib/training-facility/monthly-focus'
-import { goalDayTargetResolver } from '@/lib/training-facility/focus-scoring'
+import {
+  type VolumeUnit,
+  goalColorOnDay,
+  goalDayTargetResolver,
+} from '@/lib/training-facility/focus-scoring'
 import { targetForDay } from '@/lib/training-facility/goal-targets'
 import type { SetPatch } from '@/lib/training-facility/set-edit'
 import { countedReps } from '@/lib/training-facility/set-reps'
@@ -186,28 +190,32 @@ export function LogDataIsland({ templates = [] }: LogDataIslandProps = {}): JSX.
   // 30/30 it actually was — the same retroactive re-scoring the history view
   // fixes. `target_history` is deliberately preserved so anything downstream
   // that resolves per-day (streaks) still sees the full series.
-  const forSelectedDay = (goal: ExerciseGoal): ExerciseGoal => ({
-    ...goal,
-    daily_target: targetForDay(goal, selectedDay),
-  })
-
-  // Rings score the day by the same rule as the Today board: a focus goal
-  // against its active rotation, in that rotation's unit (reps or sets).
-  const rings: RingProgress[] = visibleGoals.map(goal => {
+  //
+  // Same rule as the Today board: a focus goal takes its active rotation's
+  // target, unit and color. Its stored row still holds the first rotation's
+  // (#258). An out-of-window focus has no bar, so it keeps its own.
+  const forSelectedDay = (goal: ExerciseGoal): { goal: ExerciseGoal; unit: VolumeUnit } => {
     const bar = goalDayTargetResolver(goal, surfaceData.monthly_focus)(selectedDay)
-    if (bar === null || bar.unit === 'reps') {
-      return {
-        goal: bar === null ? forSelectedDay(goal) : { ...goal, daily_target: bar.target },
-        totalReps: totals.get(goal.exercise) ?? 0,
-      }
-    }
     return {
-      goal: { ...goal, daily_target: bar.target },
-      // Working sets, so one pass down a rack fills the ring once (#457).
-      totalReps: countWorkingSets(setsForDay.filter(s => s.exercise === goal.exercise)),
-      unit: 'sets',
+      goal: {
+        ...goal,
+        daily_target: bar?.target ?? targetForDay(goal, selectedDay),
+        color: goalColorOnDay(goal, surfaceData.monthly_focus, selectedDay),
+      },
+      unit: bar?.unit ?? 'reps',
     }
-  })
+  }
+  const visibleDayGoals = visibleGoals.map(forSelectedDay)
+
+  const rings: RingProgress[] = visibleDayGoals.map(({ goal, unit }) => ({
+    goal,
+    unit,
+    totalReps:
+      unit === 'sets'
+        ? // Working sets, so one pass down a rack fills the ring once (#457).
+          countWorkingSets(setsForDay.filter(s => s.exercise === goal.exercise))
+        : (totals.get(goal.exercise) ?? 0),
+  }))
   // Streaks get the unmodified goals: they span the whole log and resolve
   // each day's bar themselves, so pinning one day's target here would be
   // exactly wrong.
@@ -221,10 +229,9 @@ export function LogDataIsland({ templates = [] }: LogDataIslandProps = {}): JSX.
   // SetList color/label lookup spans *all* goals (incl. inactive focuses)
   // so a backfilled out-of-window set still resolves its exercise.
   const exerciseLabels = buildExerciseLabels(surfaceData.exercises)
-  const goalsByExercise = Object.fromEntries(
-    surfaceData.goals.map(g => [g.exercise, forSelectedDay(g)])
-  )
-  const quickLogGoals = visibleGoals.map(forSelectedDay)
+  const allDayGoals = surfaceData.goals.map(forSelectedDay)
+  const goalsByExercise = Object.fromEntries(allDayGoals.map(({ goal }) => [goal.exercise, goal]))
+  const targetUnits = Object.fromEntries(allDayGoals.map(({ goal, unit }) => [goal.exercise, unit]))
 
   // Focus card inputs per active focus: today's progress in the focus's
   // own unit (reps or distinct sets), plus windowed adherence and load
@@ -268,7 +275,7 @@ export function LogDataIsland({ templates = [] }: LogDataIslandProps = {}): JSX.
         <div className="flex w-full max-w-[264px] flex-col items-center gap-4">
           <ActivityRings rings={rings} size={264} className="w-full max-w-[264px]" />
           <div className="grid w-full gap-2">
-            {visibleGoals.map(goal => (
+            {visibleDayGoals.map(({ goal }) => (
               <StreakBadge
                 key={goal.exercise}
                 exercise={exerciseLabel(goal)}
@@ -291,7 +298,8 @@ export function LogDataIsland({ templates = [] }: LogDataIslandProps = {}): JSX.
         <div className="flex flex-col gap-6">
           {visibleGoals.length > 0 ? (
             <QuickLog
-              goals={quickLogGoals}
+              goals={visibleDayGoals.map(({ goal }) => goal)}
+              targetUnits={targetUnits}
               lastReps={lastReps}
               variantSuggestions={variantSuggestions}
               onLog={({ exercise, reps, variant }) => {
@@ -331,6 +339,7 @@ export function LogDataIsland({ templates = [] }: LogDataIslandProps = {}): JSX.
           <SetList
             setsToday={setsForDay}
             goalsByExercise={goalsByExercise}
+            targetUnits={targetUnits}
             labels={exerciseLabels}
             onDelete={s =>
               deleteSet(

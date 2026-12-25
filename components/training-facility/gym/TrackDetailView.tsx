@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { SessionDate } from './SessionDate'
+import { SessionDate, formatRowDate } from './SessionDate'
 import { useCardioRange } from './useCardioRange'
 import { Fragment, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import type { CardioData, CardioSession } from '@/types/cardio'
@@ -41,6 +41,7 @@ import { AvgHrBars } from './AvgHrBars'
 import { SessionZoneStrip } from './SessionZoneStrip'
 import {
   ExpandedHrZoneRow,
+  RowExpansionButton,
   getRowExpansionProps,
   hasZoneData,
   useSessionRowExpansion,
@@ -449,8 +450,10 @@ function SessionLogTable({ sessions, range, canOpen }: SessionLogTableProps): JS
           No walking sessions in the selected range.
         </p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] border-separate border-spacing-y-1 text-left text-sm">
+        <div className="relative overflow-x-auto">
+          {/* Position the last column's screen-reader label relative to this
+              scroller so it can't widen the page when the table overflows. */}
+          <table className="w-full min-w-[790px] border-separate border-spacing-y-1 text-left text-sm">
             <thead className="text-xs uppercase tracking-[0.18em] text-white/55">
               <tr>
                 <th scope="col" className="px-3 py-2 font-semibold">
@@ -473,6 +476,9 @@ function SessionLogTable({ sessions, range, canOpen }: SessionLogTableProps): JS
                 </th>
                 <th scope="col" className="px-3 py-2 font-semibold">
                   Zone
+                </th>
+                <th scope="col" className="px-3 py-2 font-semibold">
+                  <span className="sr-only">Expand</span>
                 </th>
               </tr>
             </thead>
@@ -506,12 +512,26 @@ function SessionLogTable({ sessions, range, canOpen }: SessionLogTableProps): JS
                       <td className="px-3 py-2 font-mono">
                         {typeof s.max_hr === 'number' ? `${Math.round(s.max_hr)}` : '—'}
                       </td>
-                      <td className="rounded-r-md px-3 py-2 font-mono">
+                      <td className="px-3 py-2 font-mono">
                         <SessionZoneStrip hrSecondsInZone={s.hr_seconds_in_zone} />
+                      </td>
+                      <td className="rounded-r-md px-3 text-right font-mono text-white/80">
+                        {interactive && (
+                          <RowExpansionButton
+                            rowKey={rowKey}
+                            state={expansion}
+                            sessionLabel={formatRowDate(s.date)}
+                          />
+                        )}
                       </td>
                     </tr>
                     {isExpanded && interactive && (
-                      <ExpandedHrZoneRow session={s} colSpan={7} fontFamily={FONT_FAMILY} />
+                      <ExpandedHrZoneRow
+                        id={expansion.panelId}
+                        session={s}
+                        colSpan={8}
+                        fontFamily={FONT_FAMILY}
+                      />
                     )}
                   </Fragment>
                 )

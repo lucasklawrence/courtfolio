@@ -198,6 +198,101 @@ describe('LogDataIsland — sets-based focus (#457)', () => {
   })
 })
 
+describe('LogDataIsland — repeat focus (#258)', () => {
+  /** The goal row as the exercise's first rotation left it: old target, old color. */
+  const ANCHOR = {
+    exercise: 'shrugs',
+    daily_target: 100,
+    color: '#111111',
+    kind: 'focus' as const,
+  }
+
+  /** A second rotation covering {@link PAST_DAY}, with its own target and color. */
+  function repeatFocus(target: number, kind: 'reps' | 'sets'): WeightRoomData {
+    const rotation = { exercise: 'shrugs', category: 'upper' as const }
+    return {
+      ...fixture(),
+      goals: [...fixture().goals, ANCHOR],
+      monthly_focus: [
+        {
+          ...rotation,
+          id: 'first',
+          daily_target: ANCHOR.daily_target,
+          target_kind: 'reps',
+          color: ANCHOR.color,
+          start_date: '2020-05-01',
+          end_date: '2020-05-31',
+        },
+        {
+          ...rotation,
+          id: 'second',
+          daily_target: target,
+          target_kind: kind,
+          color: '#22cc88',
+          start_date: '2020-07-01',
+          end_date: '2020-07-31',
+        },
+      ],
+      sets: [
+        { id: 'shrug-1', logged_at: `${PAST_DAY}T19:00:00Z`, exercise: 'shrugs', reps: 40 },
+        { id: 'shrug-2', logged_at: `${PAST_DAY}T19:05:00Z`, exercise: 'shrugs', reps: 40 },
+      ],
+    }
+  }
+
+  /** The Quick Log card that holds an exercise's `+10` chip. */
+  function quickLogCard(exercise: string): HTMLElement {
+    return screen.getByTestId(`quick-log-${exercise}-10`).closest('li') as HTMLElement
+  }
+
+  it('takes the target and color from the rotation active that day', async () => {
+    getWeightRoomDataMock.mockResolvedValue(repeatFocus(150, 'reps'))
+    render(<LogDataIsland />)
+    await selectDay(PAST_DAY)
+
+    await waitFor(async () => {
+      expect(await ringsLabel()).toContain('shrugs 80 of 150')
+    })
+    const card = quickLogCard('shrugs')
+    expect(card).toHaveTextContent('target 150')
+    expect(card).not.toHaveTextContent('target 150 sets')
+    expect(within(card).getByText('shrugs')).toHaveStyle({ color: '#22cc88' })
+    for (const circle of screen.getByTestId('ring-shrugs').querySelectorAll('circle')) {
+      expect(circle).toHaveAttribute('stroke', '#22cc88')
+    }
+    // The running total is the same readout on the same page, so it follows too.
+    expect(screen.getByTestId('set-list-total-shrugs')).toHaveTextContent('80/ 150')
+  })
+
+  it('never labels a sets target as reps', async () => {
+    getWeightRoomDataMock.mockResolvedValue(repeatFocus(3, 'sets'))
+    render(<LogDataIsland />)
+    await selectDay(PAST_DAY)
+
+    await waitFor(async () => {
+      expect(await ringsLabel()).toContain('shrugs 2 of 3 sets')
+    })
+    expect(quickLogCard('shrugs')).toHaveTextContent('target 3 sets')
+    // Two sets logged, not 80 reps, against a bar of three sets.
+    expect(screen.getByTestId('set-list-total-shrugs')).toHaveTextContent('2/ 3 sets')
+  })
+
+  it('leaves a permanent goal alone when a rotation names the same exercise', async () => {
+    const data = repeatFocus(150, 'reps')
+    data.goals = data.goals.map(g => (g.exercise === 'shrugs' ? { ...g, kind: 'permanent' } : g))
+    getWeightRoomDataMock.mockResolvedValue(data)
+    render(<LogDataIsland />)
+    await selectDay(PAST_DAY)
+
+    await waitFor(async () => {
+      expect(await ringsLabel()).toContain('shrugs 80 of 100')
+    })
+    const card = quickLogCard('shrugs')
+    expect(card).toHaveTextContent('target 100')
+    expect(within(card).getByText('shrugs')).toHaveStyle({ color: ANCHOR.color })
+  })
+})
+
 describe('LogDataIsland — load states', () => {
   it('shows the loading state until the first fetch settles', async () => {
     let resolve: (v: WeightRoomData) => void = () => {}
