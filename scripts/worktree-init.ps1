@@ -13,8 +13,10 @@
        files fail with "Cannot find module 'server-only'" until a local
        `node_modules` exists.
 
-       Normally a directory junction to the main checkout's `node_modules` is
-       enough, and costs no disk. (Turbopack follows it because
+       Normally a link to the main checkout's `node_modules` is enough, and
+       costs no disk: a directory junction on Windows, a symlink on macOS and
+       Linux (PowerShell there cannot make junctions, and `New-Item -ItemType
+       Junction` silently creates nothing). (Turbopack follows it because
        `next.config.ts` widens its workspace root to the main checkout when
        `node_modules` is a link -- see scripts/README.md, #493.) But when the
        branch changes `package.json` or `package-lock.json`, sharing is wrong
@@ -32,7 +34,7 @@
   tests, which is a good way to make people stop using worktrees. Run it once
   after entering a worktree.
 
-  Safe to re-run. An existing junction, an existing real install, and an
+  Safe to re-run. An existing link, an existing real install, and an
   existing `.env.local` are all left alone — so for a normal branch a re-run is
   a no-op. On a dependency-changing branch it re-runs `npm ci` every time,
   which is slow but is the only way to stay honest about a lockfile that may
@@ -49,8 +51,8 @@
   silently reset to production credentials.
 
 .PARAMETER Link
-  Junction `node_modules` even when the branch changes dependencies, and
-  replace an existing real install with a junction. An escape hatch for when
+  Link `node_modules` even when the branch changes dependencies, and replace
+  an existing real install with a link. An escape hatch for when
   you know the dependency delta is irrelevant to what you're running and don't
   want to wait for `npm ci`. Understand what it shares before using it.
 
@@ -75,11 +77,11 @@
 
 .NOTES
   REMOVING A WORKTREE THIS SCRIPT LINKED: use
-  `scripts/worktree-remove.ps1 -Path <path>`, which unlinks the junction before
+  `scripts/worktree-remove.ps1 -Path <path>`, which removes the link before
   deleting.
 
   Do NOT reach for `git worktree remove` directly, and do NOT use
-  `Remove-Item -Recurse` on the junction. Both delete straight THROUGH the link
+  `Remove-Item -Recurse` on the link. Both delete straight THROUGH the link
   into the main checkout's real node_modules, emptying it and breaking every
   other worktree pointing at it. (An earlier version of this note claimed
   `git worktree remove` was safe here. It is not — verified the hard way.)
@@ -97,8 +99,34 @@ $ErrorActionPreference = 'Stop'
 # contradictory invocation reports itself rather than surfacing as whatever
 # git happens to complain about first.
 if ($Isolate -and $Link) {
-  Write-Error '-Isolate and -Link are contradictory: one forces a real install, the other forces the shared junction. Pass at most one.'
+  Write-Error '-Isolate and -Link are contradictory: one forces a real install, the other forces the shared link. Pass at most one.'
   exit 1
+}
+
+$onWindows = $env:OS -eq 'Windows_NT'
+
+# PowerShell reports the link this script makes as Junction on Windows and as
+# SymbolicLink on macOS and Linux. Either one means "shared with the main
+# checkout", never "real install".
+function Test-IsLink($item) {
+  $item -and ($item.LinkType -eq 'Junction' -or $item.LinkType -eq 'SymbolicLink')
+}
+
+# Remove the link itself, never what it points at. A recursive delete of a
+# Windows junction deletes the TARGET -- the main checkout's install -- so this
+# never recurses. Plain `rm` (no -r) unlinks a symlink and refuses a real
+# directory; it is spelled /bin/rm because `rm` in PowerShell is an alias for
+# Remove-Item.
+function Remove-ModulesLink([string]$path) {
+  if ($onWindows) { cmd /c rmdir "$path" | Out-Null }
+  else { /bin/rm "$path" | Out-Null }
+  # A native command's nonzero exit is not terminating under
+  # $ErrorActionPreference = 'Stop', so check it by hand. Carrying on with the
+  # link still in place would let the install that follows write through it.
+  if ($LASTEXITCODE -ne 0 -or (Test-Path $path)) {
+    Write-Error "Could not unlink $path (exit $LASTEXITCODE). Refusing to continue - anything written here would land in the main checkout's node_modules."
+    exit 1
+  }
 }
 
 # In a worktree, --git-common-dir points at the MAIN checkout's .git, while
@@ -177,10 +205,13 @@ if (($depsChanged -or $Isolate) -and -not $Link) {
     elseif ($committedDepChange) { 'branch changes dependencies' }
     else { 'uncommitted dependency edits' }
   Write-Host "node_modules  $reason - installing in isolation"
-  $existing = if (Test-Path $dstModules) { Get-Item $dstModules -Force } else { $null }
-  if ($existing -and $existing.LinkType -eq 'Junction') {
-    # Never Remove-Item -Recurse a junction: it deletes the TARGET.
-    cmd /c rmdir "$dstModules" | Out-Null
+  # Get-Item rather than Test-Path first: depending on the PowerShell version
+  # and platform, Test-Path can follow a link, so a link whose target is gone
+  # (main install deleted or moved) could read as nothing and New-Item would
+  # trip over it.
+  $existing = Get-Item $dstModules -Force -ErrorAction SilentlyContinue
+  if (Test-IsLink $existing) {
+    Remove-ModulesLink $dstModules
   }
   # `ci` or `install`, depending on whether the lockfile can be trusted (#404).
   #
@@ -194,7 +225,7 @@ if (($depsChanged -or $Isolate) -and -not $Link) {
   #
   # So an uncommitted edit gets `install`, which updates the lock and is the
   # command you actually wanted. It is safe here specifically because the
-  # junction has already been removed above -- that is the whole hazard this
+  # link has already been removed above -- that is the whole hazard this
   # branch exists to avoid.
   if ($uncommittedDepChange) {
     Write-Host 'node_modules  uncommitted package.json - using `npm install` so the lockfile updates'
@@ -215,22 +246,39 @@ elseif (-not (Test-Path $srcModules)) {
   exit 1
 }
 else {
-  $existing = if (Test-Path $dstModules) { Get-Item $dstModules -Force } else { $null }
-  if ($existing -and $existing.LinkType -eq 'Junction') {
+  # Get-Item, not Test-Path, for the same reason as above.
+  $existing = Get-Item $dstModules -Force -ErrorAction SilentlyContinue
+  if (Test-IsLink $existing) {
     Write-Host "node_modules  already linked"
   }
   elseif ($existing -and -not $Link) {
     # A real install already here (e.g. this branch used to change deps, or
     # -Link was never passed). Leave it: replacing a correct isolated tree with
-    # a shared junction is a downgrade.
+    # a shared link is a downgrade.
     Write-Host "node_modules  real install present - left alone"
   }
   else {
     if ($existing) {
-      cmd /c rmdir /s /q "$dstModules" | Out-Null
+      # A real directory here: Test-IsLink above already ruled out a link, so a
+      # recursive delete cannot reach the main checkout.
+      if ($onWindows) { cmd /c rmdir /s /q "$dstModules" | Out-Null }
+      else { /bin/rm -rf "$dstModules" | Out-Null }
+      if ($LASTEXITCODE -ne 0 -or (Test-Path $dstModules)) {
+        Write-Error "Could not remove the existing node_modules at $dstModules (exit $LASTEXITCODE)."
+        exit 1
+      }
     }
-    New-Item -ItemType Junction -Path $dstModules -Target $srcModules | Out-Null
-    Write-Host "node_modules  linked -> $srcModules"
+    $linkType = if ($onWindows) { 'Junction' } else { 'SymbolicLink' }
+    New-Item -ItemType $linkType -Path $dstModules -Target $srcModules | Out-Null
+    # New-Item has been seen to create nothing and report no error (a Junction
+    # requested off Windows), so confirm the link exists rather than trust it.
+    $created = Get-Item $dstModules -Force -ErrorAction SilentlyContinue
+    if (-not (Test-IsLink $created)) {
+      Write-Error "Asked for a $linkType at $dstModules but none was created."
+      exit 1
+    }
+    $linkLabel = if ($onWindows) { 'junction' } else { 'symlink' }
+    Write-Host "node_modules  linked ($linkLabel) -> $srcModules"
   }
 }
 
@@ -249,12 +297,12 @@ else {
 }
 
 # --- verify ----------------------------------------------------------------
-# The specific file vitest's alias resolves to. If this is missing the junction
+# The specific file vitest's alias resolves to. If this is missing the link
 # exists but points somewhere useless, and the test suite would still fail.
 $probe = Join-Path $dstModules 'server-only\empty.js'
 if (Test-Path $probe) {
   Write-Host 'server-only    resolves - worktree ready'
   exit 0
 }
-Write-Error "Junction created but $probe is missing - is the main checkout's install complete?"
+Write-Error "node_modules is in place but $probe is missing - is the install complete?"
 exit 1
