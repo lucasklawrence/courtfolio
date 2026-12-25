@@ -198,6 +198,15 @@ Once testing passes:
 - Double-check the API key in the header matches `HEALTH_AUTO_SYNC_API_KEY` in your .env
 - Ensure the env var was deployed to Vercel: `vercel env list` or check the Vercel dashboard
 
+**Endpoint returns 400 "Entry has a date but no metrics":**
+- iOS won't let a Shortcut read Health data while the iPhone is locked, so a run on a locked phone sends only the date. The endpoint rejects that instead of answering 200 for a sync that wrote nothing.
+- Move the automation to a time the phone is usually unlocked, such as when your morning alarm is dismissed, instead of 2:00 AM.
+
+**Checking whether the Shortcut reached the endpoint:**
+- Every call writes one `[health-sync]` line to the Vercel runtime logs with its status (200, 400, 401 or 500). No line at all means the Shortcut never called.
+- Runtime logs only go back about a day on the current Vercel plan, so check the morning after a run. A day later the line is gone whether or not the call happened.
+- Use `https://www.lucasklawrence.com/...`. The bare domain answers with a 307 redirect to `www`.
+
 **Endpoint returns 400 (validation error):**
 - The JSON payload doesn't match the schema; check the response details
 - Ensure date format is exactly `YYYY-MM-DD`
